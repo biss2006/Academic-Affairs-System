@@ -186,6 +186,7 @@ public sealed class ExamArrangementJobControllerTests
         };
         var job = new ExamArrangementJob
         {
+            RequestedByUserId = ScheduleJobManager.Add(db),
             Kind = ExamArrangementKind.FormalExam,
             PlanId = plan.Id,
             ActivePlanId = plan.Id,
@@ -207,7 +208,26 @@ public sealed class ExamArrangementJobControllerTests
         var failed = await db.ExamArrangementJobs.SingleAsync();
         Assert.Equal(ExamArrangementJobStatus.Failed, failed.Status);
         Assert.Null(failed.ActivePlanId);
-        Assert.Equal("编排失败", failed.CurrentStep);
+        Assert.Equal("Exams.Job.ArrangeFailed", failed.CurrentStep);
+        var controller = new ExamsController(db, new ManagerDataScope(), NoOpAppCache.Instance);
+        var original = System.Globalization.CultureInfo.CurrentUICulture;
+        try
+        {
+            foreach (var culture in new[] { "zh-CN", "en-US", "zh-CN" })
+            {
+                System.Globalization.CultureInfo.CurrentUICulture = new(culture);
+                var response = Assert.IsType<OkObjectResult>(await controller.GetArrangementJob(job.Id, default));
+                var body = System.Text.Json.JsonSerializer.SerializeToElement(response.Value);
+                Assert.Equal(culture == "en-US" ? "Arrangement failed" : "编排失败",
+                    body.GetProperty("CurrentStep").GetString());
+                Assert.Equal(Jiaowu.Api.Infrastructure.Localization.SharedResourceText.Get("Exams.Term.PeriodsNotConfigured"),
+                    body.GetProperty("ErrorMessage").GetString());
+            }
+        }
+        finally
+        {
+            System.Globalization.CultureInfo.CurrentUICulture = original;
+        }
         Assert.False(string.IsNullOrWhiteSpace(failed.ErrorMessage));
         Assert.NotNull(failed.CompletedAt);
     }

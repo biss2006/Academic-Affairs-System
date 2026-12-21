@@ -1,3 +1,4 @@
+using Jiaowu.Api.Modules.Examinations.Application;
 using Jiaowu.Api.Modules.Experiments.Application;
 using Jiaowu.Api.Modules.Scheduling.Application;
 using Jiaowu.Api.Infrastructure.Localization;
@@ -288,24 +289,20 @@ public sealed class OperationsController(
                     x.CreatedAt >= effectiveFrom);
             if (to.HasValue) query = query.Where(x => x.CreatedAt <= to.Value);
             total += await query.CountAsync(cancellationToken);
-            rows.AddRange(await query
-                .OrderByDescending(x => x.CompletedAt ?? x.UpdatedAt)
+            var jobs = await query.OrderByDescending(x => x.CompletedAt ?? x.UpdatedAt)
                 .Take(take)
-                .Select(x => new FailedBackgroundJobItem(
-                    x.Id,
-                    "ExamArrangement",
-                    x.Kind == ExamArrangementKind.FormalExam
-                        ? "正式考试编排"
-                        : "补考编排",
-                    x.Kind == ExamArrangementKind.FormalExam
-                        ? "正式考试计划"
-                        : "补考计划",
-                    x.ErrorMessage ?? "任务失败但未记录错误详情。",
-                    x.CreatedAt,
-                    x.StartedAt,
-                    x.CompletedAt,
-                    0))
-                .ToListAsync(cancellationToken));
+                .Select(x => new { x.Id, x.Kind, x.ErrorMessage, x.CreatedAt, x.StartedAt, x.CompletedAt })
+                .ToListAsync(cancellationToken);
+            foreach (var job in jobs)
+            {
+                var formal = job.Kind == ExamArrangementKind.FormalExam;
+                rows.Add(new FailedBackgroundJobItem(
+                    job.Id, "ExamArrangement",
+                    SharedResourceText.Get(formal ? "Exams.Job.FormalLabel" : "Exams.Job.MakeupLabel"),
+                    SharedResourceText.Get(formal ? "Operations.Publish.FormalPlan" : "Operations.Publish.MakeupPlan"),
+                    ExamJobText.Read(job.ErrorMessage) ?? SharedResourceText.Get("Operations.Publish.NoDetails"),
+                    job.CreatedAt, job.StartedAt, job.CompletedAt, 0));
+            }
         }
 
         if (normalizedKind is null or "ExamSignInExport")
@@ -356,7 +353,7 @@ public sealed class OperationsController(
                     job.Id, "ExamPublish", SharedResourceText.Get(label), SharedResourceText.Get(context),
                     job.Kind == ExamPublishJobKind.ExperimentProjects
                         ? ExperimentPublication.ErrorMessage(job.ErrorMessage)
-                        : job.ErrorMessage ?? SharedResourceText.Get("Operations.Publish.NoDetails"),
+                        : ExamJobText.Read(job.ErrorMessage) ?? SharedResourceText.Get("Operations.Publish.NoDetails"),
                     job.CreatedAt, job.StartedAt, job.CompletedAt, 0));
             }
         }

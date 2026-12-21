@@ -1,4 +1,5 @@
-using Jiaowu.Api.Infrastructure.Localization;
+using Jiaowu.Api.Infrastructure.Notifications;
+using static Jiaowu.Api.Infrastructure.Notifications.NotificationText;
 using Jiaowu.Api.Domain.Academic;
 using Jiaowu.Api.Infrastructure.Persistence;
 using Jiaowu.Api.Infrastructure.Teaching;
@@ -38,7 +39,7 @@ public sealed class ExamArrangementService(AppDbContext db)
         CancellationToken cancellationToken)
     {
         if (!assignClassrooms && !assignInvigilators)
-            return ExamArrangementResult.Fail(SharedResourceText.Get("Exams.Assignments.RoomOrInvigilatorRequired"));
+            return ExamArrangementResult.Fail(Resource("Exams.Assignments.RoomOrInvigilatorRequired"));
 
         var plan = await db.ExamPlans
             .Include(x => x.AcademicTerm)
@@ -60,25 +61,25 @@ public sealed class ExamArrangementService(AppDbContext db)
             .FirstOrDefaultAsync(x => x.Id == planId, cancellationToken);
 
         if (plan is null)
-            return ExamArrangementResult.Fail("考试计划不存在。");
+            return ExamArrangementResult.Fail(Resource("Exams.Job.Missing"));
         if (plan.Status != ExamPlanStatus.Draft)
-            return ExamArrangementResult.Fail(SharedResourceText.Get("Exams.Plan.DraftOnlyForAutomaticArrangement"));
+            return ExamArrangementResult.Fail(Resource("Exams.Plan.DraftOnlyForAutomaticArrangement"));
 
         var requestedIds = (requestedSessionIds ?? [])
             .Distinct()
             .ToHashSet();
         if (requestedIds.Count > 100)
-            return ExamArrangementResult.Fail(SharedResourceText.Get("Exams.Assignments.BatchLimit"));
+            return ExamArrangementResult.Fail(Resource("Exams.Assignments.BatchLimit"));
         if (requestedIds.Count > 0 &&
             plan.Sessions.Count(x => requestedIds.Contains(x.Id)) != requestedIds.Count)
-            return ExamArrangementResult.Fail(SharedResourceText.Get("Exams.Session.NotInPlan"));
+            return ExamArrangementResult.Fail(Resource("Exams.Session.NotInPlan"));
 
         var timeSlots = await db.ScheduleTimeSlots.AsNoTracking()
             .Where(x => x.AcademicTermId == plan.AcademicTermId && x.IsEnabled)
             .OrderBy(x => x.PeriodNumber)
             .ToListAsync(cancellationToken);
         if (timeSlots.Count == 0)
-            return ExamArrangementResult.Fail("当前学期未配置上课时间表，无法计算考试时间段。");
+            return ExamArrangementResult.Fail(Resource("Exams.Term.PeriodsNotConfigured"));
 
         var timeSlotLookup = timeSlots.ToDictionary(x => x.PeriodNumber);
         foreach (var session in plan.Sessions)
@@ -88,7 +89,7 @@ public sealed class ExamArrangementService(AppDbContext db)
             .Where(x => requestedIds.Count == 0 || requestedIds.Contains(x.Id))
             .ToList();
         if (explicitlySelected.Count == 0)
-            return ExamArrangementResult.Fail("没有可处理的考试场次。");
+            return ExamArrangementResult.Fail(Resource("Exams.Job.NoSessions"));
 
         var selectedKeys = explicitlySelected
             .Select(GroupKey)
@@ -133,7 +134,7 @@ public sealed class ExamArrangementService(AppDbContext db)
             .ToListAsync(cancellationToken);
 
         var targetRooms = new List<ExamRoomAssignment>();
-        var messages = new List<string>();
+        var messages = new List<NotificationText>();
         var seatedStudents = 0;
         var unavailableStudents = 0;
 
@@ -162,8 +163,7 @@ public sealed class ExamArrangementService(AppDbContext db)
                     sessionByTaskId);
                 if (candidates.Count == 0)
                 {
-                    messages.Add(
-                        $"“{groupSessions[0].TeachingTask!.Course!.Name}”没有有效考生。");
+                    messages.Add(Resource("Exams.Job.NoStudents", groupSessions[0].TeachingTask!.Course!.Name));
                     continue;
                 }
 
@@ -187,9 +187,7 @@ public sealed class ExamArrangementService(AppDbContext db)
                 if (selectedRooms.Sum(x => x.Capacity / 2) < candidates.Count)
                 {
                     unavailableStudents += candidates.Count;
-                    messages.Add(
-                        $"“{groupSessions[0].TeachingTask!.Course!.Name}”缺少足够考场容量，" +
-                        $"需 {candidates.Count} 座、可用 {selectedRooms.Sum(x => x.Capacity / 2)} 座。");
+                    messages.Add(Resource("Exams.Job.Capacity", groupSessions[0].TeachingTask!.Course!.Name, candidates.Count, selectedRooms.Sum(x => x.Capacity / 2)));
                     continue;
                 }
 
@@ -242,9 +240,7 @@ public sealed class ExamArrangementService(AppDbContext db)
                     seatedStudents += roomCandidates.Count;
                 }
 
-                messages.Add(
-                    $"“{groupSessions[0].TeachingTask!.Course!.Name}”" +
-                    $"{groupSessions.Count}个教学班混排至{selectedRooms.Count}个考场。");
+                messages.Add(Resource("Exams.Job.Mixed", groupSessions[0].TeachingTask!.Course!.Name, groupSessions.Count, selectedRooms.Count));
             }
         }
         else
@@ -282,7 +278,7 @@ public sealed class ExamArrangementService(AppDbContext db)
         if (assignInvigilators)
         {
             if (targetRooms.Count == 0)
-                return ExamArrangementResult.Fail("尚未生成实际考场，请先分配考场。");
+                return ExamArrangementResult.Fail(Resource("Exams.Job.NoRooms"));
 
             var targetRoomIds = targetRooms.Select(room => room.Id).ToHashSet();
             var occupiedInvigilators = plan.Rooms
@@ -346,23 +342,11 @@ public sealed class ExamArrangementService(AppDbContext db)
         await db.SaveChangesAsync(cancellationToken);
 
         var expandedCount = sessions.Count - explicitlySelected.Count;
-        var detail = messages.Count > 0
-            ? $" 详情：{string.Join("；", messages.Take(10))}"
-            : "";
-        return new ExamArrangementResult(
-            true,
-            $"{sessions.Count}个教学班场次处理完成，生成{targetRooms.Count}个实际考场，" +
-            $"安排{seatedStudents}名考生、{assignedInvigilators}名监考教师。" +
-            (expandedCount > 0
-                ? $" 为保持混排完整性，自动包含同组{expandedCount}个场次。"
-                : "") +
-            (unavailableStudents > 0
-                ? $" {unavailableStudents}名考生尚未安排考场。"
-                : "") +
-            (unavailableInvigilators > 0
-                ? $" 仍缺{unavailableInvigilators}名监考教师。"
-                : "") +
-            detail);
+        var summary = Resource("Exams.Job.Summary", sessions.Count, targetRooms.Count, seatedStudents, assignedInvigilators);
+        if (expandedCount > 0) messages.Insert(0, Resource("Exams.Job.Expanded", expandedCount));
+        if (unavailableStudents > 0) messages.Insert(0, Resource("Exams.Job.NoSeats", unavailableStudents));
+        if (unavailableInvigilators > 0) messages.Insert(0, Resource("Exams.Job.Shortage", unavailableInvigilators));
+        return new ExamArrangementResult(true, summary, messages);
     }
 
     private async Task<List<RoomOccupancy>> LoadOccupiedRoomsAsync(
@@ -615,8 +599,11 @@ public sealed class ExamArrangementService(AppDbContext db)
     }
 }
 
-public sealed record ExamArrangementResult(bool Success, string Message)
+public sealed record ExamArrangementResult(
+    bool Success, NotificationText Summary, IReadOnlyList<NotificationText> Details)
 {
-    public static ExamArrangementResult Fail(string message) =>
-        new(false, message);
+    public string Message => string.Join(" ", Details.Take(10).Prepend(Summary)
+        .Select(x => x.Render(System.Globalization.CultureInfo.CurrentUICulture)));
+
+    public static ExamArrangementResult Fail(NotificationText message) => new(false, message, []);
 }

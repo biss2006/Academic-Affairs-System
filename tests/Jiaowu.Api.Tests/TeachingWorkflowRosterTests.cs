@@ -320,7 +320,8 @@ public sealed class TeachingWorkflowRosterTests
             term.Id,
             CancellationToken.None)));
 
-        var managerScope = new ManagerDataScope();
+        var managerScope = new ManagerDataScope(ScheduleJobManager.Add(db));
+        await db.SaveChangesAsync();
         var exams = new ExamsController(
             db,
             managerScope,
@@ -334,6 +335,11 @@ public sealed class TeachingWorkflowRosterTests
             NoOpAppCache.Instance,
             NullLogger<ExamPublishJobProcessor>.Instance);
         await publishProcessor.ProcessAsync(publishJobId, CancellationToken.None);
+        await publishProcessor.ProcessAsync(publishJobId, CancellationToken.None);
+        Assert.Equal(ExamPublishJobStatus.Succeeded,
+            (await db.ExamPublishJobs.AsNoTracking().SingleAsync(x => x.Id == publishJobId)).Status);
+        Assert.Equal(ExamPlanStatus.Published,
+            (await db.ExamPlans.AsNoTracking().SingleAsync(x => x.Id == examPlan.Id)).Status);
 
         var planResult = Assert.IsType<OkObjectResult>(
             await exams.GetPlan(
@@ -487,10 +493,10 @@ public sealed class TeachingWorkflowRosterTests
             new HashSet<string>([SystemRoles.Student]));
     }
 
-    private sealed class ManagerDataScope : ICurrentUserDataScope
+    private sealed class ManagerDataScope(Guid id) : ICurrentUserDataScope
     {
         public CurrentUserScope Current { get; } = new(
-            Guid.NewGuid(),
+            id,
             "考试管理员",
             null,
             DataScope.All,

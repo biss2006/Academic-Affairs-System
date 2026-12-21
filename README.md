@@ -130,6 +130,8 @@
 
 直接引用 API 程序集的 C# 调用方请从 `Jiaowu.Api.Modules.Examinations.Contracts` 引用 `ExamPlanRequest`、`CreateExamSessionRequest`、`CreateExamSessionsBatchRequest` 和 `RemoveExamSessionsBatchRequest`。自动编排请求 `ExamAutoArrangeRequest` 也在该命名空间。正式考试和补考共用编排、发布的入队命令与任务查询，按考试类型隔离。任务与 Outbox 消息同事务写入，同一计划有发布任务时不能再提交编排。
 
+正式考试和补考的编排、发布执行器在事务内检查提交账号、锁定状态、超级管理员或教务管理员角色及计划状态。缺少提交人或权限已失效的旧任务会失败，需要管理员重新提交。业务写入与任务成功状态一起提交。系统异常由后台队列按现有上限重试，提交后清理课表缓存失败只记警告。新任务的结果和错误支持中英文切换，历史纯文本按原文显示。
+
 #### 排课方案与任务
 
 `src/Jiaowu.Api/Modules/Scheduling/` 负责排课方案、手工课表条目、预检、自动排课与发布任务的提交和查询。直接引用 API 程序集的 C# 调用方请从 `Jiaowu.Api.Modules.Scheduling.Contracts` 引用请求和任务响应。排课设置的优化参数、时间段和教学任务约束共用排课写入事务，时间段替换提交后再清理课表缓存。遗传算法、偏好评分和资源冲突判断位于模块的 `Domain`。自动排课和发布执行器位于 `Application.Commands`，仍由原后台任务队列调度。

@@ -1,4 +1,5 @@
-using Jiaowu.Api.Infrastructure.Localization;
+using Jiaowu.Api.Infrastructure.Notifications;
+using static Jiaowu.Api.Infrastructure.Notifications.NotificationText;
 using Jiaowu.Api.Domain.Academic;
 using Jiaowu.Api.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -18,7 +19,7 @@ public sealed class MakeupExamArrangementService(AppDbContext db)
         CancellationToken cancellationToken)
     {
         if (!assignClassrooms && !assignInvigilators)
-            return ExamArrangementResult.Fail(SharedResourceText.Get("MakeupExams.Assignments.RoomOrInvigilatorRequired"));
+            return ExamArrangementResult.Fail(Resource("MakeupExams.Assignments.RoomOrInvigilatorRequired"));
 
         var plan = await db.MakeupExamPlans
             .Include(x => x.AcademicTerm)
@@ -34,18 +35,18 @@ public sealed class MakeupExamArrangementService(AppDbContext db)
             .FirstOrDefaultAsync(x => x.Id == planId, cancellationToken);
 
         if (plan is null)
-            return ExamArrangementResult.Fail("补考计划不存在。");
+            return ExamArrangementResult.Fail(Resource("Exams.Job.MakeupMissing"));
         if (plan.Status != MakeupExamPlanStatus.Draft)
-            return ExamArrangementResult.Fail(SharedResourceText.Get("MakeupExams.Plan.DraftOnlyForAutomaticArrangement"));
+            return ExamArrangementResult.Fail(Resource("MakeupExams.Plan.DraftOnlyForAutomaticArrangement"));
 
         var requestedIds = (requestedSessionIds ?? [])
             .Distinct()
             .ToHashSet();
         if (requestedIds.Count > 100)
-            return ExamArrangementResult.Fail(SharedResourceText.Get("MakeupExams.Assignments.BatchLimit"));
+            return ExamArrangementResult.Fail(Resource("MakeupExams.Assignments.BatchLimit"));
         if (requestedIds.Count > 0 &&
             plan.Sessions.Count(x => requestedIds.Contains(x.Id)) != requestedIds.Count)
-            return ExamArrangementResult.Fail(SharedResourceText.Get("MakeupExams.Session.NotInPlan"));
+            return ExamArrangementResult.Fail(Resource("MakeupExams.Session.NotInPlan"));
 
         var sessions = plan.Sessions
             .Where(x => requestedIds.Count == 0 || requestedIds.Contains(x.Id))
@@ -54,7 +55,7 @@ public sealed class MakeupExamArrangementService(AppDbContext db)
             .ThenByDescending(x => x.RequiredInvigilatorCount)
             .ToList();
         if (sessions.Count == 0)
-            return ExamArrangementResult.Fail("没有可处理的补考场次。");
+            return ExamArrangementResult.Fail(Resource("Exams.Job.NoMakeupSessions"));
 
         var termId = plan.AcademicTermId;
         var timeSlots = await db.ScheduleTimeSlots.AsNoTracking()
@@ -63,7 +64,7 @@ public sealed class MakeupExamArrangementService(AppDbContext db)
             .ToListAsync(cancellationToken);
 
         if (timeSlots.Count == 0)
-            return ExamArrangementResult.Fail("当前学期未配置上课时间表，无法计算考试时间段。");
+            return ExamArrangementResult.Fail(Resource("Exams.Term.PeriodsNotConfigured"));
 
         var timeSlotLookup = timeSlots.ToDictionary(x => x.PeriodNumber);
 
@@ -71,7 +72,7 @@ public sealed class MakeupExamArrangementService(AppDbContext db)
         int assignedInvigilators = 0;
         int unavailableRooms = 0;
         int unavailableInvigilators = 0;
-        var messages = new List<string>();
+        var messages = new List<NotificationText>();
 
         var occupiedRooms = sessions
             .Where(x => x.ClassroomId.HasValue)
@@ -100,14 +101,12 @@ public sealed class MakeupExamArrangementService(AppDbContext db)
                     session.ClassroomId = room.Id;
                     occupiedRooms.Add(new RoomOccupancy(room.Id, session.StartsAt, session.EndsAt));
                     assignedRooms++;
-                    messages.Add(
-                        $"\"{session.TeachingTask!.Course!.Name}\"→{room.Name}({room.Capacity / 2}座)");
+                    messages.Add(Resource("Exams.Job.MakeupRoom", session.TeachingTask!.Course!.Name, room.Name, room.Capacity / 2));
                 }
                 else
                 {
                     unavailableRooms++;
-                    messages.Add(
-                        $"\"{session.TeachingTask!.Course!.Name}\"：无可用考场（需≥{enrolledCount}座）");
+                    messages.Add(Resource("Exams.Job.MakeupNoRoom", session.TeachingTask!.Course!.Name, enrolledCount));
                 }
             }
             // Auto-assign invigilators
@@ -135,20 +134,17 @@ public sealed class MakeupExamArrangementService(AppDbContext db)
                 if (newlyAssigned.Count < needed)
                 {
                     unavailableInvigilators += needed - newlyAssigned.Count;
-                    messages.Add(
-                        $"\"{session.TeachingTask!.Course!.Name}\"：仅找到{newlyAssigned.Count}/{needed}名监考教师");
+                    messages.Add(Resource("Exams.Job.MakeupTeachers", session.TeachingTask!.Course!.Name, newlyAssigned.Count, needed));
                 }
             }
         }
 
         await db.SaveChangesAsync(cancellationToken);
 
-        return new ExamArrangementResult(
-            true,
-            $"{sessions.Count}个场次处理完成，分配{assignedRooms}个考场、{assignedInvigilators}名监考教师。" +
-            (unavailableRooms > 0 ? $" {unavailableRooms}个场次暂无可用考场。" : "") +
-            (unavailableInvigilators > 0 ? $" 仍缺{unavailableInvigilators}名监考教师。" : "") +
-            (messages.Count > 0 ? $" 详情：{string.Join("；", messages.Take(10))}" : ""));
+        var summary = Resource("Exams.Job.MakeupSummary", sessions.Count, assignedRooms, assignedInvigilators);
+        if (unavailableRooms > 0) messages.Insert(0, Resource("Exams.Job.Unavailable", unavailableRooms));
+        if (unavailableInvigilators > 0) messages.Insert(0, Resource("Exams.Job.Shortage", unavailableInvigilators));
+        return new ExamArrangementResult(true, summary, messages);
     }
 
     private static void ComputeTimesFromSlots(

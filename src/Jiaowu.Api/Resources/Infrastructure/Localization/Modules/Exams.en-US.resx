@@ -109,4 +109,40 @@
   <data name="Exams.Job.PublishSubmitted" xml:space="preserve"><value>Exam publication submitted.</value></data>
   <data name="Exams.Job.MakeupArrangeSubmitted" xml:space="preserve"><value>Makeup exam arrangement submitted.</value></data>
   <data name="Exams.Job.MakeupPublishSubmitted" xml:space="preserve"><value>Makeup exam publication submitted.</value></data>
+  <data name="Exams.Job.ArrangeRunning" xml:space="preserve"><value>Arranging exams</value></data>
+  <data name="Exams.Job.MakeupRunning" xml:space="preserve"><value>Arranging makeup exams</value></data>
+  <data name="Exams.Job.PublishRunning" xml:space="preserve"><value>Validating the exam plan</value></data>
+  <data name="Exams.Job.ArrangeDone" xml:space="preserve"><value>Arrangement complete</value></data>
+  <data name="Exams.Job.PublishDone" xml:space="preserve"><value>Publication complete</value></data>
+  <data name="Exams.Job.ArrangeFailed" xml:space="preserve"><value>Arrangement failed</value></data>
+  <data name="Exams.Job.PublishFailed" xml:space="preserve"><value>Publication failed</value></data>
+  <data name="Exams.Job.Stopped" xml:space="preserve"><value>Background processing stopped</value></data>
+  <data name="Exams.Job.RetryLimit" xml:space="preserve"><value>The job failed repeatedly. Contact an administrator.</value></data>
+  <data name="Exams.Job.ManagerRequired" xml:space="preserve"><value>The requester no longer has exam management access. Ask an administrator to resubmit.</value></data>
+  <data name="Exams.Job.Invalid" xml:space="preserve"><value>Invalid job data. Please resubmit.</value></data>
+  <data name="Exams.Job.Missing" xml:space="preserve"><value>Exam plan not found.</value></data>
+  <data name="Exams.Job.MakeupMissing" xml:space="preserve"><value>Makeup exam plan not found.</value></data>
+  <data name="Exams.Job.NoSessions" xml:space="preserve"><value>No exam sessions to arrange.</value></data>
+  <data name="Exams.Job.NoMakeupSessions" xml:space="preserve"><value>No makeup sessions to arrange.</value></data>
+  <data name="Exams.Job.NoRooms" xml:space="preserve"><value>Assign exam rooms first.</value></data>
+  <data name="Exams.Job.NoStudents" xml:space="preserve"><value>No eligible students for “{0}”.</value></data>
+  <data name="Exams.Job.Capacity" xml:space="preserve"><value>Insufficient capacity for “{0}”. Required seats: {1}. Available seats: {2}.</value></data>
+  <data name="Exams.Job.Mixed" xml:space="preserve"><value>“{0}” classes: {1}. Shared exam rooms: {2}.</value></data>
+  <data name="Exams.Job.MakeupRoom" xml:space="preserve"><value>“{0}” assigned to {1} ({2} seats).</value></data>
+  <data name="Exams.Job.MakeupNoRoom" xml:space="preserve"><value>No room with at least {1} seats for “{0}”.</value></data>
+  <data name="Exams.Job.MakeupTeachers" xml:space="preserve"><value>Only {1} of {2} invigilators available for “{0}”.</value></data>
+  <data name="Exams.Job.Summary" xml:space="preserve"><value>Class sessions processed: {0}. Rooms created: {1}. Students seated: {2}. Invigilators assigned: {3}.</value></data>
+  <data name="Exams.Job.MakeupSummary" xml:space="preserve"><value>Sessions processed: {0}. Rooms assigned: {1}. Invigilators assigned: {2}.</value></data>
+  <data name="Exams.Job.Expanded" xml:space="preserve"><value>Additional sessions included to keep groups together: {0}.</value></data>
+  <data name="Exams.Job.NoSeats" xml:space="preserve"><value>Students without seats: {0}.</value></data>
+  <data name="Exams.Job.Unavailable" xml:space="preserve"><value>Sessions without rooms: {0}.</value></data>
+  <data name="Exams.Job.Shortage" xml:space="preserve"><value>Additional invigilators needed: {0}.</value></data>
+  <data name="Exams.Job.Incomplete" xml:space="preserve"><value>Complete automatic arrangement first. Classes missing seats or invigilators: {0}.</value></data>
+  <data name="Exams.Job.MixedShortage" xml:space="preserve"><value>Complete automatic arrangement first. Sessions with understaffed shared rooms: {0}.</value></data>
+  <data name="Exams.Job.Overflow" xml:space="preserve"><value>Rearrange the exams. Rooms over capacity: {0}.</value></data>
+  <data name="Exams.Job.Mismatch" xml:space="preserve"><value>Rearrange the exams. Rooms containing different courses: {0}.</value></data>
+  <data name="Exams.Job.MakeupIncomplete" xml:space="preserve"><value>Complete automatic arrangement first. Sessions missing rooms or invigilators: {0}.</value></data>
+  <data name="Exams.Job.Empty" xml:space="preserve"><value>Makeup sessions without enrolled students: {0}.</value></data>
+  <data name="Exams.Job.FormalLabel" xml:space="preserve"><value>Exam arrangement</value></data>
+  <data name="Exams.Job.MakeupLabel" xml:space="preserve"><value>Makeup exam arrangement</value></data>
 </root>

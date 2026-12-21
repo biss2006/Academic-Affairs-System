@@ -379,8 +379,8 @@ public sealed class BackgroundJobRunner(
                                 x => x.Status,
                                 ExamArrangementJobStatus.Failed)
                             .SetProperty(x => x.ActivePlanId, (Guid?)null)
-                            .SetProperty(x => x.CurrentStep, "后台处理已停止")
-                            .SetProperty(x => x.ErrorMessage, error)
+                            .SetProperty(x => x.CurrentStep, "Exams.Job.Stopped")
+                            .SetProperty(x => x.ErrorMessage, "Exams.Job.RetryLimit")
                             .SetProperty(x => x.CompletedAt, completedAt),
                         cancellationToken);
                 break;
@@ -412,8 +412,10 @@ public sealed class BackgroundJobRunner(
                                 x => x.Status,
                                 ExamPublishJobStatus.Failed)
                             .SetProperty(x => x.ActivePlanId, (Guid?)null)
-                            .SetProperty(x => x.CurrentStep, "后台处理已停止")
-                            .SetProperty(x => x.ErrorMessage, error)
+                            .SetProperty(x => x.CurrentStep, x => x.Kind == ExamPublishJobKind.ExperimentProjects
+                                ? "Experiments.Job.Failed" : "Exams.Job.Stopped")
+                            .SetProperty(x => x.ErrorMessage, x => x.Kind == ExamPublishJobKind.ExperimentProjects
+                                ? "Experiments.Job.Error" : "Exams.Job.RetryLimit")
                             .SetProperty(x => x.CompletedAt, completedAt),
                         cancellationToken);
                 break;

@@ -1,3 +1,5 @@
+using Jiaowu.Api.Infrastructure.Caching;
+using Microsoft.Extensions.Logging.Abstractions;
 using Jiaowu.Api.Domain.Academic;
 using Jiaowu.Api.Infrastructure.Exams;
 using Jiaowu.Api.Infrastructure.Persistence;
@@ -9,6 +11,140 @@ namespace Jiaowu.Api.Tests;
 
 public sealed class ExamArrangementServiceTests
 {
+    [Fact]
+    public async Task Jobs_RollBackBusinessWritesOnCompletionFailureAndIgnoreDuplicateDelivery()
+    {
+        await using var connection = new SqliteConnection("Data Source=:memory:");
+        await connection.OpenAsync();
+        await using var db = new AppDbContext(new DbContextOptionsBuilder<AppDbContext>().UseSqlite(connection).Options);
+        await db.Database.EnsureCreatedAsync();
+        var seed = await SeedBaseDataAsync(db, "RETRY");
+        var manager = ScheduleJobManager.Add(db);
+        var plan = new ExamPlan { AcademicTermId = seed.Term.Id, Name = "Retry" };
+        plan.Sessions.Add(NewExamSession(plan.Id, seed.FirstTask.Id));
+        var job = new ExamArrangementJob
+        {
+            PlanId = plan.Id, ActivePlanId = plan.Id, RequestedByUserId = manager,
+            Kind = ExamArrangementKind.FormalExam, TotalSessions = 1,
+            AssignClassrooms = true, AssignInvigilators = true
+        };
+        db.AddRange(plan, job);
+        await db.SaveChangesAsync();
+        var cache = new FailingCache();
+        var processor = new ExamArrangementJobProcessor(db, new ExamArrangementService(db),
+            new MakeupExamArrangementService(db), cache, NullLogger<ExamArrangementJobProcessor>.Instance);
+        await db.Database.ExecuteSqlRawAsync("""
+            CREATE TEMP TRIGGER RejectCompletion BEFORE UPDATE ON ExamArrangementJobs
+            WHEN NEW.CompletedAt IS NOT NULL BEGIN SELECT RAISE(ABORT, 'completion failed'); END;
+            """);
+        await Assert.ThrowsAsync<DbUpdateException>(() => processor.ProcessAsync(job.Id, default));
+        Assert.False(await db.ExamRooms.AnyAsync());
+        Assert.False(await db.ExamSeats.AnyAsync());
+        Assert.Equal(ExamArrangementJobStatus.Running, (await db.ExamArrangementJobs.AsNoTracking().SingleAsync()).Status);
+        Assert.Equal(0, cache.Attempts);
+        await db.Database.ExecuteSqlRawAsync("DROP TRIGGER RejectCompletion");
+        await processor.ProcessAsync(job.Id, default);
+        var roomId = await db.ExamRooms.Select(x => x.Id).SingleAsync();
+        await processor.ProcessAsync(job.Id, default);
+        Assert.Equal(roomId, await db.ExamRooms.Select(x => x.Id).SingleAsync());
+        Assert.Equal(ExamArrangementJobStatus.Succeeded, (await db.ExamArrangementJobs.AsNoTracking().SingleAsync()).Status);
+        Assert.Equal(1, cache.Attempts);
+
+        var publish = new ExamPublishJob
+        {
+            PlanId = plan.Id, ActivePlanId = plan.Id, RequestedByUserId = manager,
+            Kind = ExamPublishJobKind.FormalExam
+        };
+        db.ExamPublishJobs.Add(publish);
+        await db.SaveChangesAsync();
+        var publisher = new ExamPublishJobProcessor(db, cache, NullLogger<ExamPublishJobProcessor>.Instance);
+        await db.Database.ExecuteSqlRawAsync("""
+            CREATE TEMP TRIGGER RejectPublish BEFORE UPDATE ON ExamPublishJobs
+            WHEN NEW.CompletedAt IS NOT NULL BEGIN SELECT RAISE(ABORT, 'publication failed'); END;
+            """);
+        await Assert.ThrowsAsync<DbUpdateException>(() => publisher.ProcessAsync(publish.Id, default));
+        Assert.Equal(ExamPlanStatus.Draft, (await db.ExamPlans.AsNoTracking().SingleAsync()).Status);
+        await db.Database.ExecuteSqlRawAsync("DROP TRIGGER RejectPublish");
+        await publisher.ProcessAsync(publish.Id, default);
+        await publisher.ProcessAsync(publish.Id, default);
+        Assert.Equal(ExamPlanStatus.Published, (await db.ExamPlans.AsNoTracking().SingleAsync()).Status);
+        Assert.Equal(ExamPublishJobStatus.Succeeded, (await db.ExamPublishJobs.AsNoTracking().SingleAsync()).Status);
+        Assert.Equal(2, cache.Attempts);
+    }
+
+    [Theory]
+    [InlineData("missing")]
+    [InlineData("revoked")]
+    [InlineData("locked")]
+    [InlineData("disabled")]
+    [InlineData("noRoom")]
+    public async Task RejectedJobs_DoNotPersistStagedAssignments(string reason)
+    {
+        await using var connection = new SqliteConnection("Data Source=:memory:");
+        await connection.OpenAsync();
+        await using var db = new AppDbContext(new DbContextOptionsBuilder<AppDbContext>().UseSqlite(connection).Options);
+        await db.Database.EnsureCreatedAsync();
+        var seed = await SeedBaseDataAsync(db, "REJECT");
+        Guid? manager = reason == "missing" ? null : ScheduleJobManager.Add(db);
+        var plan = new ExamPlan { AcademicTermId = seed.Term.Id, Name = "Reject" };
+        var session = NewExamSession(plan.Id, seed.FirstTask.Id);
+        session.StartsAt = session.StartsAt.AddMinutes(-5);
+        var original = session.StartsAt;
+        plan.Sessions.Add(session);
+        var job = new ExamArrangementJob
+        {
+            PlanId = plan.Id, ActivePlanId = plan.Id, RequestedByUserId = manager,
+            Kind = ExamArrangementKind.FormalExam, TotalSessions = 1,
+            AssignClassrooms = reason != "noRoom", AssignInvigilators = true
+        };
+        db.AddRange(plan, job);
+        await db.SaveChangesAsync();
+        if (reason == "revoked") await db.UserRoles.Where(x => x.UserId == manager).ExecuteDeleteAsync();
+        if (reason == "locked") await db.Users.Where(x => x.Id == manager).ExecuteUpdateAsync(set =>
+            set.SetProperty(x => x.LockoutEnabled, true).SetProperty(x => x.LockoutEnd, DateTimeOffset.UtcNow.AddDays(1)));
+        if (reason == "disabled") await db.Users.Where(x => x.Id == manager).ExecuteUpdateAsync(set =>
+            set.SetProperty(x => x.IsEnabled, false));
+        var processor = new ExamArrangementJobProcessor(db, new ExamArrangementService(db),
+            new MakeupExamArrangementService(db), NoOpAppCache.Instance, NullLogger<ExamArrangementJobProcessor>.Instance);
+        await processor.ProcessAsync(job.Id, default);
+        var failed = await db.ExamArrangementJobs.AsNoTracking().SingleAsync();
+        Assert.Equal(ExamArrangementJobStatus.Failed, failed.Status);
+        Assert.Null(failed.ActivePlanId);
+        Assert.Contains(reason == "noRoom" ? "Assign exam rooms first" : "exam management access", failed.ErrorMessage);
+        Assert.Equal(original, await db.ExamSessions.Select(x => x.StartsAt).SingleAsync());
+        Assert.False(await db.ExamRooms.AnyAsync());
+
+        if (reason == "noRoom") return;
+        var publish = new ExamPublishJob
+        {
+            PlanId = plan.Id, ActivePlanId = plan.Id, RequestedByUserId = manager,
+            Kind = ExamPublishJobKind.FormalExam
+        };
+        db.ExamPublishJobs.Add(publish);
+        await db.SaveChangesAsync();
+        await new ExamPublishJobProcessor(db, NoOpAppCache.Instance, NullLogger<ExamPublishJobProcessor>.Instance)
+            .ProcessAsync(publish.Id, default);
+        var rejected = await db.ExamPublishJobs.AsNoTracking().SingleAsync();
+        Assert.Equal(ExamPublishJobStatus.Failed, rejected.Status);
+        Assert.Contains("exam management access", rejected.ErrorMessage);
+        Assert.Null(rejected.ActivePlanId);
+    }
+
+    private sealed class FailingCache : IAppCache
+    {
+        public int Attempts { get; private set; }
+
+        public Task<T> GetOrCreateAsync<T>(string key, Func<CancellationToken, Task<T>> factory,
+            AppCacheProfile profile, IReadOnlyCollection<string> tags, CancellationToken cancellationToken) =>
+            factory(cancellationToken);
+
+        public ValueTask RemoveByTagAsync(string tag, CancellationToken cancellationToken = default)
+        {
+            Attempts++;
+            throw new InvalidOperationException("Cache unavailable");
+        }
+    }
+
     [Fact]
     public async Task Normal_arrangement_creates_room_seats_for_selected_session()
     {
@@ -254,6 +390,53 @@ public sealed class ExamArrangementServiceTests
         Assert.Contains("1个场次处理完成", result.Message);
         Assert.Contains("1名监考教师", result.Message);
         Assert.Contains("程序设计", result.Message);
+    }
+
+    [Fact]
+    public async Task MakeupJob_ArrangesSelectedSessionAndRejectsIncompletePublication()
+    {
+        await using var connection = new SqliteConnection("Data Source=:memory:");
+        await connection.OpenAsync();
+        await using var db = new AppDbContext(new DbContextOptionsBuilder<AppDbContext>().UseSqlite(connection).Options);
+        await db.Database.EnsureCreatedAsync();
+        var seed = await SeedBaseDataAsync(db, "MAKEUPJOB");
+        var manager = ScheduleJobManager.Add(db);
+        var plan = new MakeupExamPlan { AcademicTermId = seed.Term.Id, Name = "Makeup" };
+        var selected = NewMakeupExamSession(plan.Id, seed.FirstTask.Id);
+        plan.Sessions.Add(selected);
+        plan.Sessions.Add(NewMakeupExamSession(plan.Id, seed.SecondTask.Id));
+        var job = new ExamArrangementJob
+        {
+            PlanId = plan.Id, ActivePlanId = plan.Id, RequestedByUserId = manager,
+            Kind = ExamArrangementKind.MakeupExam, TotalSessions = 1,
+            AssignClassrooms = true, AssignInvigilators = true,
+            SessionIdsJson = System.Text.Json.JsonSerializer.Serialize(new[] { selected.Id })
+        };
+        db.AddRange(plan, job);
+        await db.SaveChangesAsync();
+        await new ExamArrangementJobProcessor(db, new ExamArrangementService(db),
+            new MakeupExamArrangementService(db), NoOpAppCache.Instance, NullLogger<ExamArrangementJobProcessor>.Instance)
+            .ProcessAsync(job.Id, default);
+        var success = await db.ExamArrangementJobs.AsNoTracking().SingleAsync();
+        Assert.Equal(ExamArrangementJobStatus.Succeeded, success.Status);
+        Assert.Contains("Sessions processed: 1", success.ResultMessage);
+        Assert.Contains("1个场次处理完成", success.ResultMessage);
+        Assert.Equal(selected.Id, await db.MakeupExamSessions.Where(x => x.ClassroomId != null)
+            .Select(x => x.Id).SingleAsync());
+
+        var publish = new ExamPublishJob
+        {
+            PlanId = plan.Id, ActivePlanId = plan.Id, RequestedByUserId = manager,
+            Kind = ExamPublishJobKind.MakeupExam
+        };
+        db.ExamPublishJobs.Add(publish);
+        await db.SaveChangesAsync();
+        await new ExamPublishJobProcessor(db, NoOpAppCache.Instance, NullLogger<ExamPublishJobProcessor>.Instance)
+            .ProcessAsync(publish.Id, default);
+        var failed = await db.ExamPublishJobs.AsNoTracking().SingleAsync();
+        Assert.Equal(ExamPublishJobStatus.Failed, failed.Status);
+        Assert.Contains("Sessions missing rooms or invigilators: 1", failed.ErrorMessage);
+        Assert.Equal(MakeupExamPlanStatus.Draft, (await db.MakeupExamPlans.AsNoTracking().SingleAsync()).Status);
     }
 
     private static ExamSession NewExamSession(Guid planId, Guid taskId) => new()

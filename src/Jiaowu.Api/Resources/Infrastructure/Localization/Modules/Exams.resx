@@ -109,4 +109,40 @@
   <data name="Exams.Job.PublishSubmitted" xml:space="preserve"><value>考试发布任务已提交。</value></data>
   <data name="Exams.Job.MakeupArrangeSubmitted" xml:space="preserve"><value>补考编排任务已提交。</value></data>
   <data name="Exams.Job.MakeupPublishSubmitted" xml:space="preserve"><value>补考发布任务已提交。</value></data>
+  <data name="Exams.Job.ArrangeRunning" xml:space="preserve"><value>正在编排正式考试</value></data>
+  <data name="Exams.Job.MakeupRunning" xml:space="preserve"><value>正在编排补考</value></data>
+  <data name="Exams.Job.PublishRunning" xml:space="preserve"><value>正在校验考试计划</value></data>
+  <data name="Exams.Job.ArrangeDone" xml:space="preserve"><value>编排完成</value></data>
+  <data name="Exams.Job.PublishDone" xml:space="preserve"><value>发布完成</value></data>
+  <data name="Exams.Job.ArrangeFailed" xml:space="preserve"><value>编排失败</value></data>
+  <data name="Exams.Job.PublishFailed" xml:space="preserve"><value>发布失败</value></data>
+  <data name="Exams.Job.Stopped" xml:space="preserve"><value>后台处理已停止</value></data>
+  <data name="Exams.Job.RetryLimit" xml:space="preserve"><value>任务多次执行失败，请联系管理员。</value></data>
+  <data name="Exams.Job.ManagerRequired" xml:space="preserve"><value>提交人已无考试管理权限，请由管理员重新提交。</value></data>
+  <data name="Exams.Job.Invalid" xml:space="preserve"><value>任务数据无效，请重新提交。</value></data>
+  <data name="Exams.Job.Missing" xml:space="preserve"><value>考试计划不存在。</value></data>
+  <data name="Exams.Job.MakeupMissing" xml:space="preserve"><value>补考计划不存在。</value></data>
+  <data name="Exams.Job.NoSessions" xml:space="preserve"><value>没有可处理的考试场次。</value></data>
+  <data name="Exams.Job.NoMakeupSessions" xml:space="preserve"><value>没有可处理的补考场次。</value></data>
+  <data name="Exams.Job.NoRooms" xml:space="preserve"><value>尚未生成实际考场，请先分配考场。</value></data>
+  <data name="Exams.Job.NoStudents" xml:space="preserve"><value>“{0}”没有有效考生。</value></data>
+  <data name="Exams.Job.Capacity" xml:space="preserve"><value>“{0}”缺少足够考场容量，需 {1} 座、可用 {2} 座。</value></data>
+  <data name="Exams.Job.Mixed" xml:space="preserve"><value>“{0}”{1}个教学班混排至{2}个考场。</value></data>
+  <data name="Exams.Job.MakeupRoom" xml:space="preserve"><value>“{0}”分配至{1}（{2}座）。</value></data>
+  <data name="Exams.Job.MakeupNoRoom" xml:space="preserve"><value>“{0}”无可用考场（需至少{1}座）。</value></data>
+  <data name="Exams.Job.MakeupTeachers" xml:space="preserve"><value>“{0}”仅找到{1}/{2}名监考教师。</value></data>
+  <data name="Exams.Job.Summary" xml:space="preserve"><value>{0}个教学班场次处理完成，生成{1}个实际考场，安排{2}名考生、{3}名监考教师。</value></data>
+  <data name="Exams.Job.MakeupSummary" xml:space="preserve"><value>{0}个场次处理完成，分配{1}个考场、{2}名监考教师。</value></data>
+  <data name="Exams.Job.Expanded" xml:space="preserve"><value>为保持混排完整性，自动包含同组{0}个场次。</value></data>
+  <data name="Exams.Job.NoSeats" xml:space="preserve"><value>{0}名考生尚未安排考场。</value></data>
+  <data name="Exams.Job.Unavailable" xml:space="preserve"><value>{0}个场次暂无可用考场。</value></data>
+  <data name="Exams.Job.Shortage" xml:space="preserve"><value>仍缺{0}名监考教师。</value></data>
+  <data name="Exams.Job.Incomplete" xml:space="preserve"><value>还有 {0} 个教学班未完成考场座位或监考安排，请先完成自动编排。</value></data>
+  <data name="Exams.Job.MixedShortage" xml:space="preserve"><value>还有 {0} 个场次的混排考场监考教师不足，请先完成自动编排。</value></data>
+  <data name="Exams.Job.Overflow" xml:space="preserve"><value>发现 {0} 个考场容量超限，请重新编排。</value></data>
+  <data name="Exams.Job.Mismatch" xml:space="preserve"><value>发现 {0} 个考场混入不同课程，请重新编排。</value></data>
+  <data name="Exams.Job.MakeupIncomplete" xml:space="preserve"><value>还有 {0} 个场次未分配考场或监考教师，请先完成自动编排。</value></data>
+  <data name="Exams.Job.Empty" xml:space="preserve"><value>还有 {0} 个场次没有登记补考学生。</value></data>
+  <data name="Exams.Job.FormalLabel" xml:space="preserve"><value>正式考试编排</value></data>
+  <data name="Exams.Job.MakeupLabel" xml:space="preserve"><value>补考编排</value></data>
 </root>
