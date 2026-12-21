@@ -101,4 +101,12 @@
   <data name="OtherExams.Messages.StudentNotFound" xml:space="preserve"><value>未找到该学号对应的学生档案。</value></data>
   <data name="OtherExams.Messages.StudentNumberRequired" xml:space="preserve"><value>请输入学号。</value></data>
   <data name="OtherExams.Messages.UnknownStudentNumbers" xml:space="preserve"><value>存在不存在的学号，请先检查学生档案。</value></data>
+  <data name="Exams.Job.ArrangeQueued" xml:space="preserve"><value>等待后台编排</value></data>
+  <data name="Exams.Job.PublishQueued" xml:space="preserve"><value>等待后台校验</value></data>
+  <data name="Exams.Job.ArrangeExisting" xml:space="preserve"><value>该计划已有正在执行的编排任务。</value></data>
+  <data name="Exams.Job.PublishExisting" xml:space="preserve"><value>该计划已有正在执行的发布任务。</value></data>
+  <data name="Exams.Job.ArrangeSubmitted" xml:space="preserve"><value>考试编排任务已提交。</value></data>
+  <data name="Exams.Job.PublishSubmitted" xml:space="preserve"><value>考试发布任务已提交。</value></data>
+  <data name="Exams.Job.MakeupArrangeSubmitted" xml:space="preserve"><value>补考编排任务已提交。</value></data>
+  <data name="Exams.Job.MakeupPublishSubmitted" xml:space="preserve"><value>补考发布任务已提交。</value></data>
 </root>

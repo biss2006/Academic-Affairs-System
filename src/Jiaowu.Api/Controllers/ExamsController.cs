@@ -127,83 +127,9 @@ public sealed class ExamsController(
     public async Task<ActionResult> AutoArrange(
         Guid planId,
         ExamAutoArrangeRequest? request,
-        CancellationToken cancellationToken)
-    {
-        request ??= new ExamAutoArrangeRequest();
-        if (!request.AssignClassrooms && !request.AssignInvigilators)
-            return ValidationProblem(SharedResourceText.Get("Exams.Assignments.RoomOrInvigilatorRequired"));
-
-        var sessionIds = (request.SessionIds ?? []).Distinct().ToArray();
-        if (sessionIds.Length > 100)
-            return ValidationProblem(SharedResourceText.Get("Exams.Assignments.BatchLimit"));
-
-        var plan = await db.ExamPlans.AsNoTracking()
-            .Where(x => x.Id == planId)
-            .Select(x => new
-            {
-                x.Status,
-                TotalSessions = x.Sessions.Count
-            })
-            .FirstOrDefaultAsync(cancellationToken);
-        if (plan is null)
-            return NotFound();
-        if (plan.Status != ExamPlanStatus.Draft)
-            return ConflictProblem(SharedResourceText.Get("Exams.Plan.DraftOnlyForAutomaticArrangement"));
-        if (sessionIds.Length > 0)
-        {
-            var selectedSessionCount = await db.ExamSessions.AsNoTracking()
-                .Where(x => x.ExamPlanId == planId)
-                .WhereIn(sessionIds, x => x.Id)
-                .CountAsync(cancellationToken);
-            if (selectedSessionCount != sessionIds.Length)
-                return ConflictProblem(SharedResourceText.Get("Exams.Session.NotInPlan"));
-        }
-
-        var existing = await PlanQueries.FindActiveArrangementJobAsync(
-            planId,
-            cancellationToken);
-        if (existing is not null)
-            return AcceptedArrangementJob(existing, "该计划已有正在执行的编排任务。");
-
-        var userId = currentUserDataScope.Current.UserId;
-        var job = new ExamArrangementJob
-        {
-            Kind = ExamArrangementKind.FormalExam,
-            PlanId = planId,
-            ActivePlanId = planId,
-            RequestedByUserId = userId == Guid.Empty ? null : userId,
-            SessionIdsJson = sessionIds.Length == 0
-                ? null
-                : System.Text.Json.JsonSerializer.Serialize(sessionIds),
-            AssignClassrooms = request.AssignClassrooms,
-            AssignInvigilators = request.AssignInvigilators,
-            TotalSessions = sessionIds.Length == 0
-                ? plan.TotalSessions
-                : sessionIds.Length,
-            CurrentStep = "等待后台编排"
-        };
-        db.ExamArrangementJobs.Add(job);
-        db.BackgroundJobOutboxMessages.Add(
-            BackgroundJobOutboxMessage.Create(
-                BackgroundJobKind.ExamArrangement,
-                job.Id));
-        try
-        {
-            await db.SaveChangesAsync(cancellationToken);
-        }
-        catch (DbUpdateException)
-        {
-            db.ChangeTracker.Clear();
-            existing = await PlanQueries.FindActiveArrangementJobAsync(
-                planId,
-                cancellationToken);
-            if (existing is not null)
-                return AcceptedArrangementJob(existing, "该计划已有正在执行的编排任务。");
-            throw;
-        }
-
-        return AcceptedArrangementJob(job, "考试编排任务已提交。");
-    }
+        CancellationToken cancellationToken) =>
+        JobResponse(nameof(GetArrangementJob),
+            await new ExamJobCommands(db, JobQueries).ArrangeAsync(planId, request, currentUserDataScope.Current.UserId, cancellationToken));
 
     [HttpGet("arrangement-jobs/{jobId:guid}")]
     [Authorize(Roles = Managers)]
@@ -211,12 +137,8 @@ public sealed class ExamsController(
         Guid jobId,
         CancellationToken cancellationToken)
     {
-        var job = await db.ExamArrangementJobs.AsNoTracking()
-            .FirstOrDefaultAsync(
-                x => x.Id == jobId &&
-                     x.Kind == ExamArrangementKind.FormalExam,
-                cancellationToken);
-        return job is null ? NotFound() : Ok(ToArrangementJobResponse(job));
+        var job = await JobQueries.ArrangementAsync(jobId, null, cancellationToken);
+        return job is null ? NotFound() : Ok(job);
     }
 
     [HttpGet("plans/{planId:guid}/arrangement-job")]
@@ -225,13 +147,8 @@ public sealed class ExamsController(
         Guid planId,
         CancellationToken cancellationToken)
     {
-        var job = await db.ExamArrangementJobs.AsNoTracking()
-            .Where(x =>
-                x.PlanId == planId &&
-                x.Kind == ExamArrangementKind.FormalExam)
-            .OrderByDescending(x => x.CreatedAt)
-            .FirstOrDefaultAsync(cancellationToken);
-        return job is null ? NoContent() : Ok(ToArrangementJobResponse(job));
+        var job = await JobQueries.ArrangementAsync(null, planId, cancellationToken);
+        return job is null ? NoContent() : Ok(job);
     }
 
     // ═══════════════════════════════════════════
@@ -281,56 +198,9 @@ public sealed class ExamsController(
 
     [HttpPost("plans/{id:guid}/publish")]
     [Authorize(Roles = Managers)]
-    public async Task<ActionResult> Publish(Guid id, CancellationToken cancellationToken)
-    {
-        if (await PlanQueries.FindActiveArrangementJobAsync(id, cancellationToken) is not null)
-            return ConflictProblem(SharedResourceText.Get("Exams.Plan.WaitForArrangementBeforePublish"));
-        if (await FindActivePublishJobAsync(id, cancellationToken) is not null)
-            return ConflictProblem(SharedResourceText.Get("Exams.Plan.PublishAlreadyRunning"));
-
-        var plan = await db.ExamPlans.AsNoTracking()
-            .Where(x => x.Id == id)
-            .Select(x => new
-            {
-                x.Status,
-                HasSessions = x.Sessions.Any()
-            })
-            .FirstOrDefaultAsync(cancellationToken);
-        if (plan is null) return NotFound();
-        if (plan.Status != ExamPlanStatus.Draft)
-            return ConflictProblem(SharedResourceText.Get("Exams.Plan.DraftOnlyForPublish"));
-        if (!plan.HasSessions)
-            return ConflictProblem(SharedResourceText.Get("Exams.Plan.SessionRequiredForPublish"));
-
-        var userId = currentUserDataScope.Current.UserId;
-        var job = new ExamPublishJob
-        {
-            Kind = ExamPublishJobKind.FormalExam,
-            PlanId = id,
-            ActivePlanId = id,
-            RequestedByUserId = userId == Guid.Empty ? null : userId,
-            CurrentStep = "等待后台校验"
-        };
-        db.ExamPublishJobs.Add(job);
-        db.BackgroundJobOutboxMessages.Add(
-            BackgroundJobOutboxMessage.Create(
-                BackgroundJobKind.ExamPublish,
-                job.Id));
-        try
-        {
-            await db.SaveChangesAsync(cancellationToken);
-        }
-        catch (DbUpdateException)
-        {
-            db.ChangeTracker.Clear();
-            var existing = await FindActivePublishJobAsync(id, cancellationToken);
-            if (existing is not null)
-                return AcceptedPublishJob(existing, "该计划已有正在执行的发布任务。");
-            throw;
-        }
-
-        return AcceptedPublishJob(job, "考试发布任务已提交。");
-    }
+    public async Task<ActionResult> Publish(Guid id, CancellationToken cancellationToken) =>
+        JobResponse(nameof(GetPublishJob),
+            await new ExamJobCommands(db, JobQueries).PublishAsync(id, currentUserDataScope.Current.UserId, cancellationToken));
 
     [HttpGet("publish-jobs/{jobId:guid}")]
     [Authorize(Roles = Managers)]
@@ -338,12 +208,8 @@ public sealed class ExamsController(
         Guid jobId,
         CancellationToken cancellationToken)
     {
-        var job = await db.ExamPublishJobs.AsNoTracking()
-            .FirstOrDefaultAsync(
-                x => x.Id == jobId &&
-                     x.Kind == ExamPublishJobKind.FormalExam,
-                cancellationToken);
-        return job is null ? NotFound() : Ok(ToPublishJobResponse(job));
+        var job = await JobQueries.PublishAsync(jobId, null, cancellationToken);
+        return job is null ? NotFound() : Ok(job);
     }
 
     [HttpGet("plans/{planId:guid}/publish-job")]
@@ -352,13 +218,8 @@ public sealed class ExamsController(
         Guid planId,
         CancellationToken cancellationToken)
     {
-        var job = await db.ExamPublishJobs.AsNoTracking()
-            .Where(x =>
-                x.PlanId == planId &&
-                x.Kind == ExamPublishJobKind.FormalExam)
-            .OrderByDescending(x => x.CreatedAt)
-            .FirstOrDefaultAsync(cancellationToken);
-        return job is null ? NoContent() : Ok(ToPublishJobResponse(job));
+        var job = await JobQueries.PublishAsync(null, planId, cancellationToken);
+        return job is null ? NoContent() : Ok(job);
     }
 
     // ═══════════════════════════════════════════
@@ -944,74 +805,18 @@ public sealed class ExamsController(
         _ => throw new ArgumentOutOfRangeException(nameof(result))
     };
 
-    private ActionResult AcceptedArrangementJob(
-        ExamArrangementJob job,
-        string message) =>
-        AcceptedAtAction(
-            nameof(GetArrangementJob),
-            new { jobId = job.Id },
-            new
-            {
-                jobId = job.Id,
-                status = job.Status.ToString(),
-                message
-            });
+    private ExamJobQueries JobQueries => new(db, false);
 
-    private static object ToArrangementJobResponse(ExamArrangementJob job) => new
-    {
-        job.Id,
-        job.PlanId,
-        Kind = job.Kind.ToString(),
-        Status = job.Status.ToString(),
-        job.TotalSessions,
-        job.ProcessedSessions,
-        job.CurrentStep,
-        job.ResultMessage,
-        job.ErrorMessage,
-        job.AssignClassrooms,
-        job.AssignInvigilators,
-        job.CreatedAt,
-        job.StartedAt,
-        job.CompletedAt
-    };
-
-    private Task<ExamPublishJob?> FindActivePublishJobAsync(
-        Guid planId,
-        CancellationToken cancellationToken) =>
-        db.ExamPublishJobs.AsNoTracking()
-            .Where(x =>
-                x.Kind == ExamPublishJobKind.FormalExam &&
-                x.ActivePlanId == planId &&
-                (x.Status == ExamPublishJobStatus.Queued ||
-                 x.Status == ExamPublishJobStatus.Running))
-            .OrderByDescending(x => x.CreatedAt)
-            .FirstOrDefaultAsync(cancellationToken);
-
-    private ActionResult AcceptedPublishJob(
-        ExamPublishJob job,
-        string message) =>
-        AcceptedAtAction(
-            nameof(GetPublishJob),
-            new { jobId = job.Id },
-            new
-            {
-                jobId = job.Id,
-                status = job.Status.ToString(),
-                message
-            });
-
-    private static object ToPublishJobResponse(ExamPublishJob job) => new
-    {
-        job.Id,
-        job.PlanId,
-        Kind = job.Kind.ToString(),
-        Status = job.Status.ToString(),
-        job.CurrentStep,
-        job.ErrorMessage,
-        job.CreatedAt,
-        job.StartedAt,
-        job.CompletedAt
-    };
+    private ActionResult JobResponse(string action, ExamResult result) => result.Value is ExamJobReceipt receipt
+        ? AcceptedAtAction(action, new { jobId = receipt.Id },
+            new { jobId = receipt.Id, status = receipt.Status, message = receipt.Message })
+        : result.Status switch
+        {
+            ExamStatus.Invalid => ValidationProblem(result.Detail),
+            ExamStatus.Conflict => ConflictProblem(result.Detail),
+            ExamStatus.Missing => NotFound(),
+            _ => throw new ArgumentOutOfRangeException(nameof(result))
+        };
 
     private ActionResult ConflictProblem(string detail) => Conflict(new ProblemDetails
     {
@@ -1040,11 +845,6 @@ public sealed class ExamsController(
 // ═══════════════════════════════════════════
 //  Request/Response models
 // ═══════════════════════════════════════════
-
-public sealed record ExamAutoArrangeRequest(
-    IReadOnlyCollection<Guid>? SessionIds = null,
-    bool AssignClassrooms = true,
-    bool AssignInvigilators = true);
 
 public sealed record ExamSignInExportRequest(
     DateOnly? StartDate = null,

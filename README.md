@@ -128,7 +128,7 @@
 
 `src/Jiaowu.Api/Modules/Examinations/` 负责正式考试计划列表和详情、计划创建与删除、场次单条和批量操作，以及可用教室、监考教师和学期节次查询。计划和场次写入共用 `CommandTransaction`，提交后清理课表缓存。非管理角色只能查看已发布计划。控制器保留 HTTP 路由和角色授权。
 
-直接引用 API 程序集的 C# 调用方请从 `Jiaowu.Api.Modules.Examinations.Contracts` 引用 `ExamPlanRequest`、`CreateExamSessionRequest`、`CreateExamSessionsBatchRequest` 和 `RemoveExamSessionsBatchRequest`。自动编排、发布、签到表导出和补考继续使用原有入口。
+直接引用 API 程序集的 C# 调用方请从 `Jiaowu.Api.Modules.Examinations.Contracts` 引用 `ExamPlanRequest`、`CreateExamSessionRequest`、`CreateExamSessionsBatchRequest` 和 `RemoveExamSessionsBatchRequest`。自动编排请求 `ExamAutoArrangeRequest` 也在该命名空间。正式考试和补考共用编排、发布的入队命令与任务查询，按考试类型隔离。任务与 Outbox 消息同事务写入，同一计划有发布任务时不能再提交编排。
 
 #### 排课方案与任务
 

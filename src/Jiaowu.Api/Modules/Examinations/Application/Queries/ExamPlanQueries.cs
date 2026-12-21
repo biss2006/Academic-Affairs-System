@@ -267,17 +267,8 @@ internal sealed class ExamPlanQueries(AppDbContext db, ICurrentUserDataScope cur
         currentUserDataScope.Current.IsInRole(SystemRoles.SuperAdmin) ||
         currentUserDataScope.Current.IsInRole(SystemRoles.AcademicAdmin);
 
-    public Task<ExamArrangementJob?> FindActiveArrangementJobAsync(
-        Guid planId,
-        CancellationToken cancellationToken) =>
-        db.ExamArrangementJobs.AsNoTracking()
-            .Where(x =>
-                x.Kind == ExamArrangementKind.FormalExam &&
-                x.ActivePlanId == planId &&
-                (x.Status == ExamArrangementJobStatus.Queued ||
-                 x.Status == ExamArrangementJobStatus.Running))
-            .OrderByDescending(x => x.CreatedAt)
-            .FirstOrDefaultAsync(cancellationToken);
+    public Task<ExamArrangementJob?> FindActiveArrangementJobAsync(Guid planId, CancellationToken token) =>
+        new ExamJobQueries(db, false).FindActiveArrangementJobAsync(planId, token);
 
     private static string? Normalize(string? value) =>
         string.IsNullOrWhiteSpace(value) ? null : value.Trim();

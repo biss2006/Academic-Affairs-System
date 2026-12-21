@@ -1,4 +1,5 @@
 using Jiaowu.Api.Controllers;
+using Jiaowu.Api.Modules.Examinations.Contracts;
 using Jiaowu.Api.Domain.Academic;
 using Jiaowu.Api.Domain.Identity;
 using Jiaowu.Api.Domain.System;
@@ -78,6 +79,11 @@ public sealed class ExamArrangementJobControllerTests
         Assert.All(jobs, job =>
             Assert.Equal(ExamArrangementJobStatus.Queued, job.Status));
 
+        Assert.IsType<NotFoundResult>(await exams.GetArrangementJob(jobs[1].Id, default));
+        Assert.IsType<NotFoundResult>(await makeup.GetArrangementJob(jobs[0].Id, default));
+        Assert.IsType<ConflictObjectResult>(await exams.Publish(formalPlan.Id, default));
+        Assert.IsType<ConflictObjectResult>(await makeup.Publish(makeupPlan.Id, default));
+
         var outbox = await db.BackgroundJobOutboxMessages.ToListAsync();
         Assert.Equal(2, outbox.Count);
         Assert.All(outbox, message =>
@@ -137,6 +143,19 @@ public sealed class ExamArrangementJobControllerTests
         Assert.Equal(202, first.StatusCode);
         Assert.Equal(202, second.StatusCode);
         Assert.Equal(1, await db.ExamArrangementJobs.CountAsync());
+        Assert.Equal(1, await db.BackgroundJobOutboxMessages.CountAsync());
+        var previous = await db.ExamArrangementJobs.SingleAsync();
+        previous.ActivePlanId = null;
+        previous.Status = ExamArrangementJobStatus.Succeeded;
+        db.ExamPublishJobs.Add(new ExamPublishJob
+        {
+            Kind = ExamPublishJobKind.FormalExam,
+            PlanId = previous.PlanId,
+            ActivePlanId = previous.PlanId
+        });
+        await db.SaveChangesAsync();
+        var retryController = new ExamsController(db, new ManagerDataScope(), NoOpAppCache.Instance);
+        Assert.IsType<ConflictObjectResult>(await retryController.AutoArrange(previous.PlanId, null, default));
         Assert.Equal(1, await db.BackgroundJobOutboxMessages.CountAsync());
     }
 

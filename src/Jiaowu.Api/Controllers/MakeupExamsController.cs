@@ -1,3 +1,7 @@
+using Jiaowu.Api.Modules.Examinations.Application;
+using Jiaowu.Api.Modules.Examinations.Application.Commands;
+using Jiaowu.Api.Modules.Examinations.Application.Queries;
+using Jiaowu.Api.Modules.Examinations.Contracts;
 using System.ComponentModel.DataAnnotations;
 using Jiaowu.Api.Domain.Academic;
 using Jiaowu.Api.Domain.Identity;
@@ -140,56 +144,9 @@ public sealed class MakeupExamsController(
 
     [HttpPost("plans/{id:guid}/publish")]
     [Authorize(Roles = Managers)]
-    public async Task<ActionResult> Publish(Guid id, CancellationToken cancellationToken)
-    {
-        if (await FindActiveArrangementJobAsync(id, cancellationToken) is not null)
-            return ConflictProblem(SharedResourceText.Get("MakeupExams.Plan.WaitForArrangementBeforePublish"));
-        if (await FindActivePublishJobAsync(id, cancellationToken) is not null)
-            return ConflictProblem(SharedResourceText.Get("MakeupExams.Plan.PublishAlreadyRunning"));
-
-        var plan = await db.MakeupExamPlans.AsNoTracking()
-            .Where(x => x.Id == id)
-            .Select(x => new
-            {
-                x.Status,
-                HasSessions = x.Sessions.Any()
-            })
-            .FirstOrDefaultAsync(cancellationToken);
-        if (plan is null) return NotFound();
-        if (plan.Status != MakeupExamPlanStatus.Draft)
-            return ConflictProblem(SharedResourceText.Get("MakeupExams.Plan.DraftOnlyForPublish"));
-        if (!plan.HasSessions)
-            return ConflictProblem(SharedResourceText.Get("MakeupExams.Plan.SessionRequiredForPublish"));
-
-        var userId = currentUserDataScope.Current.UserId;
-        var job = new ExamPublishJob
-        {
-            Kind = ExamPublishJobKind.MakeupExam,
-            PlanId = id,
-            ActivePlanId = id,
-            RequestedByUserId = userId == Guid.Empty ? null : userId,
-            CurrentStep = "等待后台校验"
-        };
-        db.ExamPublishJobs.Add(job);
-        db.BackgroundJobOutboxMessages.Add(
-            BackgroundJobOutboxMessage.Create(
-                BackgroundJobKind.ExamPublish,
-                job.Id));
-        try
-        {
-            await db.SaveChangesAsync(cancellationToken);
-        }
-        catch (DbUpdateException)
-        {
-            db.ChangeTracker.Clear();
-            var existing = await FindActivePublishJobAsync(id, cancellationToken);
-            if (existing is not null)
-                return AcceptedPublishJob(existing, "该计划已有正在执行的发布任务。");
-            throw;
-        }
-
-        return AcceptedPublishJob(job, "补考发布任务已提交。");
-    }
+    public async Task<ActionResult> Publish(Guid id, CancellationToken cancellationToken) =>
+        JobResponse(nameof(GetPublishJob),
+            await new ExamJobCommands(db, JobQueries).PublishAsync(id, currentUserDataScope.Current.UserId, cancellationToken));
 
     [HttpGet("publish-jobs/{jobId:guid}")]
     [Authorize(Roles = Managers)]
@@ -197,12 +154,8 @@ public sealed class MakeupExamsController(
         Guid jobId,
         CancellationToken cancellationToken)
     {
-        var job = await db.ExamPublishJobs.AsNoTracking()
-            .FirstOrDefaultAsync(
-                x => x.Id == jobId &&
-                     x.Kind == ExamPublishJobKind.MakeupExam,
-                cancellationToken);
-        return job is null ? NotFound() : Ok(ToPublishJobResponse(job));
+        var job = await JobQueries.PublishAsync(jobId, null, cancellationToken);
+        return job is null ? NotFound() : Ok(job);
     }
 
     [HttpGet("plans/{planId:guid}/publish-job")]
@@ -211,20 +164,15 @@ public sealed class MakeupExamsController(
         Guid planId,
         CancellationToken cancellationToken)
     {
-        var job = await db.ExamPublishJobs.AsNoTracking()
-            .Where(x =>
-                x.PlanId == planId &&
-                x.Kind == ExamPublishJobKind.MakeupExam)
-            .OrderByDescending(x => x.CreatedAt)
-            .FirstOrDefaultAsync(cancellationToken);
-        return job is null ? NoContent() : Ok(ToPublishJobResponse(job));
+        var job = await JobQueries.PublishAsync(null, planId, cancellationToken);
+        return job is null ? NoContent() : Ok(job);
     }
 
     [HttpPost("plans/{id:guid}/archive")]
     [Authorize(Roles = Managers)]
     public async Task<ActionResult> Archive(Guid id, CancellationToken cancellationToken)
     {
-        if (await FindActiveArrangementJobAsync(id, cancellationToken) is not null)
+        if (await JobQueries.FindActiveArrangementJobAsync(id, cancellationToken) is not null)
             return ConflictProblem(SharedResourceText.Get("MakeupExams.Plan.ArrangementRunningCannotArchive"));
         var plan = await db.MakeupExamPlans.FindAsync([id], cancellationToken);
         if (plan is null) return NotFound();
@@ -245,7 +193,7 @@ public sealed class MakeupExamsController(
         CreateMakeupExamSessionRequest request,
         CancellationToken cancellationToken)
     {
-        if (await FindActiveArrangementJobAsync(planId, cancellationToken) is not null)
+        if (await JobQueries.FindActiveArrangementJobAsync(planId, cancellationToken) is not null)
             return ConflictProblem(SharedResourceText.Get("MakeupExams.Plan.ArrangementRunningCannotEditSessions"));
         var plan = await db.MakeupExamPlans.FindAsync([planId], cancellationToken);
         if (plan is null) return NotFound();
@@ -290,7 +238,7 @@ public sealed class MakeupExamsController(
         CreateMakeupExamSessionsBatchRequest request,
         CancellationToken cancellationToken)
     {
-        if (await FindActiveArrangementJobAsync(planId, cancellationToken) is not null)
+        if (await JobQueries.FindActiveArrangementJobAsync(planId, cancellationToken) is not null)
             return ConflictProblem(SharedResourceText.Get("MakeupExams.Plan.ArrangementRunningCannotEditSessions"));
         var plan = await db.MakeupExamPlans.FindAsync([planId], cancellationToken);
         if (plan is null) return NotFound();
@@ -366,7 +314,7 @@ public sealed class MakeupExamsController(
         CreateMakeupExamSessionRequest request,
         CancellationToken cancellationToken)
     {
-        if (await FindActiveArrangementJobAsync(planId, cancellationToken) is not null)
+        if (await JobQueries.FindActiveArrangementJobAsync(planId, cancellationToken) is not null)
             return ConflictProblem(SharedResourceText.Get("MakeupExams.Plan.ArrangementRunningCannotEditSessions"));
         var session = await db.MakeupExamSessions
             .Include(x => x.MakeupExamPlan)
@@ -412,7 +360,7 @@ public sealed class MakeupExamsController(
         Guid id,
         CancellationToken cancellationToken)
     {
-        if (await FindActiveArrangementJobAsync(planId, cancellationToken) is not null)
+        if (await JobQueries.FindActiveArrangementJobAsync(planId, cancellationToken) is not null)
             return ConflictProblem(SharedResourceText.Get("MakeupExams.Plan.ArrangementRunningCannotEditSessions"));
         var session = await db.MakeupExamSessions.Include(x => x.MakeupExamPlan)
             .FirstOrDefaultAsync(x => x.Id == id && x.MakeupExamPlanId == planId, cancellationToken);
@@ -432,92 +380,9 @@ public sealed class MakeupExamsController(
     public async Task<ActionResult> AutoArrange(
         Guid planId,
         ExamAutoArrangeRequest? request,
-        CancellationToken cancellationToken)
-    {
-        request ??= new ExamAutoArrangeRequest();
-        if (!request.AssignClassrooms && !request.AssignInvigilators)
-            return ValidationProblem(SharedResourceText.Get("MakeupExams.Assignments.RoomOrInvigilatorRequired"));
-
-        var sessionIds = (request.SessionIds ?? []).Distinct().ToArray();
-        if (sessionIds.Length > 100)
-            return ValidationProblem(SharedResourceText.Get("MakeupExams.Assignments.BatchLimit"));
-
-        var plan = await db.MakeupExamPlans.AsNoTracking()
-            .Where(x => x.Id == planId)
-            .Select(x => new
-            {
-                x.Status,
-                TotalSessions = x.Sessions.Count
-            })
-            .FirstOrDefaultAsync(cancellationToken);
-        if (plan is null)
-            return NotFound();
-        if (plan.Status != MakeupExamPlanStatus.Draft)
-            return ConflictProblem(SharedResourceText.Get("MakeupExams.Plan.DraftOnlyForAutomaticArrangement"));
-        if (sessionIds.Length > 0)
-        {
-            var selectedSessionCount = await db.MakeupExamSessions.AsNoTracking()
-                .Where(x => x.MakeupExamPlanId == planId)
-                .WhereIn(sessionIds, x => x.Id)
-                .CountAsync(cancellationToken);
-            if (selectedSessionCount != sessionIds.Length)
-                return ConflictProblem(SharedResourceText.Get("MakeupExams.Session.NotInPlan"));
-        }
-
-        var autoCreateActive = await db.MakeupExamAutoJobs.AsNoTracking()
-            .AnyAsync(
-                x => x.MakeupExamPlanId == planId &&
-                     (x.Status == MakeupExamAutoJobStatus.Queued ||
-                      x.Status == MakeupExamAutoJobStatus.Running),
-                cancellationToken);
-        if (autoCreateActive)
-            return ConflictProblem(SharedResourceText.Get("MakeupExams.Plan.GenerationRunningCannotArrange"));
-
-        var existing = await FindActiveArrangementJobAsync(
-            planId,
-            cancellationToken);
-        if (existing is not null)
-            return AcceptedArrangementJob(existing, "该计划已有正在执行的编排任务。");
-
-        var userId = currentUserDataScope.Current.UserId;
-        var job = new ExamArrangementJob
-        {
-            Kind = ExamArrangementKind.MakeupExam,
-            PlanId = planId,
-            ActivePlanId = planId,
-            RequestedByUserId = userId == Guid.Empty ? null : userId,
-            SessionIdsJson = sessionIds.Length == 0
-                ? null
-                : System.Text.Json.JsonSerializer.Serialize(sessionIds),
-            AssignClassrooms = request.AssignClassrooms,
-            AssignInvigilators = request.AssignInvigilators,
-            TotalSessions = sessionIds.Length == 0
-                ? plan.TotalSessions
-                : sessionIds.Length,
-            CurrentStep = "等待后台编排"
-        };
-        db.ExamArrangementJobs.Add(job);
-        db.BackgroundJobOutboxMessages.Add(
-            BackgroundJobOutboxMessage.Create(
-                BackgroundJobKind.ExamArrangement,
-                job.Id));
-        try
-        {
-            await db.SaveChangesAsync(cancellationToken);
-        }
-        catch (DbUpdateException)
-        {
-            db.ChangeTracker.Clear();
-            existing = await FindActiveArrangementJobAsync(
-                planId,
-                cancellationToken);
-            if (existing is not null)
-                return AcceptedArrangementJob(existing, "该计划已有正在执行的编排任务。");
-            throw;
-        }
-
-        return AcceptedArrangementJob(job, "补考编排任务已提交。");
-    }
+        CancellationToken cancellationToken) =>
+        JobResponse(nameof(GetArrangementJob),
+            await new ExamJobCommands(db, JobQueries).ArrangeAsync(planId, request, currentUserDataScope.Current.UserId, cancellationToken));
 
     [HttpGet("arrangement-jobs/{jobId:guid}")]
     [Authorize(Roles = Managers)]
@@ -525,12 +390,8 @@ public sealed class MakeupExamsController(
         Guid jobId,
         CancellationToken cancellationToken)
     {
-        var job = await db.ExamArrangementJobs.AsNoTracking()
-            .FirstOrDefaultAsync(
-                x => x.Id == jobId &&
-                     x.Kind == ExamArrangementKind.MakeupExam,
-                cancellationToken);
-        return job is null ? NotFound() : Ok(ToArrangementJobResponse(job));
+        var job = await JobQueries.ArrangementAsync(jobId, null, cancellationToken);
+        return job is null ? NotFound() : Ok(job);
     }
 
     [HttpGet("plans/{planId:guid}/arrangement-job")]
@@ -539,13 +400,8 @@ public sealed class MakeupExamsController(
         Guid planId,
         CancellationToken cancellationToken)
     {
-        var job = await db.ExamArrangementJobs.AsNoTracking()
-            .Where(x =>
-                x.PlanId == planId &&
-                x.Kind == ExamArrangementKind.MakeupExam)
-            .OrderByDescending(x => x.CreatedAt)
-            .FirstOrDefaultAsync(cancellationToken);
-        return job is null ? NoContent() : Ok(ToArrangementJobResponse(job));
+        var job = await JobQueries.ArrangementAsync(null, planId, cancellationToken);
+        return job is null ? NoContent() : Ok(job);
     }
 
     // ═══════════════════════════════════════════
@@ -563,7 +419,7 @@ public sealed class MakeupExamsController(
         if (plan is null) return NotFound();
         if (plan.Status != MakeupExamPlanStatus.Draft)
             return ConflictProblem(SharedResourceText.Get("MakeupExams.Plan.DraftOnlyForAutomaticGeneration"));
-        if (await FindActiveArrangementJobAsync(planId, cancellationToken) is not null)
+        if (await JobQueries.FindActiveArrangementJobAsync(planId, cancellationToken) is not null)
             return ConflictProblem(SharedResourceText.Get("MakeupExams.Plan.ArrangementRunningCannotGenerate"));
 
         // Check for existing active job
@@ -1270,86 +1126,18 @@ public sealed class MakeupExamsController(
         currentUserDataScope.Current.IsInRole(SystemRoles.SuperAdmin) ||
         currentUserDataScope.Current.IsInRole(SystemRoles.AcademicAdmin);
 
-    private Task<ExamArrangementJob?> FindActiveArrangementJobAsync(
-        Guid planId,
-        CancellationToken cancellationToken) =>
-        db.ExamArrangementJobs.AsNoTracking()
-            .Where(x =>
-                x.Kind == ExamArrangementKind.MakeupExam &&
-                x.ActivePlanId == planId &&
-                (x.Status == ExamArrangementJobStatus.Queued ||
-                 x.Status == ExamArrangementJobStatus.Running))
-            .OrderByDescending(x => x.CreatedAt)
-            .FirstOrDefaultAsync(cancellationToken);
+    private ExamJobQueries JobQueries => new(db, true);
 
-    private ActionResult AcceptedArrangementJob(
-        ExamArrangementJob job,
-        string message) =>
-        AcceptedAtAction(
-            nameof(GetArrangementJob),
-            new { jobId = job.Id },
-            new
-            {
-                jobId = job.Id,
-                status = job.Status.ToString(),
-                message
-            });
-
-    private static object ToArrangementJobResponse(ExamArrangementJob job) => new
-    {
-        job.Id,
-        job.PlanId,
-        Kind = job.Kind.ToString(),
-        Status = job.Status.ToString(),
-        job.TotalSessions,
-        job.ProcessedSessions,
-        job.CurrentStep,
-        job.ResultMessage,
-        job.ErrorMessage,
-        job.AssignClassrooms,
-        job.AssignInvigilators,
-        job.CreatedAt,
-        job.StartedAt,
-        job.CompletedAt
-    };
-
-    private Task<ExamPublishJob?> FindActivePublishJobAsync(
-        Guid planId,
-        CancellationToken cancellationToken) =>
-        db.ExamPublishJobs.AsNoTracking()
-            .Where(x =>
-                x.Kind == ExamPublishJobKind.MakeupExam &&
-                x.ActivePlanId == planId &&
-                (x.Status == ExamPublishJobStatus.Queued ||
-                 x.Status == ExamPublishJobStatus.Running))
-            .OrderByDescending(x => x.CreatedAt)
-            .FirstOrDefaultAsync(cancellationToken);
-
-    private ActionResult AcceptedPublishJob(
-        ExamPublishJob job,
-        string message) =>
-        AcceptedAtAction(
-            nameof(GetPublishJob),
-            new { jobId = job.Id },
-            new
-            {
-                jobId = job.Id,
-                status = job.Status.ToString(),
-                message
-            });
-
-    private static object ToPublishJobResponse(ExamPublishJob job) => new
-    {
-        job.Id,
-        job.PlanId,
-        Kind = job.Kind.ToString(),
-        Status = job.Status.ToString(),
-        job.CurrentStep,
-        job.ErrorMessage,
-        job.CreatedAt,
-        job.StartedAt,
-        job.CompletedAt
-    };
+    private ActionResult JobResponse(string action, ExamResult result) => result.Value is ExamJobReceipt receipt
+        ? AcceptedAtAction(action, new { jobId = receipt.Id },
+            new { jobId = receipt.Id, status = receipt.Status, message = receipt.Message })
+        : result.Status switch
+        {
+            ExamStatus.Invalid => ValidationProblem(result.Detail),
+            ExamStatus.Conflict => ConflictProblem(result.Detail),
+            ExamStatus.Missing => NotFound(),
+            _ => throw new ArgumentOutOfRangeException(nameof(result))
+        };
 
     private async Task<ActionResult> SaveAsync(Guid id, bool created,
         CancellationToken token)
