@@ -134,6 +134,8 @@
 
 补考计划、归档和场次维护共用考试模块的写入事务。补考请求 `MakeupExamPlanRequest`、`CreateMakeupExamSessionRequest`、`CreateMakeupExamSessionsBatchRequest` 位于 `Jiaowu.Api.Modules.Examinations.Contracts`。已发布计划详情中的登记名单和成绩仅向管理员及该教学班任课教师返回，原成绩和缓考申请关联标识仅管理员可见。已有登记的场次不能直接更换教学班。
 
+学生登记和成绩请求 `EnrollStudentsRequest`、`RecordMakeupScoreRequest` 同属考试模块的 `Contracts`。`MakeupExamEligibilityService` 位于 `Jiaowu.Api.Modules.Examinations.Application.Queries`，手工登记和自动生成沿用同一资格查询。补考录分整批核对任课关系、登记和原课程成绩归属。历史登记缺少原成绩标识时，仅关联同一教学班、同一学生的成绩。原始分数保留在登记中，成绩模块按原权重计算缓考总评，补考合格按 60 分记。成绩备注按录分时的请求语言保存，历史备注保持原文。
+
 #### 排课方案与任务
 
 `src/Jiaowu.Api/Modules/Scheduling/` 负责排课方案、手工课表条目、预检、自动排课与发布任务的提交和查询。直接引用 API 程序集的 C# 调用方请从 `Jiaowu.Api.Modules.Scheduling.Contracts` 引用请求和任务响应。排课设置的优化参数、时间段和教学任务约束共用排课写入事务，时间段替换提交后再清理课表缓存。遗传算法、偏好评分和资源冲突判断位于模块的 `Domain`。自动排课和发布执行器位于 `Application.Commands`，仍由原后台任务队列调度。

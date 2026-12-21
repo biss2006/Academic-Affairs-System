@@ -146,4 +146,9 @@
   <data name="Exams.Job.FormalLabel" xml:space="preserve"><value>正式考试编排</value></data>
   <data name="Exams.Job.MakeupLabel" xml:space="preserve"><value>补考编排</value></data>
   <data name="MakeupExams.Session.EnrolledTaskLocked" xml:space="preserve"><value>场次已有登记学生，不能更换教学班。</value></data>
+  <data name="MakeupExams.Grades.NotEnrolled" xml:space="preserve"><value>成绩包含未登记在本场补考的学生，请刷新名单后重试。</value></data>
+  <data name="MakeupExams.Grades.DeferredNote" xml:space="preserve"><value>缓考成绩（期末{0}分，已按正常权重计入平时分）</value></data>
+  <data name="MakeupExams.Grades.PassedNote" xml:space="preserve"><value>补考合格（原始{0}分，按60分记）</value></data>
+  <data name="MakeupExams.Grades.FailedNote" xml:space="preserve"><value>补考不合格（{0}分）</value></data>
+  <data name="MakeupExams.Grades.SourceMismatch" xml:space="preserve"><value>登记的原成绩与当前教学班或学生不匹配，请核对补考名单。</value></data>
 </root>

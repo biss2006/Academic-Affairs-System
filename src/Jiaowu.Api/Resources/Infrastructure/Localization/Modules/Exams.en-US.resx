@@ -146,4 +146,9 @@
   <data name="Exams.Job.FormalLabel" xml:space="preserve"><value>Exam arrangement</value></data>
   <data name="Exams.Job.MakeupLabel" xml:space="preserve"><value>Makeup exam arrangement</value></data>
   <data name="MakeupExams.Session.EnrolledTaskLocked" xml:space="preserve"><value>You cannot change the teaching class while students are enrolled in this session.</value></data>
+  <data name="MakeupExams.Grades.NotEnrolled" xml:space="preserve"><value>One or more students are not enrolled in this session. Refresh the roster and try again.</value></data>
+  <data name="MakeupExams.Grades.DeferredNote" xml:space="preserve"><value>Deferred exam (final score: {0}, combined with coursework using the regular weights)</value></data>
+  <data name="MakeupExams.Grades.PassedNote" xml:space="preserve"><value>Makeup exam passed (original score: {0}, recorded as 60)</value></data>
+  <data name="MakeupExams.Grades.FailedNote" xml:space="preserve"><value>Makeup exam failed (score: {0})</value></data>
+  <data name="MakeupExams.Grades.SourceMismatch" xml:space="preserve"><value>The linked grade belongs to a different class or student. Check the makeup roster.</value></data>
 </root>

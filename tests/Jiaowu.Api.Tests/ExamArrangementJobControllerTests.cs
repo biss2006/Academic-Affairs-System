@@ -1,3 +1,4 @@
+using Jiaowu.Api.Modules.Examinations.Application.Queries;
 using Jiaowu.Api.Controllers;
 using Jiaowu.Api.Modules.Examinations.Contracts;
 using Jiaowu.Api.Domain.Academic;

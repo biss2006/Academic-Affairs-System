@@ -28,3 +28,10 @@ public sealed record CreateMakeupExamSessionsBatchRequest(
     IReadOnlyCollection<Guid>? RequiredBuildingIds,
     [Range(1, 10)] int RequiredInvigilatorCount,
     [MaxLength(500)] string? Notes);
+
+public sealed record EnrollStudentsRequest(
+    [Required] IReadOnlyCollection<Guid> StudentIds);
+
+public sealed record RecordMakeupScoreRequest(
+    Guid StudentId,
+    [Range(0, 100)] decimal Score);

@@ -2,7 +2,7 @@ using Jiaowu.Api.Domain.Academic;
 using Jiaowu.Api.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 
-namespace Jiaowu.Api.Infrastructure.Exams;
+namespace Jiaowu.Api.Modules.Examinations.Application.Queries;
 
 public sealed class MakeupExamEligibilityService(AppDbContext db)
 {
@@ -12,7 +12,7 @@ public sealed class MakeupExamEligibilityService(AppDbContext db)
     {
         var gradeSheet = await db.GradeSheets.AsNoTracking()
             .Where(x => x.TeachingTaskId == teachingTaskId)
-            .Select(x => new { x.Id, x.TeachingTask!.AcademicTermId })
+            .Select(x => new { x.Id })
             .FirstOrDefaultAsync(cancellationToken);
 
         if (gradeSheet is null)
@@ -34,6 +34,7 @@ public sealed class MakeupExamEligibilityService(AppDbContext db)
             .Where(x => x.TeachingTaskId == teachingTaskId &&
                         x.Status == ApprovalStatus.Approved)
             .WhereNotIn(enrolledSet, x => x.StudentId)
+            .OrderByDescending(x => x.ReviewedAt).ThenBy(x => x.Id)
             .Select(x => new
             {
                 x.StudentId,
@@ -50,14 +51,11 @@ public sealed class MakeupExamEligibilityService(AppDbContext db)
         var deferredStudentIds = deferredStudents.Select(x => x.StudentId).ToArray();
         var deferredGradeRecordIds = deferredStudentIds.Length == 0
             ? new Dictionary<Guid, Guid>()
-            : (await db.GradeRecords.AsNoTracking()
-                    .Where(x => x.GradeSheet!.TeachingTaskId == teachingTaskId)
+            : await db.GradeRecords.AsNoTracking()
+                    .Where(x => x.GradeSheetId == gradeSheet.Id)
                     .WhereIn(deferredStudentIds, x => x.StudentId)
-                    .OrderByDescending(x => x.UpdatedAt)
                     .Select(x => new { x.StudentId, x.Id })
-                    .ToListAsync(cancellationToken))
-                .GroupBy(x => x.StudentId)
-                .ToDictionary(x => x.Key, x => x.First().Id);
+                    .ToDictionaryAsync(x => x.StudentId, x => x.Id, cancellationToken);
 
         foreach (var s in deferredStudents)
         {

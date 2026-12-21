@@ -1,6 +1,6 @@
 namespace Jiaowu.Api.Modules.Examinations.Application;
 
-internal enum ExamStatus { Found, Queued, Created, Updated, Missing, Invalid, Conflict }
+internal enum ExamStatus { Found, Queued, Created, Updated, Forbidden, Missing, Invalid, Conflict }
 
 internal sealed record ExamResult(ExamStatus Status, object? Value = null, string Detail = "")
 {

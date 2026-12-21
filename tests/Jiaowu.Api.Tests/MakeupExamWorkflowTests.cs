@@ -1,8 +1,8 @@
+using Jiaowu.Api.Modules.Examinations.Application.Queries;
 using Jiaowu.Api.Controllers;
 using Jiaowu.Api.Domain.Academic;
 using Jiaowu.Api.Domain.Identity;
 using Jiaowu.Api.Infrastructure.Auth;
-using Jiaowu.Api.Infrastructure.Exams;
 using Jiaowu.Api.Infrastructure.Persistence;
 using Jiaowu.Api.Modules.Examinations.Contracts;
 using Microsoft.AspNetCore.Mvc;
@@ -48,6 +48,141 @@ public sealed class MakeupExamWorkflowTests
         Assert.IsType<ConflictObjectResult>(await manager.UpdateSession(plan.Id, session.Id, change, default));
         Assert.Equal(seed.FirstTask.Id, (await db.MakeupExamSessions.SingleAsync(x => x.Id == session.Id)).TeachingTaskId);
         Assert.IsType<ConflictObjectResult>(await manager.Archive(plan.Id, default));
+    }
+
+    [Fact]
+    public async Task Eligibility_UsesDeferredFirstExcludesCancelledAndValidatesEnrollmentAsABatch()
+    {
+        await using var connection = new SqliteConnection("Data Source=:memory:");
+        await connection.OpenAsync();
+        await using var db = new AppDbContext(new DbContextOptionsBuilder<AppDbContext>().UseSqlite(connection).Options);
+        await db.Database.EnsureCreatedAsync();
+        var seed = await ExamArrangementServiceTests.SeedBaseDataAsync(db, "ENROLL");
+        var task = seed.FirstTask.Id;
+        var students = await db.Students.OrderBy(x => x.StudentNumber).Select(x => x.Id).Take(4).ToListAsync();
+        var sheet = new GradeSheet { TeachingTaskId = task };
+        foreach (var studentId in students)
+            sheet.Records.Add(new GradeRecord { StudentId = studentId, ExamStatus = GradeExamStatus.Absent });
+        sheet.Records.ElementAt(2).ExamStatus = GradeExamStatus.Normal;
+        sheet.Records.ElementAt(2).TotalScore = 45;
+        var deferred = new DeferredExam
+        {
+            StudentId = students[0], TeachingTaskId = task, Status = ApprovalStatus.Approved, Reason = "Deferred"
+        };
+        db.AddRange(sheet, deferred, new ExamEligibilityDecision
+        {
+            TeachingTaskId = task, StudentId = students[3], Cancelled = true,
+            ReviewedAt = DateTime.UtcNow, ReviewedByUserId = Guid.NewGuid()
+        });
+        var plan = new MakeupExamPlan { AcademicTermId = seed.Term.Id, Name = "Enrollment" };
+        var session = new MakeupExamSession { TeachingTaskId = task };
+        plan.Sessions.Add(session);
+        db.MakeupExamPlans.Add(plan);
+        await db.SaveChangesAsync();
+        var eligibility = new MakeupExamEligibilityService(db);
+        var manager = new MakeupExamsController(db, new Scope(SystemRoles.AcademicAdmin), eligibility);
+        var candidates = await eligibility.GetEligibleStudentsAsync(task, default);
+        Assert.Equal([MakeupReason.DeferredApproved, MakeupReason.Absent, MakeupReason.Failed],
+            candidates.Select(x => x.Reason));
+        Assert.IsType<ConflictObjectResult>(await manager.EnrollStudents(session.Id, new(students), default));
+        Assert.False(await db.MakeupExamEnrollments.AnyAsync());
+        Assert.IsType<NoContentResult>(await manager.EnrollStudents(session.Id, new(students.Take(3).ToArray()), default));
+        Assert.Empty(await eligibility.GetEligibleStudentsAsync(task, default));
+        var enrollment = await db.MakeupExamEnrollments.SingleAsync(x => x.StudentId == students[0]);
+        Assert.Equal(deferred.Id, enrollment.SourceDeferredExamId);
+        Assert.Equal(sheet.Records.First().Id, enrollment.SourceGradeRecordId);
+        Assert.IsType<NoContentResult>(await manager.RemoveEnrollment(session.Id, students[0], default));
+        Assert.Equal(students[0], Assert.Single(await eligibility.GetEligibleStudentsAsync(task, default)).StudentId);
+    }
+
+    [Fact]
+    public async Task ScoreBatch_RejectsWrongSourceAndUnauthorizedOrInvalidRowsBeforeUpdatingGrades()
+    {
+        await using var connection = new SqliteConnection("Data Source=:memory:");
+        await connection.OpenAsync();
+        await using var db = new AppDbContext(new DbContextOptionsBuilder<AppDbContext>().UseSqlite(connection).Options);
+        await db.Database.EnsureCreatedAsync();
+        var seed = await ExamArrangementServiceTests.SeedBaseDataAsync(db, "SCORE");
+        var students = await db.Students.OrderBy(x => x.StudentNumber).Select(x => x.Id).Take(2).ToListAsync();
+        var first = new GradeRecord { StudentId = students[0], TotalScore = 42 };
+        var second = new GradeRecord { StudentId = students[1], TotalScore = 48 };
+        var sheet = new GradeSheet
+        {
+            TeachingTaskId = seed.FirstTask.Id, Records = [first, second], EvaluationMethod = GradeEvaluationMethod.LetterGrade
+        };
+        var unrelated = new GradeRecord { StudentId = students[1], TotalScore = 81 };
+        var other = new GradeSheet { TeachingTaskId = seed.SecondTask.Id, Records = [unrelated] };
+        var session = new MakeupExamSession
+        {
+            TeachingTaskId = seed.FirstTask.Id,
+            Enrollments =
+            [
+                new MakeupExamEnrollment { StudentId = students[0], SourceGradeRecordId = first.Id, Reason = MakeupReason.Failed },
+                new MakeupExamEnrollment { StudentId = students[1], SourceGradeRecordId = unrelated.Id, Reason = MakeupReason.Failed }
+            ]
+        };
+        var plan = new MakeupExamPlan
+        {
+            Name = "Scores", AcademicTermId = seed.Term.Id, Status = MakeupExamPlanStatus.Published, Sessions = [session]
+        };
+        db.AddRange(plan, sheet, other);
+        await db.SaveChangesAsync();
+        var eligibility = new MakeupExamEligibilityService(db);
+        var manager = new MakeupExamsController(db, new Scope(SystemRoles.AcademicAdmin), eligibility);
+        var stranger = new MakeupExamsController(db, new Scope(SystemRoles.Teacher), eligibility);
+        List<RecordMakeupScoreRequest> scores = [new(students[0], 94), new(students[1], 51)];
+        Assert.IsType<ForbidResult>(await stranger.RecordScores(session.Id, scores, default));
+        Assert.IsType<ConflictObjectResult>(await manager.RecordScores(session.Id,
+            [scores[0], new(Guid.NewGuid(), 80)], default));
+        Assert.IsType<ValidationProblemDetails>(Assert.IsAssignableFrom<ObjectResult>(
+            await manager.RecordScores(session.Id, [scores[0], scores[0]], default)).Value);
+        Assert.IsType<ConflictObjectResult>(await manager.RecordScores(session.Id, scores, default));
+        Assert.False(await db.MakeupExamEnrollments.AnyAsync(x => x.MakeupScore != null));
+        Assert.Equal(42, (await db.GradeRecords.SingleAsync(x => x.Id == first.Id)).TotalScore);
+        var link = await db.MakeupExamEnrollments.SingleAsync(x => x.StudentId == students[1]);
+        link.SourceGradeRecordId = first.Id;
+        await db.SaveChangesAsync();
+        Assert.IsType<ConflictObjectResult>(await manager.RecordScores(session.Id, scores, default));
+        link = await db.MakeupExamEnrollments.SingleAsync(x => x.StudentId == students[1]);
+        link.SourceGradeRecordId = second.Id;
+        db.ExamEligibilityDecisions.Add(new ExamEligibilityDecision
+        {
+            TeachingTaskId = seed.FirstTask.Id, StudentId = students[1], Cancelled = true,
+            ReviewedAt = DateTime.UtcNow, ReviewedByUserId = Guid.NewGuid()
+        });
+        await db.SaveChangesAsync();
+        Assert.IsType<ConflictObjectResult>(await manager.RecordScores(session.Id, scores, default));
+        Assert.False(await db.MakeupExamEnrollments.AnyAsync(x => x.MakeupScore != null));
+        db.ExamEligibilityDecisions.Remove(await db.ExamEligibilityDecisions.SingleAsync());
+        await db.SaveChangesAsync();
+        await db.Database.ExecuteSqlRawAsync("""
+            CREATE TEMP TRIGGER RejectGrade BEFORE UPDATE ON GradeRecords
+            BEGIN SELECT RAISE(ABORT, 'grade update failed'); END;
+            """);
+        Assert.IsType<ConflictObjectResult>(await manager.RecordScores(session.Id, scores, default));
+        Assert.False(await db.MakeupExamEnrollments.AnyAsync(x => x.MakeupScore != null));
+        await db.Database.ExecuteSqlRawAsync("DROP TRIGGER RejectGrade");
+        var culture = System.Globalization.CultureInfo.CurrentUICulture;
+        try
+        {
+            System.Globalization.CultureInfo.CurrentUICulture = new("en-US");
+            Assert.IsType<NoContentResult>(await manager.RecordScores(session.Id, scores, default));
+        }
+        finally
+        {
+            System.Globalization.CultureInfo.CurrentUICulture = culture;
+        }
+        var results = await db.GradeRecords.AsNoTracking().ToDictionaryAsync(x => x.Id);
+        Assert.StartsWith("Makeup exam passed", results[first.Id].Notes);
+        Assert.StartsWith("Makeup exam failed", results[second.Id].Notes);
+        Assert.Equal(60, results[first.Id].TotalScore);
+        Assert.Equal(GradeResult.D, results[first.Id].Result);
+        Assert.True(results[first.Id].IsPassed);
+        Assert.Equal(51, results[second.Id].TotalScore);
+        Assert.Equal(GradeResult.E, results[second.Id].Result);
+        Assert.False(results[second.Id].IsPassed);
+        Assert.Equal(81, results[unrelated.Id].TotalScore);
+        Assert.Equal(94, (await db.MakeupExamEnrollments.SingleAsync(x => x.StudentId == students[0])).MakeupScore);
     }
 
     private sealed class Scope(string role) : ICurrentUserDataScope
