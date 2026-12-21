@@ -17,6 +17,47 @@ namespace Jiaowu.Api.Tests;
 public sealed class ExamDeletionControllerTests
 {
     [Fact]
+    public async Task BatchCreation_RollsBackSecondInsertFailureAndAllowsRetry()
+    {
+        await using var fixture = await Fixture.CreateAsync();
+        var db = fixture.Db;
+        var termId = fixture.DraftPlan.AcademicTermId;
+        var plan = new ExamPlan { AcademicTermId = termId, Name = "Retry" };
+        db.ExamPlans.Add(plan);
+        db.ScheduleTimeSlots.Add(new ScheduleTimeSlot
+        {
+            AcademicTermId = termId,
+            Name = "Morning",
+            PeriodNumber = 1,
+            StartsAt = new TimeOnly(8, 0),
+            EndsAt = new TimeOnly(8, 50)
+        });
+        await db.SaveChangesAsync();
+        var controller = fixture.CreateController();
+        var request = new CreateExamSessionsBatchRequest(
+            fixture.DraftPlan.Sessions.Select(x => x.TeachingTaskId).ToArray(),
+            new DateOnly(2027, 1, 12), 1, 1, null, null, 2, null);
+        await db.Database.ExecuteSqlRawAsync("""
+            CREATE TEMP TRIGGER RejectSecondSession BEFORE INSERT ON ExamSessions
+            WHEN EXISTS (SELECT 1 FROM ExamSessions WHERE ExamPlanId = NEW.ExamPlanId)
+            BEGIN SELECT RAISE(ABORT, 'second insert'); END;
+            """);
+
+        Assert.IsType<ConflictObjectResult>(
+            await controller.CreateSessionsBatch(plan.Id, request, default));
+        Assert.Empty(db.ChangeTracker.Entries());
+        Assert.False(await db.ExamSessions.AnyAsync(x => x.ExamPlanId == plan.Id));
+
+        await db.Database.ExecuteSqlRawAsync("DROP TRIGGER RejectSecondSession");
+        var result = Assert.IsType<OkObjectResult>(
+            await controller.CreateSessionsBatch(plan.Id, request, default));
+        Assert.Equal(2, JsonSerializer.SerializeToElement(result.Value).GetProperty("createdCount").GetInt32());
+        var sessions = await db.ExamSessions.AsNoTracking().Where(x => x.ExamPlanId == plan.Id).ToListAsync();
+        Assert.Equal(2, sessions.Count);
+        Assert.All(sessions, x => Assert.Equal(new TimeSpan(8, 50, 0), x.EndsAt.TimeOfDay));
+    }
+
+    [Fact]
     public async Task CreatePlan_RejectsMissingTermAndPersistsNormalizedDraft()
     {
         await using var fixture = await Fixture.CreateAsync();

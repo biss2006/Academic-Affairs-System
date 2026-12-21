@@ -124,6 +124,12 @@
 
 教师个人范围内只能查询本人任教教学班的课程统计。学生在成绩发布后可查询对应统计，包括已分批发布的个人成绩。成绩导入模板随界面语言生成，中文和英文模板均可跨语言上传。旧版中文列名继续有效，分项名称按成绩单原文填写。导入时先校验整份文件，有错误时不会写入其中任何一行。
 
+#### 正式考试计划与场次
+
+`src/Jiaowu.Api/Modules/Examinations/` 负责正式考试计划列表和详情、计划创建与删除、场次单条和批量操作，以及可用教室、监考教师和学期节次查询。计划和场次写入共用 `CommandTransaction`，提交后清理课表缓存。非管理角色只能查看已发布计划。控制器保留 HTTP 路由和角色授权。
+
+直接引用 API 程序集的 C# 调用方请从 `Jiaowu.Api.Modules.Examinations.Contracts` 引用 `ExamPlanRequest`、`CreateExamSessionRequest`、`CreateExamSessionsBatchRequest` 和 `RemoveExamSessionsBatchRequest`。自动编排、发布、签到表导出和补考继续使用原有入口。
+
 #### 排课方案与任务
 
 `src/Jiaowu.Api/Modules/Scheduling/` 负责排课方案、手工课表条目、预检、自动排课与发布任务的提交和查询。直接引用 API 程序集的 C# 调用方请从 `Jiaowu.Api.Modules.Scheduling.Contracts` 引用请求和任务响应。排课设置的优化参数、时间段和教学任务约束共用排课写入事务，时间段替换提交后再清理课表缓存。遗传算法、偏好评分和资源冲突判断位于模块的 `Domain`。自动排课和发布执行器位于 `Application.Commands`，仍由原后台任务队列调度。
