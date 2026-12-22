@@ -6,6 +6,37 @@ namespace Jiaowu.Api.Modules.Examinations.Application.Queries;
 
 internal sealed class ExamJobQueries(AppDbContext db, bool makeup)
 {
+    public async Task<ExamResult> GenerationAsync(Guid jobId, CancellationToken cancellationToken)
+    {
+        var job = await db.MakeupExamAutoJobs.AsNoTracking()
+            .FirstOrDefaultAsync(x => x.Id == jobId, cancellationToken);
+        if (job is null) return ExamResult.Missing();
+        return ExamResult.Found(new
+        {
+            job.Id,
+            job.MakeupExamPlanId,
+            Status = job.Status.ToString(),
+            job.TotalCourses,
+            job.ProcessedCourses,
+            job.CreatedSessions,
+            job.EnrolledStudents,
+            Messages = !string.IsNullOrEmpty(job.MessagesJson)
+                ? System.Text.Json.JsonSerializer.Deserialize<List<string>>(job.MessagesJson)?.Select(ExamJobText.Read)
+                : new List<string>(),
+            ErrorMessage = ExamJobText.Read(job.ErrorMessage),
+            job.CreatedAt,
+            job.StartedAt,
+            job.CompletedAt
+        });
+    }
+
+    public Task<MakeupExamAutoJob?> ActiveGenerationAsync(Guid id, CancellationToken token) =>
+        db.MakeupExamAutoJobs.AsNoTracking()
+            .Where(x => x.MakeupExamPlanId == id &&
+                (x.Status == MakeupExamAutoJobStatus.Queued || x.Status == MakeupExamAutoJobStatus.Running))
+            .OrderByDescending(x => x.CreatedAt).ThenByDescending(x => x.Id)
+            .FirstOrDefaultAsync(token);
+
     public ExamArrangementKind ArrangementKind => makeup ? ExamArrangementKind.MakeupExam : ExamArrangementKind.FormalExam;
     public ExamPublishJobKind PublishKind => makeup ? ExamPublishJobKind.MakeupExam : ExamPublishJobKind.FormalExam;
 

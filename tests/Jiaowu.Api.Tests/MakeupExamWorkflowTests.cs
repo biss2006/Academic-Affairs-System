@@ -1,5 +1,7 @@
 using Jiaowu.Api.Modules.Examinations.Application.Queries;
 using Jiaowu.Api.Controllers;
+using Jiaowu.Api.Infrastructure.Exams;
+using Microsoft.Extensions.Logging.Abstractions;
 using Jiaowu.Api.Domain.Academic;
 using Jiaowu.Api.Domain.Identity;
 using Jiaowu.Api.Infrastructure.Auth;
@@ -185,8 +187,87 @@ public sealed class MakeupExamWorkflowTests
         Assert.Equal(94, (await db.MakeupExamEnrollments.SingleAsync(x => x.StudentId == students[0])).MakeupScore);
     }
 
-    private sealed class Scope(string role) : ICurrentUserDataScope
+    [Fact]
+    public async Task AutoGeneration_AtomicRetryAndNonOverlappingPeriods()
     {
-        public CurrentUserScope Current { get; } = new(Guid.NewGuid(), "User", null, DataScope.All, new HashSet<string> { role });
+        await using var connection = new SqliteConnection("Data Source=:memory:");
+        await connection.OpenAsync();
+        await using var db = new AppDbContext(new DbContextOptionsBuilder<AppDbContext>().UseSqlite(connection).Options);
+        await db.Database.EnsureCreatedAsync();
+        var seed = await ExamArrangementServiceTests.SeedBaseDataAsync(db, "AUTO");
+        var user = ScheduleJobManager.Add(db);
+        var student = await db.Students.Select(x => x.Id).FirstAsync();
+        foreach (var task in new[] { seed.FirstTask, seed.SecondTask })
+            db.GradeSheets.Add(new GradeSheet
+            {
+                TeachingTaskId = task.Id, Records = [new GradeRecord { StudentId = student, TotalScore = 45 }]
+            });
+        db.ScheduleTimeSlots.Add(new ScheduleTimeSlot
+        {
+            AcademicTermId = seed.Term.Id, PeriodNumber = 3, Name = "Third",
+            StartsAt = new TimeOnly(10, 0), EndsAt = new TimeOnly(10, 50)
+        });
+        var plan = new MakeupExamPlan { AcademicTermId = seed.Term.Id, Name = "Auto" };
+        db.Add(plan);
+        await db.SaveChangesAsync();
+        var service = new MakeupExamEligibilityService(db);
+        var controller = new MakeupExamsController(db, new Scope(SystemRoles.AcademicAdmin, user), service);
+        Assert.IsType<AcceptedAtActionResult>(await controller.AutoCreate(plan.Id, default));
+        Assert.IsType<OkObjectResult>(await controller.AutoCreate(plan.Id, default));
+        Assert.IsType<ConflictObjectResult>(await controller.Publish(plan.Id, default));
+        Assert.Single(await db.BackgroundJobOutboxMessages.ToListAsync());
+        var job = await db.MakeupExamAutoJobs.SingleAsync();
+        Assert.Equal(user, job.RequestedByUserId);
+        var processor = new MakeupExamAutoJobProcessor(db, service);
+        await db.Database.ExecuteSqlRawAsync("""
+            CREATE TEMP TRIGGER RejectAuto BEFORE UPDATE ON MakeupExamAutoJobs
+            WHEN NEW.CompletedAt IS NOT NULL BEGIN SELECT RAISE(ABORT, 'failed'); END;
+            """);
+        await Assert.ThrowsAsync<DbUpdateException>(() => processor.ProcessAsync(job.Id, default));
+        Assert.False(await db.MakeupExamSessions.AnyAsync());
+        await db.Database.ExecuteSqlRawAsync("DROP TRIGGER RejectAuto");
+        await processor.ProcessAsync(job.Id, default);
+        await processor.ProcessAsync(job.Id, default);
+        var sessions = await db.MakeupExamSessions.OrderBy(x => x.StartsAt).ToListAsync();
+        Assert.Equal(2, sessions.Count);
+        Assert.True(sessions[0].EndsAt <= sessions[1].StartsAt);
+        Assert.Equal(2, await db.MakeupExamEnrollments.CountAsync());
+        Assert.Equal(MakeupExamAutoJobStatus.Succeeded, (await db.MakeupExamAutoJobs.SingleAsync()).Status);
+        Assert.IsType<OkObjectResult>(await controller.GetAutoJob(job.Id, default));
+        Assert.IsType<AcceptedAtActionResult>(await controller.AutoCreate(plan.Id, default));
+        await db.UserRoles.Where(x => x.UserId == user).ExecuteDeleteAsync();
+        var retry = await db.MakeupExamAutoJobs.SingleAsync(x => x.Id != job.Id);
+        await processor.ProcessAsync(retry.Id, default);
+        Assert.Contains("exam management access", (await db.MakeupExamAutoJobs.SingleAsync(x => x.Id == retry.Id)).ErrorMessage);
+    }
+
+    [Fact]
+    public async Task AutoGeneration_UpgradePreservesLegacyJobButDoesNotRunWithoutRequester()
+    {
+        await using var connection = new SqliteConnection("Data Source=:memory:");
+        await connection.OpenAsync();
+        await using var db = new AppDbContext(new DbContextOptionsBuilder<AppDbContext>().UseSqlite(connection).Options);
+        await db.Database.EnsureCreatedAsync();
+        var seed = await ExamArrangementServiceTests.SeedBaseDataAsync(db, "UPGRADE");
+        var job = new MakeupExamAutoJob
+        {
+            MakeupExamPlan = new MakeupExamPlan { AcademicTermId = seed.Term.Id, Name = "Legacy" }
+        };
+        db.Add(job);
+        await db.SaveChangesAsync();
+        db.ChangeTracker.Clear();
+        await db.Database.ExecuteSqlRawAsync("ALTER TABLE MakeupExamAutoJobs DROP COLUMN RequestedByUserId");
+        var migrator = new DevelopmentSqliteMigrator(db, NullLogger<DevelopmentSqliteMigrator>.Instance);
+        await migrator.MigrateAsync();
+        await migrator.MigrateAsync();
+        Assert.Null((await db.MakeupExamAutoJobs.SingleAsync()).RequestedByUserId);
+        await new MakeupExamAutoJobProcessor(db, new MakeupExamEligibilityService(db)).ProcessAsync(job.Id, default);
+        Assert.Equal(MakeupExamAutoJobStatus.Failed, (await db.MakeupExamAutoJobs.SingleAsync()).Status);
+        Assert.False(await db.MakeupExamSessions.AnyAsync());
+    }
+
+    private sealed class Scope(string role, Guid? userId = null) : ICurrentUserDataScope
+    {
+        public CurrentUserScope Current { get; } = new(userId ?? Guid.NewGuid(), "User", null, DataScope.All, new HashSet<string> { role });
     }
 }

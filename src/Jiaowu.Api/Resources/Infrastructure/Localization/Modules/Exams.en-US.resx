@@ -151,4 +151,9 @@
   <data name="MakeupExams.Grades.PassedNote" xml:space="preserve"><value>Makeup exam passed (original score: {0}, recorded as 60)</value></data>
   <data name="MakeupExams.Grades.FailedNote" xml:space="preserve"><value>Makeup exam failed (score: {0})</value></data>
   <data name="MakeupExams.Grades.SourceMismatch" xml:space="preserve"><value>The linked grade belongs to a different class or student. Check the makeup roster.</value></data>
+  <data name="Exams.Job.AutoSlots" xml:space="preserve"><value>Automatic makeup scheduling requires at least two consecutive valid periods.</value></data>
+  <data name="Exams.Job.AutoLine" xml:space="preserve"><value>“{0}” on {1:MM/dd}, period {2}, {3} · {4} students</value></data>
+  <data name="Exams.Job.AutoNoRoom" xml:space="preserve"><value>No classroom available</value></data>
+  <data name="Exams.Job.AutoLabel" xml:space="preserve"><value>Automatic makeup scheduling</value></data>
+  <data name="Exams.Job.RetryStopped" xml:space="preserve"><value>Automatic retries stopped after {0} failed attempts. Check the service logs and create a new job.</value></data>
 </root>

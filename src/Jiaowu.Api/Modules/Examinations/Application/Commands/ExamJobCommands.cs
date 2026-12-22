@@ -48,8 +48,7 @@ internal sealed class ExamJobCommands(AppDbContext db, ExamJobQueries queries)
                     return ExamResult.Conflict(SharedResourceText.Get(Makeup
                         ? "MakeupExams.Session.NotInPlan" : "Exams.Session.NotInPlan"));
             }
-            if (Makeup && await db.MakeupExamAutoJobs.AnyAsync(x => x.MakeupExamPlanId == id &&
-                    (x.Status == MakeupExamAutoJobStatus.Queued || x.Status == MakeupExamAutoJobStatus.Running), token))
+            if (Makeup && await queries.ActiveGenerationAsync(id, token) is not null)
                 return ExamResult.Conflict(SharedResourceText.Get("MakeupExams.Plan.GenerationRunningCannotArrange"));
             var existing = await queries.FindActiveArrangementJobAsync(id, token);
             if (existing is not null) return Existing(existing);
@@ -75,6 +74,8 @@ internal sealed class ExamJobCommands(AppDbContext db, ExamJobQueries queries)
     public Task<ExamResult> PublishAsync(Guid id, Guid userId, CancellationToken token) =>
         EnqueueAsync(async () =>
         {
+            if (Makeup && await queries.ActiveGenerationAsync(id, token) is not null)
+                return ExamResult.Conflict(SharedResourceText.Get("MakeupExams.Messages.PlanTaskRunning"));
             if (await queries.FindActiveArrangementJobAsync(id, token) is not null)
                 return ExamResult.Conflict(SharedResourceText.Get(Makeup
                     ? "MakeupExams.Plan.WaitForArrangementBeforePublish" : "Exams.Plan.WaitForArrangementBeforePublish"));

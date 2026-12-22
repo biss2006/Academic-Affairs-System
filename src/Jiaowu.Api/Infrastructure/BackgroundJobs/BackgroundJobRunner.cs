@@ -363,7 +363,7 @@ public sealed class BackgroundJobRunner(
                             .SetProperty(
                                 x => x.Status,
                                 MakeupExamAutoJobStatus.Failed)
-                            .SetProperty(x => x.ErrorMessage, error)
+                            .SetProperty(x => x.ErrorMessage, "Exams.Job.RetryLimit")
                             .SetProperty(x => x.CompletedAt, completedAt),
                         cancellationToken);
                 break;

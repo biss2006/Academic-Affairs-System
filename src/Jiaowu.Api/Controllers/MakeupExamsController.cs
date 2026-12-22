@@ -4,13 +4,11 @@ using Jiaowu.Api.Modules.Examinations.Application.Queries;
 using Jiaowu.Api.Modules.Examinations.Contracts;
 using Jiaowu.Api.Domain.Academic;
 using Jiaowu.Api.Domain.Identity;
-using Jiaowu.Api.Domain.System;
 using Jiaowu.Api.Infrastructure.Auth;
 using Jiaowu.Api.Infrastructure.Persistence;
 using Jiaowu.Api.Infrastructure.Localization;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Localization;
 using Jiaowu.Api.Modules.Grades.Application;
 
@@ -170,71 +168,20 @@ public sealed class MakeupExamsController(
         Guid planId,
         CancellationToken cancellationToken)
     {
-        var plan = await db.MakeupExamPlans
-            .FirstOrDefaultAsync(x => x.Id == planId, cancellationToken);
-        if (plan is null) return NotFound();
-        if (plan.Status != MakeupExamPlanStatus.Draft)
-            return ConflictProblem(SharedResourceText.Get("MakeupExams.Plan.DraftOnlyForAutomaticGeneration"));
-        if (await JobQueries.FindActiveArrangementJobAsync(planId, cancellationToken) is not null)
-            return ConflictProblem(SharedResourceText.Get("MakeupExams.Plan.ArrangementRunningCannotGenerate"));
-
-        // Check for existing active job
-        var existing = await db.MakeupExamAutoJobs.AsNoTracking()
-            .Where(x => x.MakeupExamPlanId == planId &&
-                        (x.Status == MakeupExamAutoJobStatus.Queued ||
-                         x.Status == MakeupExamAutoJobStatus.Running))
-            .OrderByDescending(x => x.CreatedAt)
-            .FirstOrDefaultAsync(cancellationToken);
-        if (existing is not null)
-            return Ok(new
-            {
-                jobId = existing.Id,
-                status = existing.Status.ToString(),
-                message = SharedResourceText.Get("MakeupExams.Messages.PlanTaskRunning")
-            });
-
-        var job = new MakeupExamAutoJob
-        {
-            MakeupExamPlanId = planId
-        };
-        db.MakeupExamAutoJobs.Add(job);
-        db.BackgroundJobOutboxMessages.Add(
-            BackgroundJobOutboxMessage.Create(
-                BackgroundJobKind.MakeupExamAuto,
-                job.Id));
-        await db.SaveChangesAsync(cancellationToken);
-
-        return AcceptedAtAction(nameof(GetAutoJob), new { jobId = job.Id },
-            new { jobId = job.Id, status = job.Status.ToString() });
+        var result = await new MakeupGenerationCommands(db).EnqueueAsync(
+            planId, currentUserDataScope.Current.UserId, cancellationToken);
+        return result.Value is ExamJobReceipt receipt
+            ? AcceptedAtAction(nameof(GetAutoJob), new { jobId = receipt.Id },
+                new { jobId = receipt.Id, status = receipt.Status })
+            : Respond(result);
     }
 
     [HttpGet("auto-jobs/{jobId:guid}")]
     [Authorize(Roles = Managers)]
     public async Task<ActionResult> GetAutoJob(
         Guid jobId,
-        CancellationToken cancellationToken)
-    {
-        var job = await db.MakeupExamAutoJobs.AsNoTracking()
-            .FirstOrDefaultAsync(x => x.Id == jobId, cancellationToken);
-        if (job is null) return NotFound();
-        return Ok(new
-        {
-            job.Id,
-            job.MakeupExamPlanId,
-            Status = job.Status.ToString(),
-            job.TotalCourses,
-            job.ProcessedCourses,
-            job.CreatedSessions,
-            job.EnrolledStudents,
-            Messages = !string.IsNullOrEmpty(job.MessagesJson)
-                ? System.Text.Json.JsonSerializer.Deserialize<List<string>>(job.MessagesJson)
-                : new List<string>(),
-            job.ErrorMessage,
-            job.CreatedAt,
-            job.StartedAt,
-            job.CompletedAt
-        });
-    }
+        CancellationToken cancellationToken) =>
+        Respond(await JobQueries.GenerationAsync(jobId, cancellationToken));
 
     // ═══════════════════════════════════════════
     //  Enrollments

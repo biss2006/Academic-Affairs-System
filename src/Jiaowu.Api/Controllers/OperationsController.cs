@@ -271,9 +271,9 @@ public sealed class OperationsController(
                 .Select(x => new FailedBackgroundJobItem(
                     x.Id,
                     "MakeupExamAuto",
-                    "补考自动安排",
-                    x.MakeupExamPlan == null ? "补考计划" : x.MakeupExamPlan.Name,
-                    x.ErrorMessage ?? "任务失败但未记录错误详情。",
+                    SharedResourceText.Get("Exams.Job.AutoLabel"),
+                    x.MakeupExamPlan == null ? SharedResourceText.Get("Operations.Publish.MakeupPlan") : x.MakeupExamPlan.Name,
+                    ExamJobText.Read(x.ErrorMessage) ?? SharedResourceText.Get("Operations.Publish.NoDetails"),
                     x.CreatedAt,
                     x.StartedAt,
                     x.CompletedAt,

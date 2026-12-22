@@ -1200,6 +1200,13 @@ public sealed class DevelopmentSqliteMigrator(
             UserNavigationPreferencesMigration,
             UserNavigationPreferencesStatements,
             cancellationToken);
+        var hasMakeupRequester = await db.Database.SqlQueryRaw<int>(
+                """SELECT COUNT(*) AS "Value" FROM pragma_table_info('MakeupExamAutoJobs') WHERE name = 'RequestedByUserId'""")
+            .AnyAsync(value => value > 0, cancellationToken);
+        await ApplyMigrationAsync(
+            "MakeupExamAutoRequester",
+            hasMakeupRequester ? [] : ["ALTER TABLE MakeupExamAutoJobs ADD COLUMN RequestedByUserId TEXT NULL;"],
+            cancellationToken);
         var examSignInExportJobColumns = (await db.Database.SqlQueryRaw<string>(
                 "SELECT name AS \"Value\" FROM pragma_table_info('ExamSignInExportJobs')")
             .ToListAsync(cancellationToken)).ToHashSet(StringComparer.OrdinalIgnoreCase);

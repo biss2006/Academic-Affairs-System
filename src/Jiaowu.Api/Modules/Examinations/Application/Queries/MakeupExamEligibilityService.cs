@@ -10,128 +10,59 @@ public sealed class MakeupExamEligibilityService(AppDbContext db)
         Guid teachingTaskId,
         CancellationToken cancellationToken)
     {
-        var gradeSheet = await db.GradeSheets.AsNoTracking()
-            .Where(x => x.TeachingTaskId == teachingTaskId)
-            .Select(x => new { x.Id })
-            .FirstOrDefaultAsync(cancellationToken);
+        var candidates = await LoadAsync([teachingTaskId], cancellationToken);
+        return [.. candidates[teachingTaskId].OrderBy(x => x.StudentNumber).ThenBy(x => x.StudentId)];
+    }
 
-        if (gradeSheet is null)
-            return [];
+    internal async Task<ILookup<Guid, EligibleStudent>> LoadAsync(
+        IReadOnlyCollection<Guid> tasks, CancellationToken token)
+    {
+        var sheets = db.GradeSheets.AsNoTracking().WhereIn(tasks, x => x.TeachingTaskId);
+        var records = db.GradeRecords.AsNoTracking().WhereIn(tasks, x => x.GradeSheet!.TeachingTaskId);
+        var cancelled = db.ExamEligibilityDecisions.Where(x => x.Cancelled);
+        var enrolled = db.MakeupExamEnrollments.Where(x =>
+            x.MakeupExamSession!.MakeupExamPlan!.Status != MakeupExamPlanStatus.Archived);
 
-        // Find students already enrolled in any makeup session for this teaching task
-        var alreadyEnrolledIds = await db.MakeupExamEnrollments.AsNoTracking()
-            .Where(x => x.MakeupExamSession!.TeachingTaskId == teachingTaskId &&
-                        x.MakeupExamSession!.MakeupExamPlan!.Status != MakeupExamPlanStatus.Archived)
-            .Select(x => x.StudentId)
-            .Distinct()
-            .ToListAsync(cancellationToken);
-
-        var enrolledSet = alreadyEnrolledIds.ToHashSet();
-        var results = new Dictionary<Guid, EligibleStudent>();
-
-        // 1. Approved deferred exams (highest priority)
-        var deferredStudents = await db.DeferredExams.AsNoTracking()
-            .Where(x => x.TeachingTaskId == teachingTaskId &&
-                        x.Status == ApprovalStatus.Approved)
-            .WhereNotIn(enrolledSet, x => x.StudentId)
+        // An approved deferred sitting takes precedence even if its grade row is absent.
+        var deferred = await db.DeferredExams.AsNoTracking()
+            .WhereIn(tasks, x => x.TeachingTaskId)
+            .Where(x => x.Status == ApprovalStatus.Approved &&
+                sheets.Any(s => s.TeachingTaskId == x.TeachingTaskId) &&
+                !cancelled.Any(c => c.TeachingTaskId == x.TeachingTaskId && c.StudentId == x.StudentId) &&
+                !enrolled.Any(e => e.MakeupExamSession!.TeachingTaskId == x.TeachingTaskId && e.StudentId == x.StudentId))
             .OrderByDescending(x => x.ReviewedAt).ThenBy(x => x.Id)
             .Select(x => new
             {
-                x.StudentId,
-                x.Student!.StudentNumber,
-                x.Student.Name,
-                ClassName = x.Student.AdministrativeClass!.Name,
-                x.Id
-            })
-            .ToListAsync(cancellationToken);
+                x.TeachingTaskId, x.StudentId, x.Student!.StudentNumber, x.Student.Name,
+                ClassName = x.Student.AdministrativeClass!.Name, x.Id,
+                GradeId = records.Where(r => r.GradeSheet!.TeachingTaskId == x.TeachingTaskId && r.StudentId == x.StudentId)
+                    .Select(r => (Guid?)r.Id).FirstOrDefault()
+            }).ToListAsync(token);
 
-        // A deferred exam replaces the same course-grade record after the
-        // makeup score is entered. Keep that link at enrollment time instead
-        // of leaving deferred candidates without a score-replacement target.
-        var deferredStudentIds = deferredStudents.Select(x => x.StudentId).ToArray();
-        var deferredGradeRecordIds = deferredStudentIds.Length == 0
-            ? new Dictionary<Guid, Guid>()
-            : await db.GradeRecords.AsNoTracking()
-                    .Where(x => x.GradeSheetId == gradeSheet.Id)
-                    .WhereIn(deferredStudentIds, x => x.StudentId)
-                    .Select(x => new { x.StudentId, x.Id })
-                    .ToDictionaryAsync(x => x.StudentId, x => x.Id, cancellationToken);
-
-        foreach (var s in deferredStudents)
-        {
-            if (!results.ContainsKey(s.StudentId))
-            {
-                var sourceGradeRecordId = deferredGradeRecordIds.TryGetValue(
-                    s.StudentId, out var gradeRecordId)
-                    ? gradeRecordId
-                    : (Guid?)null;
-                results[s.StudentId] = new EligibleStudent(
-                    s.StudentId, s.StudentNumber, s.Name, s.ClassName,
-                    MakeupReason.DeferredApproved,
-                    SourceGradeRecordId: sourceGradeRecordId,
-                    SourceDeferredExamId: s.Id);
-            }
-        }
-
-        // 2. Absent students
-        var absentStudents = await db.GradeRecords.AsNoTracking()
-            .Where(x => x.GradeSheetId == gradeSheet.Id &&
-                        x.ExamStatus == GradeExamStatus.Absent)
-            .WhereNotIn(enrolledSet, x => x.StudentId)
+        var grades = await records
+            .Where(x => (x.ExamStatus == GradeExamStatus.Absent ||
+                x.ExamStatus == GradeExamStatus.Normal && (x.IsPassed == false || x.IsPassed == null && x.TotalScore < 60)) &&
+                !cancelled.Any(c => c.TeachingTaskId == x.GradeSheet!.TeachingTaskId && c.StudentId == x.StudentId) &&
+                !enrolled.Any(e => e.MakeupExamSession!.TeachingTaskId == x.GradeSheet!.TeachingTaskId && e.StudentId == x.StudentId))
             .Select(x => new
             {
-                x.StudentId,
-                x.Student!.StudentNumber,
-                x.Student.Name,
-                ClassName = x.Student.AdministrativeClass!.Name,
-                GradeRecordId = (Guid?)x.Id
-            })
-            .ToListAsync(cancellationToken);
+                x.GradeSheet!.TeachingTaskId, x.StudentId, x.Student!.StudentNumber, x.Student.Name,
+                ClassName = x.Student.AdministrativeClass!.Name, x.Id, x.TotalScore, x.ExamStatus
+            }).ToListAsync(token);
 
-        foreach (var s in absentStudents)
+        var result = new Dictionary<(Guid Task, Guid Student), EligibleStudent>();
+        foreach (var row in deferred)
+            result.TryAdd((row.TeachingTaskId, row.StudentId), new EligibleStudent(
+                row.StudentId, row.StudentNumber, row.Name, row.ClassName, MakeupReason.DeferredApproved,
+                SourceGradeRecordId: row.GradeId, SourceDeferredExamId: row.Id));
+        foreach (var row in grades)
         {
-            if (!results.ContainsKey(s.StudentId))
-            {
-                results[s.StudentId] = new EligibleStudent(
-                    s.StudentId, s.StudentNumber, s.Name, s.ClassName,
-                    MakeupReason.Absent, null,
-                    SourceGradeRecordId: s.GradeRecordId);
-            }
+            var absent = row.ExamStatus == GradeExamStatus.Absent;
+            result.TryAdd((row.TeachingTaskId, row.StudentId), new EligibleStudent(
+                row.StudentId, row.StudentNumber, row.Name, row.ClassName,
+                absent ? MakeupReason.Absent : MakeupReason.Failed, absent ? null : row.TotalScore, row.Id));
         }
-
-        // 3. Failed students (TotalScore < 60, Normal status)
-        var failedStudents = await db.GradeRecords.AsNoTracking()
-            .Where(x => x.GradeSheetId == gradeSheet.Id &&
-                        x.ExamStatus == GradeExamStatus.Normal &&
-                        (x.IsPassed == false || x.IsPassed == null && x.TotalScore < 60))
-            .WhereNotIn(enrolledSet, x => x.StudentId)
-            .Select(x => new
-            {
-                x.StudentId,
-                x.Student!.StudentNumber,
-                x.Student.Name,
-                ClassName = x.Student.AdministrativeClass!.Name,
-                x.TotalScore,
-                GradeRecordId = (Guid?)x.Id
-            })
-            .ToListAsync(cancellationToken);
-
-        foreach (var s in failedStudents)
-        {
-            if (!results.ContainsKey(s.StudentId))
-            {
-                results[s.StudentId] = new EligibleStudent(
-                    s.StudentId, s.StudentNumber, s.Name, s.ClassName,
-                    MakeupReason.Failed, s.TotalScore,
-                    SourceGradeRecordId: s.GradeRecordId);
-            }
-        }
-
-        var cancelledIds = await db.ExamEligibilityDecisions.AsNoTracking()
-            .Where(x => x.TeachingTaskId == teachingTaskId && x.Cancelled)
-            .Select(x => x.StudentId).ToListAsync(cancellationToken);
-        foreach (var id in cancelledIds) results.Remove(id);
-        return [.. results.Values.OrderBy(x => x.StudentNumber)];
+        return result.ToLookup(x => x.Key.Task, x => x.Value);
     }
 }
 

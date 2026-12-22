@@ -73,6 +73,7 @@ public enum MakeupReason
 
 public sealed class MakeupExamAutoJob : EntityBase
 {
+    public Guid? RequestedByUserId { get; set; }
     public Guid MakeupExamPlanId { get; set; }
     public MakeupExamPlan? MakeupExamPlan { get; set; }
     public MakeupExamAutoJobStatus Status { get; set; } = MakeupExamAutoJobStatus.Queued;
