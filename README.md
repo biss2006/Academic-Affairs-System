@@ -689,7 +689,8 @@ ConnectionStrings__Redis=redis.internal:6380,user=jiaowu,password=REPLACE_ME,ssl
 `Cache__AnalyticsExpirationMinutes` 和 `Cache__AnalyticsLocalExpirationSeconds`
 调整。该类汇总采用短 TTL 控制数据新鲜度，不要求每个业务写入点同步清理缓存。
 
-Redis 只作为可丢弃的查询缓存。连接失败时应用回源数据库，普通启动和
+Redis 只作为可丢弃的查询缓存。缓存读取连接失败或超时时应用回源数据库，写缓存超时时直接返回已取得的结果。
+业务查询本身的异常原样向上传递。标签失效失败时记录警告，缓存可能在有效期内继续返回旧数据。普通启动和
 `/health/ready` 不依赖 Redis；可以单独检查 `/health/cache`。缓存键自动包含运行环境，
 同一 Redis 可以安全承载 Development、Staging 和 Production，但生产环境仍建议使用
 独立实例、私有网络、ACL 和 TLS。

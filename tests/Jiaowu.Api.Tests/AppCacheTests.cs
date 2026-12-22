@@ -1,4 +1,7 @@
 using System.Text.Json;
+using Microsoft.Extensions.Caching.Hybrid;
+using Microsoft.Extensions.Logging.Abstractions;
+using StackExchange.Redis;
 using Jiaowu.Api.Domain.Academic;
 using Jiaowu.Api.Infrastructure.Caching;
 using Jiaowu.Api.Infrastructure.Timetables;
@@ -99,6 +102,90 @@ public sealed class AppCacheTests
 
         Assert.Equal(2, afterInvalidation);
         Assert.Equal(2, sourceCalls);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Cache_timeout_reads_source_once_and_tag_timeout_is_nonfatal(bool duringWrite)
+    {
+        var cache = new HybridAppCache(new TimeoutCache(duringWrite), new AppCacheOptions(),
+            new TestHostEnvironment(), NullLogger<HybridAppCache>.Instance);
+        var calls = 0;
+        var result = await cache.GetOrCreateAsync("key", _ => Task.FromResult(++calls),
+            AppCacheProfile.Analytics, [AppCacheTags.Analytics], default);
+        Assert.Equal(1, result);
+        Assert.Equal(1, calls);
+        await cache.RemoveByTagAsync(AppCacheTags.Analytics);
+
+        using var cancelled = new CancellationTokenSource();
+        cancelled.Cancel();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => cache.GetOrCreateAsync("other",
+            _ => Task.FromResult(++calls), AppCacheProfile.Analytics, [], cancelled.Token));
+        Assert.Equal(1, calls);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Source_redis_failure_is_propagated_once(bool timeout)
+    {
+        await using var provider = CreateProvider(true);
+        var cache = provider.GetRequiredService<IAppCache>();
+        Exception failure = timeout ? new RedisTimeoutException(CommandFlags.None, "source", CommandStatus.Sent) : new RedisException("source");
+        var calls = 0;
+        var actual = await Record.ExceptionAsync(() => cache.GetOrCreateAsync<int>("key", _ =>
+        {
+            calls++;
+            return Task.FromException<int>(failure);
+        }, AppCacheProfile.Analytics, [], default));
+        Assert.Same(failure, actual);
+        Assert.Equal(1, calls);
+    }
+
+    [Fact]
+    public async Task Concurrent_waiters_share_the_source_failure_without_retrying()
+    {
+        await using var provider = CreateProvider(true);
+        var cache = provider.GetRequiredService<IAppCache>();
+        var source = new TaskCompletionSource<int>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var calls = 0;
+        Task<int> Load() => cache.GetOrCreateAsync("shared", _ =>
+        {
+            Interlocked.Increment(ref calls);
+            return source.Task;
+        }, AppCacheProfile.Analytics, [], default);
+
+        var first = Load();
+        var second = Load();
+        var error = new RedisException("source");
+        source.SetException(error);
+        Assert.Same(error, await Record.ExceptionAsync(() => first));
+        Assert.Same(error, await Record.ExceptionAsync(() => second));
+        Assert.Equal(1, calls);
+    }
+
+    private sealed class TimeoutCache(bool duringWrite) : HybridCache
+    {
+        public override async ValueTask<T> GetOrCreateAsync<TState, T>(string key, TState state,
+            Func<TState, CancellationToken, ValueTask<T>> factory, HybridCacheEntryOptions? options = null,
+            IEnumerable<string>? tags = null, CancellationToken cancellationToken = default)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (duringWrite)
+                await factory(state, cancellationToken);
+            throw new RedisTimeoutException(CommandFlags.None, "cache", CommandStatus.Sent);
+        }
+
+        public override ValueTask RemoveByTagAsync(string tag, CancellationToken cancellationToken = default) =>
+            throw new RedisTimeoutException(CommandFlags.None, "tag", CommandStatus.Sent);
+
+        public override ValueTask RemoveAsync(string key, CancellationToken cancellationToken = default) =>
+            throw new NotSupportedException();
+
+        public override ValueTask SetAsync<T>(string key, T value, HybridCacheEntryOptions? options = null,
+            IEnumerable<string>? tags = null, CancellationToken cancellationToken = default) =>
+            throw new NotSupportedException();
     }
 
     [Fact]

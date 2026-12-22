@@ -1,3 +1,4 @@
+using System.Runtime.ExceptionServices;
 using Microsoft.Extensions.Caching.Hybrid;
 using StackExchange.Redis;
 
@@ -30,6 +31,14 @@ public sealed class HybridAppCache(
     IHostEnvironment environment,
     ILogger<HybridAppCache> logger) : IAppCache
 {
+    // HybridCache can share a factory failure with all waiters. Preserve its origin across requests.
+    private sealed class SourceFailure(Exception cause) : Exception(null, cause)
+    {
+        public ExceptionDispatchInfo Original { get; } = ExceptionDispatchInfo.Capture(cause);
+    }
+
+    private static bool IsRedisFailure(Exception error) => error is RedisException or RedisTimeoutException;
+
     private readonly string prefix = BuildPrefix(options.KeyPrefix, environment.EnvironmentName);
 
     public async Task<T> GetOrCreateAsync<T>(
@@ -50,7 +59,14 @@ public sealed class HybridAppCache(
                 $"{prefix}:{key}",
                 async token =>
                 {
-                    sourceValue = await factory(token);
+                    try
+                    {
+                        sourceValue = await factory(token);
+                    }
+                    catch (Exception error) when (IsRedisFailure(error))
+                    {
+                        throw new SourceFailure(error);
+                    }
                     sourceCompleted = true;
                     return sourceValue;
                 },
@@ -58,12 +74,17 @@ public sealed class HybridAppCache(
                 tags.Select(tag => $"{prefix}:tag:{tag}"),
                 cancellationToken);
         }
-        catch (RedisException exception)
+        catch (SourceFailure failure)
         {
+            failure.Original.Throw();
+            throw;
+        }
+        catch (Exception exception) when (IsRedisFailure(exception))
+        {
+            cancellationToken.ThrowIfCancellationRequested();
             logger.LogWarning(
-                exception,
-                "Redis cache operation failed for {CacheKey}; using the source directly.",
-                key);
+                "Redis cache operation failed for {Profile} ({FailureType}). Using the source value.",
+                profile, exception.GetType().Name);
             if (sourceCompleted)
                 return sourceValue!;
             return await factory(cancellationToken);
@@ -83,12 +104,11 @@ public sealed class HybridAppCache(
                 $"{prefix}:tag:{tag}",
                 cancellationToken);
         }
-        catch (RedisException exception)
+        catch (Exception exception) when (IsRedisFailure(exception))
         {
             logger.LogWarning(
-                exception,
-                "Redis cache invalidation failed for tag {CacheTag}; TTL will bound staleness.",
-                tag);
+                "Redis cache invalidation failed ({FailureType}). TTL will bound staleness.",
+                exception.GetType().Name);
         }
     }
 
