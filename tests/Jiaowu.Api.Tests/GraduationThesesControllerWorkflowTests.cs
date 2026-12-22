@@ -1,3 +1,4 @@
+using Jiaowu.Api.Modules.Theses.Contracts;
 using System.Text.Json;
 using ClosedXML.Excel;
 using System.Text.Json.Serialization;
@@ -131,6 +132,21 @@ public sealed partial class GraduationThesesControllerTests
                 .GetProperty("total").GetInt32());
             Assert.IsType<NotFoundResult>(await reviewerController.RecordDefense(project.Id, firstRound.Id,
                 new ThesisDefenseResult(ThesisDefenseDecision.Passed, 90m, null, await Revision()), default));
+            if (quality)
+            {
+                await db.ThesisDefenseRounds.Where(x => x.Id == firstRound.Id)
+                    .ExecuteUpdateAsync(s => s.SetProperty(x => x.DefenseWeight, 99));
+                db.ChangeTracker.Clear();
+                Assert.IsType<BadRequestObjectResult>(await chairController.RecordDefense(project.Id, firstRound.Id,
+                    new ThesisDefenseResult(ThesisDefenseDecision.Passed, 90m, null, await Revision()), default));
+                await db.SaveChangesAsync();
+                var untouched = await db.ThesisDefenseRounds.AsNoTracking().SingleAsync();
+                Assert.Null(untouched.Decision);
+                Assert.Null(untouched.DefenseScore);
+                Assert.Null(untouched.Score);
+                await db.ThesisDefenseRounds.Where(x => x.Id == firstRound.Id)
+                    .ExecuteUpdateAsync(s => s.SetProperty(x => x.DefenseWeight, firstRound.DefenseWeight));
+            }
             Assert.IsType<NoContentResult>(await chairController.RecordDefense(project.Id, firstRound.Id,
                 new ThesisDefenseResult(ThesisDefenseDecision.Redefend, 58m, "Explain the model", await Revision()), default));
 
@@ -228,6 +244,18 @@ public sealed partial class GraduationThesesControllerTests
             var finalFile = await db.ApprovalAttachments.AsNoTracking().SingleAsync(x => x.ApprovalId == final2.Id);
             Assert.IsType<NotFoundResult>(await reviewerController.DownloadFinal(project.Id, final2.Id, finalFile.Id, default));
             Assert.IsType<EmptyResult>(await collegeController.DownloadFinal(project.Id, final2.Id, finalFile.Id, default));
+            var originalCulture = System.Globalization.CultureInfo.CurrentUICulture;
+            try
+            {
+                System.Globalization.CultureInfo.CurrentUICulture = System.Globalization.CultureInfo.GetCultureInfo("en-US");
+                var english = Assert.IsType<FileContentResult>(await collegeController.ExportArchive(batch.Id, default));
+                Assert.Equal($"Thesis archive-{batch.GraduationYear}.xlsx", english.FileDownloadName);
+                using var book = new XLWorkbook(new MemoryStream(english.FileContents));
+                Assert.Equal("Locked", book.Worksheet("Results ledger").Cell(2, 12).GetString());
+                Assert.Equal((double)expectedScore, book.Worksheet("Results ledger").Cell(2, 9).GetDouble());
+                Assert.Equal("Returned", book.Worksheet("Materials manifest").Cell(quality ? 5 : 4, 9).GetString());
+            }
+            finally { System.Globalization.CultureInfo.CurrentUICulture = originalCulture; }
             var exported = Assert.IsType<FileContentResult>(await collegeController.ExportArchive(batch.Id, default));
             using var workbook = new XLWorkbook(new MemoryStream(exported.FileContents));
             Assert.Equal("S1", workbook.Worksheet("结果台账").Cell(2, 5).GetString());

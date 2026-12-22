@@ -13,7 +13,7 @@ namespace Jiaowu.Api.Controllers;
 [Route("api/approval-attachment-storage")]
 public sealed class ApprovalAttachmentStorageController(AppDbContext db, IConfiguration configuration) : ControllerBase
 {
-    internal static readonly Guid SettingId = Guid.Parse("3b0d4d71-835f-44c7-8af3-e4112913ba66");
+    internal static Guid SettingId => ApprovalAttachmentStorageSetting.SettingId;
 
     [HttpGet]
     public async Task<IActionResult> Get(CancellationToken ct)

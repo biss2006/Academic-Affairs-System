@@ -45,10 +45,7 @@ public sealed class ApprovalAttachmentPoliciesController(AppDbContext db) : Cont
         return NoContent();
     }
 
-    public static ApprovalAttachmentPolicy Default(string type) => new()
-    {
-        ApprovalType = type, AllowedExtensions = ".pdf,.jpg,.jpeg,.png", MaxFileBytes = 10 * 1024 * 1024, MaxFileCount = 5
-    };
+    public static ApprovalAttachmentPolicy Default(string type) => ApprovalAttachmentPolicy.Default(type);
 }
 
 public sealed record ApprovalAttachmentPolicyRequest([Required] string AllowedExtensions, long MaxFileBytes, int MaxFileCount);
