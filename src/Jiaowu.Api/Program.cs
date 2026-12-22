@@ -137,6 +137,7 @@ var backgroundJobOptions = builder.Configuration
 var operationsOptions = builder.Configuration
     .GetSection(OperationsOptions.SectionName)
     .Get<OperationsOptions>() ?? new OperationsOptions();
+var jobRole = BackgroundJobHost.ParseRole(backgroundJobOptions);
 var observabilityOptions = builder.Configuration
     .GetSection(ObservabilityOptions.SectionName)
     .Get<ObservabilityOptions>() ?? new ObservabilityOptions();
@@ -541,7 +542,6 @@ builder.Services.AddScoped<ClassroomRepairNotificationService>();
 builder.Services.AddScoped<AutomaticScheduleJobProcessor>();
 builder.Services.AddScoped<SchedulePlanPublisher>();
 builder.Services.AddScoped<SchedulePublishJobProcessor>();
-builder.Services.AddHostedService<WarningCheckWorker>();
 builder.Services.AddScoped<ExamArrangementService>();
 builder.Services.AddScoped<MakeupExamEligibilityService>();
 builder.Services.AddScoped<MakeupExamArrangementService>();
@@ -579,13 +579,6 @@ builder.Services.AddOptions<NotificationDeliveryOptions>()
         "启用 Web Push 时必须配置 VAPID Subject、公私钥和允许的端点域名。")
     .ValidateOnStart();
 builder.Services.AddSingleton(TimeProvider.System);
-builder.Services.AddHostedService<CourseGradeStatisticsRefreshWorker>();
-builder.Services.AddHostedService<GraduationRetakeGradeReminderWorker>();
-builder.Services.AddHostedService<Jiaowu.Api.Infrastructure.Assessments.ComprehensiveAssessmentLiveRefreshWorker>();
-builder.Services.AddHostedService<ClickHouseAnalyticsProjectionWorker>();
-builder.Services.AddHostedService<AuditLogRetentionWorker>();
-builder.Services.AddHostedService<ClassroomRepairNotificationWorker>();
-builder.Services.AddHostedService<NotificationDeliveryWorker>();
 builder.Services.AddSingleton<BackgroundJobTelemetry>();
 builder.Services.AddScoped<BackgroundJobMonitoringService>();
 builder.Services.AddScoped<OperationalHealthService>();
@@ -596,16 +589,13 @@ if (backgroundJobOptions.UsesRabbitMq)
     builder.Services.AddSingleton<
         IBackgroundJobTransport,
         RabbitMqBackgroundJobTransport>();
-    builder.Services.AddHostedService<RabbitMqBackgroundJobWorker>();
 }
 else
 {
     builder.Services.AddSingleton<InMemoryBackgroundJobTransport>();
     builder.Services.AddSingleton<IBackgroundJobTransport>(services =>
         services.GetRequiredService<InMemoryBackgroundJobTransport>());
-    builder.Services.AddHostedService<InMemoryBackgroundJobWorker>();
 }
-builder.Services.AddHostedService<BackgroundJobOutboxPublisher>();
 builder.Services.AddScoped<IOfficialDocumentPdfGenerator, OfficialDocumentPdfGenerator>();
 builder.Services.AddScoped<OfficialDocumentService>();
 
@@ -888,8 +878,7 @@ var pluginStartup = PluginStartupLoader.LoadAndConfigure(
     builder.Environment,
     pluginOptions);
 builder.Services.AddSingleton(pluginStartup.State);
-builder.Services.AddHostedService<PluginActivationReconciler>();
-builder.Services.AddHostedService<PluginBackgroundTaskWorker>();
+builder.Services.AddJobHostedServices(jobRole, backgroundJobOptions.UsesRabbitMq);
 
 var mvcBuilder = builder.Services.AddControllers()
     .AddDataAnnotationsLocalization()
@@ -921,6 +910,26 @@ builder.Services.AddSwaggerGen(options =>
 });
 
 var app = builder.Build();
+
+if (jobRole == JobHostRole.Worker && !migrateOnly && !seedDemoData)
+{
+    // The API owns database initialization. Never migrate or seed from the worker.
+    await using (var scope = app.Services.CreateAsyncScope())
+    {
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        if (!db.Database.IsSqlite() && (await db.Database.GetPendingMigrationsAsync()).Any())
+            throw new InvalidOperationException("Apply pending database migrations before starting the worker.");
+        if (!await db.BusinessSettings.AnyAsync() || !await db.NotificationSystemSettings.AnyAsync())
+            throw new InvalidOperationException("Start the API to initialize settings before starting the worker.");
+    }
+
+    app.MapGet("/health/live", () => Results.Ok(new { Status = "healthy" })).AllowAnonymous();
+    app.MapGet("/health/ready", CheckDatabaseHealthAsync).AllowAnonymous();
+    app.MapGet("/health/messaging", CheckMessagingHealthAsync).AllowAnonymous();
+    app.MapFallback("{**path}", () => Results.NotFound()).AllowAnonymous();
+    await app.RunAsync($"http://127.0.0.1:{backgroundJobOptions.WorkerHealthPort}");
+    return;
+}
 
 app.UseForwardedHeaders();
 app.UseRequestLocalization();

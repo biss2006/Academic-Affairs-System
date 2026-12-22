@@ -6,6 +6,8 @@ public sealed class BackgroundJobOptions
 {
     public const string SectionName = "BackgroundJobs";
 
+    public string Role { get; set; } = "Combined";
+    public int WorkerHealthPort { get; set; }
     public string Transport { get; set; } = "InMemory";
     public int PollIntervalMilliseconds { get; set; } = 500;
     public int LeaseSeconds { get; set; } = 120;

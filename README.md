@@ -778,6 +778,20 @@ ClickHouseAnalytics__Password=REPLACE_WITH_A_STRONG_PASSWORD
 
 分析概览通过 `GET /api/clickhouse-analytics/overview` 提供；学院管理员只能读取本学院的考勤和成绩趋势，跨学院的操作审计仅对全校数据范围角色开放。ClickHouse 暂时不可用时，业务写入不会失败，工作器会在下一个周期重试。
 
+### 运行模式
+
+默认 `BackgroundJobs__Role=Combined`，原来的启动命令、进程数与端口保持不变。
+需要单独运行后台任务时，用同一发布包启动两个进程，按以下顺序切换。
+
+1. 按原流程运行 `--migrate-only`，停止旧的 Combined 实例。两个进程使用同一数据库、插件版本、授权配置、共享文件存储与缓存配置。
+2. 设置 `BackgroundJobs__Role=Api` 启动 Web 服务，等待初始化和 `/health/ready` 成功。该进程保留插件激活协调和任务入库，不启动定时任务、Outbox 发布器、消费者或插件后台任务。
+3. 设置 `BackgroundJobs__Role=Worker` 启动同一程序。后台进程不建库、不迁移、不初始化账号。仅映射 `/health/live`、`/health/ready` 和 `/health/messaging`，默认监听回环随机端口。可指定 `BackgroundJobs__WorkerHealthPort=5266`，避免与 API 冲突。不要向公网转发该端口。
+4. 检查 Worker 的消息健康状态和运维台积压变化。回退时停止 Worker 和 Api，恢复 Combined 启动，保留原数据库及 Outbox。
+
+拆分时定时任务只运行一份，先部署一个 Worker。两个进程应配置同一 Redis 或关闭查询缓存，防止各自的本地缓存失效不同步。
+单 Worker 可在进程内投递，跨进程交接依靠数据库 Outbox。多实例生产环境使用相同的 RabbitMQ 队列配置。
+API 和 Worker 可分别指定遥测服务名。迁移和演示数据命令仍按原一次性流程退出。
+
 ### 后台任务与 RabbitMQ
 
 自动排课、课表发布和补考自动生成使用数据库 Outbox 保存任务消息。创建业务任务与
