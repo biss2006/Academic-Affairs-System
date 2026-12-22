@@ -60,6 +60,8 @@ interface Summary {
       published: number;
       processing: number;
       expiredLeases: number;
+      deferredPending?: number;
+      nextRetryAt?: string;
       oldestUnfinishedAgeSeconds?: number;
     };
   };
@@ -117,6 +119,8 @@ const canManageOperations = computed(() =>
 );
 const refreshing = ref(false);
 const backupBusy = ref(false);
+const recoveryBusy = ref(false);
+const backlog = computed(() => summary.value?.health.backlog);
 const summary = ref<Summary>();
 const backups = ref<BackupArtifact[]>([]);
 const activeLedger = ref<"audit" | "jobs">("audit");
@@ -391,6 +395,30 @@ async function createBackup() {
   }
 }
 
+async function recoverExpired() {
+  if (recoveryBusy.value || !canManageOperations.value || !backlog.value?.expiredLeases) return;
+  recoveryBusy.value = true;
+  try {
+    await ElMessageBox.confirm(
+      t("operationsBatch.recoverConfirm"),
+      t("operationsBatch.recoverExpired"),
+      {
+        type: "warning",
+        confirmButtonText: t("operationsBatch.confirmRecovery"),
+        cancelButtonText: t("businessLabels.cancel"),
+      },
+    );
+    const { data: count } = await http.post<number>("/operations/jobs/recover-expired");
+    ElMessage.success(t("operationsBatch.recovered", { count }));
+    await loadSummary();
+  } catch (error) {
+    if (error === "cancel" || error === "close") return;
+    ElMessage.error(apiErrorMessage(error));
+  } finally {
+    recoveryBusy.value = false;
+  }
+}
+
 async function runDrill(backup: BackupArtifact) {
   try {
     await ElMessageBox.confirm(
@@ -521,6 +549,30 @@ onMounted(refreshAll);
           </b>
         </article>
       </div>
+    </section>
+
+    <section v-if="backlog" class="queue-status">
+      <div>
+        <h3>{{ t("operationsBatch.queueTitle") }}</h3>
+        <p>{{ t("operationsBatch.queueCounts", {
+          pending: backlog.pending,
+          deferred: backlog.deferredPending ?? 0,
+          publishing: backlog.publishing,
+          published: backlog.published,
+          processing: backlog.processing,
+          expired: backlog.expiredLeases,
+        }) }}</p>
+        <p v-if="backlog.nextRetryAt">
+          {{ t("operationsBatch.nextRetry", { time: formatTime(backlog.nextRetryAt) }) }}
+        </p>
+      </div>
+      <el-button
+        v-if="canManageOperations && backlog.expiredLeases > 0"
+        type="warning"
+        plain
+        :loading="recoveryBusy"
+        @click="recoverExpired"
+      >{{ t("operationsBatch.recoverExpired") }}</el-button>
     </section>
 
     <PerformanceReportPanel />
@@ -907,6 +959,20 @@ onMounted(refreshAll);
 </template>
 
 <style scoped>
+.queue-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px 20px;
+  border: 1px solid var(--el-border-color-light);
+  border-radius: 12px;
+  background: var(--el-bg-color);
+}
+.queue-status h3 { margin: 0; font-size: 16px; }
+.queue-status p { margin: 6px 0 0; line-height: 1.6; color: var(--el-text-color-regular); }
+
 .operations-console {
   --paper: #f6f8f8;
   --panel: #ffffff;

@@ -677,6 +677,13 @@ export default {
     countRecipientAccounts: "{count} 个接收账号",
   },
   operationsBatch: {
+    queueTitle: '后台任务队列',
+    queueCounts: '待投递 {pending}（其中 {deferred} 条等待重试） · 投递中 {publishing} · 已投递 {published} · 处理中 {processing} · 租约过期 {expired}',
+    nextRetry: '最近重试时间为 {time}',
+    recoverExpired: '回收过期租约',
+    recoverConfirm: '系统将重新排队当前租约已过期的发布和处理任务，保留原有尝试次数。若原任务仍在运行，可能发生重复投递。是否继续？',
+    confirmRecovery: '确认回收',
+    recovered: '已重新排队 {count} 条消息。',
     recoverableBackup: "可恢复备份",
     noBackupHasBeenCreated: "尚未创建备份。",
     theLatestBackupPassedAnIsolatedRestoreDrill: "最近备份已通过隔离恢复演练。",

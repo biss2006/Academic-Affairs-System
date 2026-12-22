@@ -9,6 +9,7 @@ using Jiaowu.Api.Domain.Academic;
 using Jiaowu.Api.Domain.Identity;
 using Jiaowu.Api.Domain.System;
 using Jiaowu.Api.Infrastructure.Operations;
+using Jiaowu.Api.Infrastructure.BackgroundJobs;
 using Jiaowu.Api.Infrastructure.Auth;
 using Jiaowu.Api.Infrastructure.Observability;
 using Jiaowu.Api.Infrastructure.Persistence;
@@ -541,6 +542,11 @@ public sealed class OperationsController(
             page,
             pageSize));
     }
+
+    [HttpPost("jobs/recover-expired")]
+    [Authorize(Policy = AppPermissions.OperationsManage)]
+    public async Task<ActionResult<int>> RecoverExpiredJobs(CancellationToken cancellationToken) =>
+        Ok(await BackgroundJobRecovery.RecoverExpiredAsync(db, cancellationToken));
 
     [HttpGet("backups")]
     public async Task<ActionResult<IReadOnlyCollection<BackupArtifact>>> GetBackups(

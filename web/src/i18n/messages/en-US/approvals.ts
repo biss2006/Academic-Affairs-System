@@ -710,6 +710,13 @@ export default {
     countRecipientAccounts: "{count} recipient accounts",
   },
   operationsBatch: {
+    queueTitle: 'Background jobs',
+    queueCounts: 'Pending {pending} ({deferred} waiting to retry) · Publishing {publishing} · Published {published} · Processing {processing} · Expired leases {expired}',
+    nextRetry: 'Next retry at {time}',
+    recoverExpired: 'Recover expired leases',
+    recoverConfirm: 'Messages with expired publishing or processing leases will be requeued without resetting attempt counts. If the original job is still running, duplicate delivery is possible. Continue?',
+    confirmRecovery: 'Confirm recovery',
+    recovered: 'Requeued {count} messages.',
     recoverableBackup: "Recoverable backup",
     noBackupHasBeenCreated: "No backup has been created.",
     theLatestBackupPassedAnIsolatedRestoreDrill:

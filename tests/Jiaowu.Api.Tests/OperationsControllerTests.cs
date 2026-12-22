@@ -37,6 +37,7 @@ public sealed class OperationsControllerTests
                  {
                      nameof(OperationsController.UpdateSwaggerSettings),
                      nameof(OperationsController.CreateBackup),
+                     nameof(OperationsController.RecoverExpiredJobs),
                      nameof(OperationsController.RunRestoreDrill)
                  })
         {
@@ -44,6 +45,58 @@ public sealed class OperationsControllerTests
             var control = method?.GetCustomAttribute<AuthorizeAttribute>();
             Assert.NotNull(control);
             Assert.Equal(AppPermissions.OperationsManage, control.Policy);
+        }
+    }
+
+    [Fact]
+    public async Task Manual_recovery_preserves_live_leases_pending_delays_and_terminal_jobs()
+    {
+        var root = CreateTemporaryRoot();
+        try
+        {
+            await using var fixture = await OperationsFixture.CreateAsync(root);
+            var db = fixture.Db;
+            var rows = Enum.GetValues<BackgroundJobOutboxState>().Select(state =>
+                new BackgroundJobOutboxMessage
+                {
+                    JobKind = BackgroundJobKind.ExamPublish, JobId = Guid.NewGuid(), State = state,
+                    ProcessingToken = Guid.NewGuid(), ProcessingAttempts = 3,
+                    LeaseExpiresAt = DateTime.UtcNow.AddMinutes(state == BackgroundJobOutboxState.Pending ? 1 : -1)
+                }).ToList();
+            var active = BackgroundJobOutboxMessage.Create(BackgroundJobKind.SchedulePublish, Guid.NewGuid());
+            active.State = BackgroundJobOutboxState.Processing;
+            active.LeaseExpiresAt = DateTime.UtcNow.AddMinutes(5);
+            active.ProcessingToken = Guid.NewGuid();
+            db.AddRange(rows);
+            db.Add(active);
+            await db.SaveChangesAsync();
+
+            async Task<int> Recover() => Assert.IsType<int>(Assert.IsType<OkObjectResult>(
+                (await fixture.Controller.RecoverExpiredJobs(default)).Result).Value);
+            Assert.Equal(2, await Recover());
+            Assert.Equal(0, await Recover());
+            var stored = await db.BackgroundJobOutboxMessages.AsNoTracking().ToDictionaryAsync(x => x.Id);
+            Assert.Equal(active.ProcessingToken, stored[active.Id].ProcessingToken);
+            foreach (var row in rows)
+            {
+                var actual = stored[row.Id];
+                Assert.Equal(3, actual.ProcessingAttempts);
+                if (row.State is BackgroundJobOutboxState.Publishing or BackgroundJobOutboxState.Processing)
+                {
+                    Assert.Equal(BackgroundJobOutboxState.Pending, actual.State);
+                    Assert.Null(actual.ProcessingToken);
+                    Assert.Null(actual.LeaseExpiresAt);
+                }
+                else
+                {
+                    Assert.Equal(row.State, actual.State);
+                    Assert.Equal(row.LeaseExpiresAt, actual.LeaseExpiresAt);
+                }
+            }
+        }
+        finally
+        {
+            DeleteTemporaryRoot(root);
         }
     }
 

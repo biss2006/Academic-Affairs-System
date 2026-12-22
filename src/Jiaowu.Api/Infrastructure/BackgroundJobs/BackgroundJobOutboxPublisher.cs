@@ -284,20 +284,7 @@ public sealed class BackgroundJobOutboxPublisher(
     {
         await using var scope = scopeFactory.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-        var now = DateTime.UtcNow;
-        // An expired lease does not prove delivery, even on a durable transport.
-        await db.BackgroundJobOutboxMessages
-            .Where(x =>
-                (x.State == BackgroundJobOutboxState.Publishing ||
-                 x.State == BackgroundJobOutboxState.Processing) &&
-                x.LeaseExpiresAt != null &&
-                x.LeaseExpiresAt < now)
-            .ExecuteUpdateAsync(
-                setters => setters
-                    .SetProperty(x => x.State, BackgroundJobOutboxState.Pending)
-                    .SetProperty(x => x.ProcessingToken, (Guid?)null)
-                    .SetProperty(x => x.LeaseExpiresAt, (DateTime?)null),
-                cancellationToken);
+        await BackgroundJobRecovery.RecoverExpiredAsync(db, cancellationToken);
     }
 
     internal async Task<(BackgroundJobEnvelope Message, Guid Token, int Attempt)?> ClaimNextAsync(
