@@ -700,6 +700,12 @@ Redis 只作为可丢弃的查询缓存。连接失败时应用回源数据库�
 
 ### 慢接口与慢查询基线
 
+后台任务通过 `Jiaowu.BackgroundJobs` ActivitySource 提供 `background.publish` 和
+`background.process` 两段追踪。可在外部 OpenTelemetry 采集配置中订阅该源。启用监听时，
+内存队列和 RabbitMQ 消息可携带 W3C `TraceParent`。旧消息或无效上下文仍按原规则处理。
+追踪始于 Outbox 发布，不关联原始 HTTP 请求。标签仅记录任务类型、传输方式及处理结果，
+不传递用户信息、消息正文或异常内容。默认不安装导出器。
+
 应用不依赖 OpenTelemetry。启用 `Observability` 后，会为每个 `/api` 请求写入结构化的
 方法、路径、终结点、状态码、耗时和请求号；超过阈值或返回 5xx 的请求会提升为 Warning。
 EF Core 数据库命令超过阈值时同样写入查询名称、SQL 模板哈希、数据库类型、耗时和相同的

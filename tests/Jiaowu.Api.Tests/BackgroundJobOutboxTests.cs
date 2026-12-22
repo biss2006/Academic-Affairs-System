@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Text.Json;
 using Jiaowu.Api.Controllers;
 using Jiaowu.Api.Domain.Academic;
@@ -14,6 +15,46 @@ namespace Jiaowu.Api.Tests;
 
 public sealed class BackgroundJobOutboxTests
 {
+    [Fact]
+    public void Trace_context_survives_json_and_legacy_or_invalid_parents_do_not_block_consumption()
+    {
+        using var telemetry = new BackgroundJobTelemetry();
+        using var listener = new ActivityListener
+        {
+            ShouldListenTo = source => source == telemetry.Activities,
+            Sample = (ref ActivityCreationOptions<ActivityContext> _) => ActivitySamplingResult.AllDataAndRecorded
+        };
+        ActivitySource.AddActivityListener(listener);
+        var original = new BackgroundJobEnvelope(Guid.NewGuid(), BackgroundJobKind.ExamPublish, Guid.NewGuid());
+        var legacy = JsonSerializer.Serialize(original);
+        Assert.DoesNotContain("TraceParent", legacy);
+        using var producer = telemetry.StartPublish(original, true);
+        Assert.NotNull(producer);
+        var payload = JsonSerializer.Serialize(original with { TraceParent = producer.Id });
+        producer.Stop();
+        var received = JsonSerializer.Deserialize<BackgroundJobEnvelope>(payload);
+        Assert.NotNull(received);
+        using (var consumer = telemetry.StartProcessing(received, true))
+        {
+            Assert.NotNull(consumer);
+            Assert.Equal(ActivityKind.Consumer, consumer.Kind);
+            Assert.Equal(producer.TraceId, consumer.TraceId);
+            Assert.Equal(producer.SpanId, consumer.ParentSpanId);
+            Assert.Equal("rabbitmq", consumer.GetTagItem("messaging.backend"));
+            BackgroundJobTelemetry.Finish(consumer, "retry", error: true);
+            Assert.Equal(ActivityStatusCode.Error, consumer.Status);
+            Assert.Equal("retry", consumer.GetTagItem("job.outcome"));
+        }
+
+        Assert.Equal(original, JsonSerializer.Deserialize<BackgroundJobEnvelope>(legacy));
+        foreach (var invalid in new[] { null, "00-" + new string('z', 52), new string('x', 1000) })
+        {
+            using var consumer = telemetry.StartProcessing(original with { TraceParent = invalid }, false);
+            Assert.NotNull(consumer);
+            Assert.NotEqual(producer.SpanId, consumer.ParentSpanId);
+        }
+    }
+
     [Fact]
     public async Task In_memory_transport_keeps_job_types_on_independent_channels()
     {
@@ -167,6 +208,13 @@ public sealed class BackgroundJobOutboxTests
             }
 
             var publisher = provider.GetRequiredService<BackgroundJobOutboxPublisher>();
+            var telemetry = provider.GetRequiredService<BackgroundJobTelemetry>();
+            using var listener = new ActivityListener
+            {
+                ShouldListenTo = source => source == telemetry.Activities,
+                Sample = (ref ActivityCreationOptions<ActivityContext> _) => ActivitySamplingResult.AllData
+            };
+            ActivitySource.AddActivityListener(listener);
             await publisher.StartAsync(CancellationToken.None);
             try
             {
@@ -186,6 +234,11 @@ public sealed class BackgroundJobOutboxTests
                 }
 
                 Assert.True(published);
+                using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(2));
+                await using var reader = provider.GetRequiredService<InMemoryBackgroundJobTransport>()
+                    .ReadAllAsync(BackgroundJobKind.AutomaticSchedule, timeout.Token).GetAsyncEnumerator(timeout.Token);
+                Assert.True(await reader.MoveNextAsync());
+                Assert.True(ActivityContext.TryParse(reader.Current.TraceParent, null, out _));
             }
             finally
             {

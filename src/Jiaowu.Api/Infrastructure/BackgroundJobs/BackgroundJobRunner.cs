@@ -46,11 +46,32 @@ public sealed class BackgroundJobRunner(
         BackgroundJobEnvelope message,
         CancellationToken cancellationToken)
     {
+        using var activity = telemetry.StartProcessing(message, transport.IsDurable);
+        try
+        {
+            return await ProcessMessageAsync(message, activity, cancellationToken);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            BackgroundJobTelemetry.Finish(activity, "cancelled");
+            throw;
+        }
+        catch
+        {
+            BackgroundJobTelemetry.Finish(activity, "failed", error: true);
+            throw;
+        }
+    }
+
+    private async Task<BackgroundJobRunResult> ProcessMessageAsync(
+        BackgroundJobEnvelope message, Activity? activity, CancellationToken cancellationToken)
+    {
         var startedAt = Stopwatch.GetTimestamp();
         var token = Guid.NewGuid();
         var claim = await TryClaimAsync(message, token, cancellationToken);
         if (!claim.Claimed)
         {
+            BackgroundJobTelemetry.Finish(activity, claim.Completed ? "ignored" : "busy");
             return claim.Completed
                 ? BackgroundJobRunResult.Completed
                 : BackgroundJobRunResult.Retry(claim.RetryAfter);
@@ -61,6 +82,7 @@ public sealed class BackgroundJobRunner(
             await MarkJobRetryLimitExceededAsync(message, cancellationToken);
             await MarkCompletedAsync(message.OutboxMessageId, token,
                 cancellationToken, clearError: false);
+            BackgroundJobTelemetry.Finish(activity, "retry-limit", error: true);
             telemetry.RecordProcessing(
                 message.JobKind,
                 "retry-limit",
@@ -144,6 +166,7 @@ public sealed class BackgroundJobRunner(
 
             await MarkCompletedAsync(message.OutboxMessageId, token,
                 cancellationToken);
+            BackgroundJobTelemetry.Finish(activity, "completed");
             telemetry.RecordProcessing(
                 message.JobKind,
                 "completed",
@@ -166,6 +189,7 @@ public sealed class BackgroundJobRunner(
                 token,
                 exception,
                 CancellationToken.None);
+            BackgroundJobTelemetry.Finish(activity, "retry", error: true);
             telemetry.RecordProcessing(
                 message.JobKind,
                 "retry",

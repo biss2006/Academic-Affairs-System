@@ -343,8 +343,11 @@ public sealed class BackgroundJobOutboxPublisher(
         CancellationToken cancellationToken)
     {
         var startedAt = Stopwatch.GetTimestamp();
+        using var activity = telemetry.StartPublish(message, transport.IsDurable);
         try
         {
+            if (activity is { IdFormat: ActivityIdFormat.W3C })
+                message = message with { TraceParent = activity.Id };
             await transport.PublishAsync(message, cancellationToken);
 
             await using var scope = scopeFactory.CreateAsyncScope();
@@ -361,14 +364,21 @@ public sealed class BackgroundJobOutboxPublisher(
                         .SetProperty(x => x.ProcessingToken, (Guid?)null)
                         .SetProperty(x => x.LeaseExpiresAt, (DateTime?)null),
                     cancellationToken);
+            BackgroundJobTelemetry.Finish(activity, "published");
             telemetry.RecordPublish(
                 message.JobKind,
                 transport.IsDurable,
                 "published",
                 Stopwatch.GetElapsedTime(startedAt));
         }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            BackgroundJobTelemetry.Finish(activity, "cancelled");
+            throw;
+        }
         catch (Exception exception)
         {
+            BackgroundJobTelemetry.Finish(activity, "failed", error: true);
             await using var scope = scopeFactory.CreateAsyncScope();
             var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
             var messageText = exception.GetBaseException().Message;

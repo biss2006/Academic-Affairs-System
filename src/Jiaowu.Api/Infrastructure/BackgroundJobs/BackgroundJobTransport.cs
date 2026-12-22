@@ -6,7 +6,11 @@ namespace Jiaowu.Api.Infrastructure.BackgroundJobs;
 public sealed record BackgroundJobEnvelope(
     Guid OutboxMessageId,
     BackgroundJobKind JobKind,
-    Guid JobId);
+    Guid JobId)
+{
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public string? TraceParent { get; init; }
+}
 
 public interface IBackgroundJobTransport
 {

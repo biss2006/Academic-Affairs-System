@@ -8,6 +8,7 @@ public sealed class BackgroundJobTelemetry : IDisposable
 {
     public const string MeterName = "Jiaowu.BackgroundJobs";
 
+    internal ActivitySource Activities { get; } = new(MeterName);
     private readonly Meter _meter = new(MeterName, "1.0.0");
     private readonly Counter<long> _published;
     private readonly Counter<long> _processed;
@@ -70,5 +71,39 @@ public sealed class BackgroundJobTelemetry : IDisposable
             _cleaned.Add(count);
     }
 
-    public void Dispose() => _meter.Dispose();
+    internal Activity? StartPublish(BackgroundJobEnvelope message, bool durable) =>
+        Start("background.publish", ActivityKind.Producer, message, durable, default);
+
+    internal Activity? StartProcessing(BackgroundJobEnvelope message, bool durable)
+    {
+        ActivityContext parent = default;
+        if (message.TraceParent is { Length: 55 } value && value.StartsWith("00-", StringComparison.Ordinal))
+            ActivityContext.TryParse(value, null, isRemote: durable, out parent);
+        return Start("background.process", ActivityKind.Consumer, message, durable, parent);
+    }
+
+    private Activity? Start(string name, ActivityKind kind, BackgroundJobEnvelope message,
+        bool durable, ActivityContext parent)
+    {
+        var activity = Activities.StartActivity(name, kind, parent);
+        if (activity is { IsAllDataRequested: true })
+        {
+            activity.SetTag("job.kind", message.JobKind.ToString());
+            activity.SetTag("messaging.backend", durable ? "rabbitmq" : "memory");
+        }
+        return activity;
+    }
+
+    internal static void Finish(Activity? activity, string outcome, bool error = false)
+    {
+        activity?.SetTag("job.outcome", outcome);
+        if (error)
+            activity?.SetStatus(ActivityStatusCode.Error);
+    }
+
+    public void Dispose()
+    {
+        Activities.Dispose();
+        _meter.Dispose();
+    }
 }
