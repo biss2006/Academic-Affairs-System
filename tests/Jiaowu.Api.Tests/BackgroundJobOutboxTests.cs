@@ -43,6 +43,66 @@ public sealed class BackgroundJobOutboxTests
         Assert.Equal(publish, publishReader.Current);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Recovery_requeues_expired_leases_and_restores_missing_draft_jobs_once(bool durable)
+    {
+        await using var connection = new Microsoft.Data.Sqlite.SqliteConnection("Data Source=:memory:");
+        await connection.OpenAsync();
+        await using var provider = new ServiceCollection()
+            .AddDbContext<AppDbContext>(options => options.UseSqlite(connection))
+            .BuildServiceProvider();
+        await using var scope = provider.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        await db.Database.EnsureCreatedAsync();
+        var audit = new GraduationAuditBatch { Name = "audit", CalculationStatus = AuditCalculationStatus.Queued };
+        var award = new DegreeAwardBatch { Name = "award", DegreeName = "BSc", CalculationStatus = AuditCalculationStatus.Running };
+        var published = new GraduationAuditBatch { Name = "done", Status = GraduationAuditBatchStatus.Published,
+            CalculationStatus = AuditCalculationStatus.Running };
+        BackgroundJobOutboxMessage Lease(BackgroundJobOutboxState state, int minutes) =>
+            new() { JobKind = BackgroundJobKind.SchedulePublish, JobId = Guid.NewGuid(),
+                State = state, ProcessingToken = Guid.NewGuid(), LeaseExpiresAt = DateTime.UtcNow.AddMinutes(minutes) };
+
+        var active = Lease(BackgroundJobOutboxState.Processing, 10);
+        var sending = Lease(BackgroundJobOutboxState.Publishing, -10);
+        var running = Lease(BackgroundJobOutboxState.Processing, -10);
+        var sent = BackgroundJobOutboxMessage.Create(BackgroundJobKind.SchedulePublish, Guid.NewGuid());
+        sent.State = BackgroundJobOutboxState.Published;
+        db.AddRange(audit, award, published, active, sending, running, sent);
+        await db.SaveChangesAsync();
+
+        using var telemetry = new BackgroundJobTelemetry();
+        using var publisher = new BackgroundJobOutboxPublisher(
+            provider.GetRequiredService<IServiceScopeFactory>(), new RecoveryTransport(durable),
+            new BackgroundJobOptions(), telemetry,
+            Microsoft.Extensions.Logging.Abstractions.NullLogger<BackgroundJobOutboxPublisher>.Instance);
+        await publisher.PrepareForStartupAsync(default);
+        await publisher.PrepareForStartupAsync(default);
+        await publisher.RecoverExpiredProcessingAsync(default);
+
+        var rows = await db.BackgroundJobOutboxMessages.AsNoTracking().ToDictionaryAsync(x => x.Id);
+        Assert.Equal(6, rows.Count);
+        Assert.Contains(rows.Values, x => x.JobId == audit.Id && x.JobKind == BackgroundJobKind.GraduationAuditCalculation);
+        Assert.Contains(rows.Values, x => x.JobId == award.Id && x.JobKind == BackgroundJobKind.DegreeAwardCalculation);
+        Assert.Equal(active.ProcessingToken, rows[active.Id].ProcessingToken);
+        Assert.Equal(durable ? BackgroundJobOutboxState.Published : BackgroundJobOutboxState.Pending, rows[sent.Id].State);
+        foreach (var row in new[] { rows[sending.Id], rows[running.Id] })
+        {
+            Assert.Equal(BackgroundJobOutboxState.Pending, row.State);
+            Assert.Null(row.ProcessingToken);
+            Assert.Null(row.LeaseExpiresAt);
+        }
+    }
+
+    private sealed class RecoveryTransport(bool durable) : IBackgroundJobTransport
+    {
+        public bool IsDurable => durable;
+        public ValueTask PublishAsync(BackgroundJobEnvelope message, CancellationToken cancellationToken) =>
+            throw new NotSupportedException();
+        public Task<bool> CheckHealthAsync(CancellationToken cancellationToken) => Task.FromResult(true);
+    }
+
     [Fact]
     public async Task Publisher_recovers_pending_message_and_cleans_old_completion()
     {

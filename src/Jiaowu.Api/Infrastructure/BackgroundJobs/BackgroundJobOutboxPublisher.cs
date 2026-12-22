@@ -52,7 +52,7 @@ public sealed class BackgroundJobOutboxPublisher(
         }
     }
 
-    private async Task PrepareForStartupAsync(CancellationToken cancellationToken)
+    internal async Task PrepareForStartupAsync(CancellationToken cancellationToken)
     {
         await using var scope = scopeFactory.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
@@ -60,7 +60,7 @@ public sealed class BackgroundJobOutboxPublisher(
         if (!transport.IsDurable)
         {
             await db.BackgroundJobOutboxMessages
-                .Where(x => x.State != BackgroundJobOutboxState.Completed)
+                .Where(x => x.State == BackgroundJobOutboxState.Published)
                 .ExecuteUpdateAsync(
                     setters => setters
                         .SetProperty(x => x.State, BackgroundJobOutboxState.Pending)
@@ -172,8 +172,31 @@ public sealed class BackgroundJobOutboxPublisher(
             .Select(x => x.Id)
             .ToListAsync(cancellationToken);
 
+        var auditJobs = await db.GraduationAuditBatches.AsNoTracking()
+            .Where(x => x.Status == GraduationAuditBatchStatus.Draft &&
+                (x.CalculationStatus == AuditCalculationStatus.Queued ||
+                 x.CalculationStatus == AuditCalculationStatus.Running) &&
+                !db.BackgroundJobOutboxMessages.Any(message =>
+                    message.JobKind == BackgroundJobKind.GraduationAuditCalculation &&
+                    message.JobId == x.Id))
+            .Select(x => x.Id)
+            .ToListAsync(cancellationToken);
+        var awardJobs = await db.DegreeAwardBatches.AsNoTracking()
+            .Where(x => x.Status == DegreeAwardBatchStatus.Draft &&
+                (x.CalculationStatus == AuditCalculationStatus.Queued ||
+                 x.CalculationStatus == AuditCalculationStatus.Running) &&
+                !db.BackgroundJobOutboxMessages.Any(message =>
+                    message.JobKind == BackgroundJobKind.DegreeAwardCalculation &&
+                    message.JobId == x.Id))
+            .Select(x => x.Id)
+            .ToListAsync(cancellationToken);
+
         var missingKeys = automaticJobs
             .Select(id => (BackgroundJobKind.AutomaticSchedule, id))
+            .Concat(auditJobs.Select(id =>
+                (BackgroundJobKind.GraduationAuditCalculation, id)))
+            .Concat(awardJobs.Select(id =>
+                (BackgroundJobKind.DegreeAwardCalculation, id)))
             .Concat(publishJobs.Select(id =>
                 (BackgroundJobKind.SchedulePublish, id)))
             .Concat(makeupJobs.Select(id =>
@@ -237,36 +260,32 @@ public sealed class BackgroundJobOutboxPublisher(
                 x.State == BackgroundJobOutboxState.Completed &&
                 x.CompletedAt != null &&
                 x.CompletedAt < cutoff)
-            .OrderBy(x => x.CompletedAt)
+            .OrderBy(x => x.CompletedAt).ThenBy(x => x.Id)
             .Select(x => x.Id)
             .Take(options.CleanupBatchSize)
             .ToListAsync(cancellationToken);
         if (completedIds.Count == 0)
             return;
 
-        foreach (var id in completedIds)
-        {
-            db.BackgroundJobOutboxMessages.Remove(
-                new BackgroundJobOutboxMessage { Id = id });
-        }
-        await db.SaveChangesAsync(cancellationToken);
-        telemetry.RecordCleaned(completedIds.Count);
+        // A new calculation can reuse the same outbox row after selection.
+        var deleted = await db.BackgroundJobOutboxMessages
+            .Where(x => completedIds.Contains(x.Id) &&
+                x.State == BackgroundJobOutboxState.Completed && x.CompletedAt < cutoff)
+            .ExecuteDeleteAsync(cancellationToken);
+        telemetry.RecordCleaned(deleted);
         logger.LogInformation(
             "Removed {Count} completed background job outbox messages older than {Cutoff}.",
-            completedIds.Count,
+            deleted,
             cutoff);
     }
 
-    private async Task RecoverExpiredProcessingAsync(
+    internal async Task RecoverExpiredProcessingAsync(
         CancellationToken cancellationToken)
     {
         await using var scope = scopeFactory.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
         var now = DateTime.UtcNow;
-        var recoveredState = transport.IsDurable
-            ? BackgroundJobOutboxState.Published
-            : BackgroundJobOutboxState.Pending;
-
+        // An expired lease does not prove delivery, even on a durable transport.
         await db.BackgroundJobOutboxMessages
             .Where(x =>
                 (x.State == BackgroundJobOutboxState.Publishing ||
@@ -275,7 +294,7 @@ public sealed class BackgroundJobOutboxPublisher(
                 x.LeaseExpiresAt < now)
             .ExecuteUpdateAsync(
                 setters => setters
-                    .SetProperty(x => x.State, recoveredState)
+                    .SetProperty(x => x.State, BackgroundJobOutboxState.Pending)
                     .SetProperty(x => x.ProcessingToken, (Guid?)null)
                     .SetProperty(x => x.LeaseExpiresAt, (DateTime?)null),
                 cancellationToken);
