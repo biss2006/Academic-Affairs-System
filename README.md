@@ -712,9 +712,13 @@ Redis 只作为可丢弃的查询缓存。缓存读取连接失败或超时时�
 `background.process` 两段追踪。可在外部 OpenTelemetry 采集配置中订阅该源。启用监听时，
 内存队列和 RabbitMQ 消息可携带 W3C `TraceParent`。旧消息或无效上下文仍按原规则处理。
 追踪始于 Outbox 发布，不关联原始 HTTP 请求。标签仅记录任务类型、传输方式及处理结果，
-不传递用户信息、消息正文或异常内容。默认不安装导出器。
+不传递用户信息、消息正文或异常内容。默认不开启导出。可设置 `Observability__JobOtlpEndpoint=https://collector.example.org/otlp`，
+并保持 `Observability__Enabled=true`。使用 OTLP HTTP/protobuf，自动追加 `/v1/traces` 与 `/v1/metrics`。
+只接受 HTTPS 或回环 HTTP 基址，不在地址中携带凭据、查询参数或片段。服务名沿用 `Observability__ServiceName`。
+只订阅上述后台任务源，不导出应用日志、HTTP 请求或 SQL。使用外部自动采集时避免重复订阅。
+迁移与演示数据初始化命令不启动导出。
 
-应用不依赖 OpenTelemetry。启用 `Observability` 后，会为每个 `/api` 请求写入结构化的
+启用 `Observability` 后，会为每个 `/api` 请求写入结构化的
 方法、路径、终结点、状态码、耗时和请求号；超过阈值或返回 5xx 的请求会提升为 Warning。
 EF Core 数据库命令超过阈值时同样写入查询名称、SQL 模板哈希、数据库类型、耗时和相同的
 请求号。用日志平台按 `DurationMs` 聚合即可得到真实的 P50/P95/P99 和慢接口排行。
@@ -741,7 +745,7 @@ SQL 模板、参数值或连接串写入日志。仅在受控诊断窗口内临�
 
 如部署环境另行提供 Prometheus 兼容指标源，超级管理员仍可在“组织与权限 → 运维与审计 →
 系统性能”查看其汇总数据。该页面只读查询外部指标源，浏览器不会接触其地址或令牌；结果
-默认缓存 30 秒。应用本身不会再通过 OpenTelemetry 向该指标源写入数据。
+默认缓存 30 秒。后台任务的 OTLP 导出与该指标源的只读查询独立配置。
 
 ```text
 PerformanceReporting__Enabled=true

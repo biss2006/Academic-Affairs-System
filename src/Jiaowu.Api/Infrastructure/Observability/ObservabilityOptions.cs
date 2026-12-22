@@ -6,6 +6,7 @@ public sealed class ObservabilityOptions
 
     public bool Enabled { get; set; } = true;
     public string ServiceName { get; set; } = "jiaowu-api";
+    public string? JobOtlpEndpoint { get; set; }
     public bool LogAllApiRequests { get; set; } = true;
     public int SlowRequestThresholdMilliseconds { get; set; } = 1000;
     public int SlowQueryThresholdMilliseconds { get; set; } = 500;

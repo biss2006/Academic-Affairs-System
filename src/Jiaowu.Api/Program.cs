@@ -365,6 +365,8 @@ builder.Services.AddScoped(sp => sp.GetRequiredService<BusinessSettingsReader>()
 builder.Services.AddSingleton(backgroundJobOptions);
 builder.Services.AddSingleton(operationsOptions);
 builder.Services.AddSingleton(observabilityOptions);
+if (!migrateOnly && !seedDemoData)
+    builder.Services.AddJobTelemetryExport(observabilityOptions);
 builder.Services.AddSingleton(performanceReportingOptions);
 builder.Services.AddSingleton(clickHouseAnalyticsOptions);
 builder.Services.AddSingleton(rabbitMqOptions);
