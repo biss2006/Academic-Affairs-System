@@ -319,9 +319,9 @@ public sealed class OperationsController(
                 .Select(x => new FailedBackgroundJobItem(
                     x.Id,
                     "ExamSignInExport",
-                    "考试签到表导出",
-                    "考试签到表导出文件",
-                    x.ErrorMessage ?? "任务失败但未记录错误详情。",
+                    SharedResourceText.Get("Exams.Job.SignInLabel"),
+                    SharedResourceText.Get("Exams.Job.SignInFile"),
+                    ExamJobText.Read(x.ErrorMessage) ?? SharedResourceText.Get("Operations.Publish.NoDetails"),
                     x.CreatedAt,
                     x.StartedAt,
                     x.CompletedAt,

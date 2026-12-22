@@ -34,6 +34,9 @@ internal static class ExamJobText
         if (value is "Exams.Job.ArrangeQueued" or "Exams.Job.PublishQueued" or
             "Exams.Job.ArrangeRunning" or "Exams.Job.MakeupRunning" or "Exams.Job.PublishRunning" or
             "Exams.Job.ArrangeDone" or "Exams.Job.PublishDone" or "Exams.Job.ArrangeFailed" or
+            "Exams.Job.SignInQueued" or "Exams.Job.SignInRunning" or "Exams.Job.SignInDone" or
+            "Exams.Job.SignInFailed" or "Exams.Job.SignInEmpty" or "Exams.Job.Missing" or
+            "Exams.Job.ManagerRequired" or "Exams.Job.Invalid" or "Exams.Export.NoSessions" or
             "Exams.Job.PublishFailed" or "Exams.Job.Stopped" or "Exams.Job.RetryLimit")
             return SharedResourceText.Get(value);
         if (value is null || !value.StartsWith(Prefix, StringComparison.Ordinal)) return value;

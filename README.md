@@ -138,6 +138,8 @@
 
 补考自动生成按每批最多 100 个教学班查询资格，优先处理已批准的缓考。已有场次的教学班会跳过，新场次使用两个连续节次，避开本计划已占用的时段。生成结果、登记和任务完成状态在同一事务提交，执行期间显示运行状态，提交后显示最终计数。升级前备份数据库，按现有 `--migrate-only` 流程应用 `MakeupExamAutoRequester`。迁移为旧任务保留空提交人，旧待执行任务需要管理员重新提交。回退迁移会丢失新增的提交人信息。
 
+正式考试名单与个人考试安排由 `ExamStudentQueries` 查询。`ExamSignInExportRequest` 和 `ExamScheduleResponse` 位于 `Jiaowu.Api.Modules.Examinations.Contracts`。直接导出和后台导出共用 `SignInQueries`，按最新学籍、免修、缓考和考试资格过滤。后台生成前和保存文件前均检查提交人的管理权限。工作簿与文件名采用提交时的语言，未记录语言的旧任务使用中文。计划删除后无法查询或下载其签到表任务。
+
 #### 排课方案与任务
 
 `src/Jiaowu.Api/Modules/Scheduling/` 负责排课方案、手工课表条目、预检、自动排课与发布任务的提交和查询。直接引用 API 程序集的 C# 调用方请从 `Jiaowu.Api.Modules.Scheduling.Contracts` 引用请求和任务响应。排课设置的优化参数、时间段和教学任务约束共用排课写入事务，时间段替换提交后再清理课表缓存。遗传算法、偏好评分和资源冲突判断位于模块的 `Domain`。自动排课和发布执行器位于 `Application.Commands`，仍由原后台任务队列调度。

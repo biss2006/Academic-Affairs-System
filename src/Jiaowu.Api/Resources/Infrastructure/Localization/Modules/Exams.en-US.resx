@@ -156,4 +156,11 @@
   <data name="Exams.Job.AutoNoRoom" xml:space="preserve"><value>No classroom available</value></data>
   <data name="Exams.Job.AutoLabel" xml:space="preserve"><value>Automatic makeup scheduling</value></data>
   <data name="Exams.Job.RetryStopped" xml:space="preserve"><value>Automatic retries stopped after {0} failed attempts. Check the service logs and create a new job.</value></data>
+  <data name="Exams.Job.SignInQueued" xml:space="preserve"><value>Waiting to generate the attendance sheet</value></data>
+  <data name="Exams.Job.SignInRunning" xml:space="preserve"><value>Generating exam attendance sheets</value></data>
+  <data name="Exams.Job.SignInDone" xml:space="preserve"><value>Attendance sheets generated</value></data>
+  <data name="Exams.Job.SignInFailed" xml:space="preserve"><value>Attendance sheet generation failed</value></data>
+  <data name="Exams.Job.SignInEmpty" xml:space="preserve"><value>No exam sessions match the filters.</value></data>
+  <data name="Exams.Job.SignInLabel" xml:space="preserve"><value>Exam attendance sheet export</value></data>
+  <data name="Exams.Job.SignInFile" xml:space="preserve"><value>Exam attendance workbook</value></data>
 </root>

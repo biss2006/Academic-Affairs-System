@@ -321,7 +321,7 @@ public sealed class BackgroundJobOutboxTests
             var assertDb = assertScope.ServiceProvider.GetRequiredService<AppDbContext>();
             var persistedJob = await assertDb.ExamSignInExportJobs.SingleAsync();
             Assert.Equal(ExamSignInExportJobStatus.Failed, persistedJob.Status);
-            Assert.Equal("后台处理已停止", persistedJob.CurrentStep);
+            Assert.Equal("Exams.Job.Stopped", persistedJob.CurrentStep);
             Assert.Contains("超过 5 次", persistedJob.ErrorMessage);
             Assert.NotNull(persistedJob.CompletedAt);
             Assert.Equal(

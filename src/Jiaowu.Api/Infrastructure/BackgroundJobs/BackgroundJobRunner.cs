@@ -1,3 +1,5 @@
+using Jiaowu.Api.Infrastructure.Notifications;
+using Jiaowu.Api.Modules.Examinations.Application;
 using System.Text.Json;
 using System.Diagnostics;
 using Jiaowu.Api.Domain.Academic;
@@ -385,6 +387,7 @@ public sealed class BackgroundJobRunner(
                         cancellationToken);
                 break;
             case BackgroundJobKind.ExamSignInExport:
+                var signInError = ExamJobText.Store(NotificationText.Resource("Exams.Job.RetryStopped", options.ProcessingAttemptLimit));
                 await db.ExamSignInExportJobs
                     .Where(x =>
                         x.Id == message.JobId &&
@@ -395,8 +398,8 @@ public sealed class BackgroundJobRunner(
                             .SetProperty(
                                 x => x.Status,
                                 ExamSignInExportJobStatus.Failed)
-                            .SetProperty(x => x.CurrentStep, "后台处理已停止")
-                            .SetProperty(x => x.ErrorMessage, error)
+                            .SetProperty(x => x.CurrentStep, "Exams.Job.Stopped")
+                            .SetProperty(x => x.ErrorMessage, signInError)
                             .SetProperty(x => x.CompletedAt, completedAt),
                         cancellationToken);
                 break;

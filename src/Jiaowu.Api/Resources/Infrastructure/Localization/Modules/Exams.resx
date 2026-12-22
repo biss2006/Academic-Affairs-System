@@ -156,4 +156,11 @@
   <data name="Exams.Job.AutoNoRoom" xml:space="preserve"><value>无可用教室</value></data>
   <data name="Exams.Job.AutoLabel" xml:space="preserve"><value>补考自动安排</value></data>
   <data name="Exams.Job.RetryStopped" xml:space="preserve"><value>后台任务连续处理失败超过 {0} 次，已停止自动重试，请检查服务日志后重新创建任务。</value></data>
+  <data name="Exams.Job.SignInQueued" xml:space="preserve"><value>等待后台生成</value></data>
+  <data name="Exams.Job.SignInRunning" xml:space="preserve"><value>正在生成考场签名单</value></data>
+  <data name="Exams.Job.SignInDone" xml:space="preserve"><value>生成完成</value></data>
+  <data name="Exams.Job.SignInFailed" xml:space="preserve"><value>生成失败</value></data>
+  <data name="Exams.Job.SignInEmpty" xml:space="preserve"><value>没有符合筛选条件的考试场次。</value></data>
+  <data name="Exams.Job.SignInLabel" xml:space="preserve"><value>考试签到表导出</value></data>
+  <data name="Exams.Job.SignInFile" xml:space="preserve"><value>考试签到表导出文件</value></data>
 </root>

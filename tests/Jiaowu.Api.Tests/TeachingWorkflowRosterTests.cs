@@ -433,6 +433,30 @@ public sealed class TeachingWorkflowRosterTests
         Assert.NotNull(completedExport.FileBytes);
         Assert.Contains("CS101", completedExport.FilterJson);
 
+        var previousCulture = System.Globalization.CultureInfo.CurrentUICulture;
+        Guid englishJobId;
+        try
+        {
+            System.Globalization.CultureInfo.CurrentUICulture = new("en-US");
+            var english = Assert.IsType<AcceptedAtActionResult>(await exams.StartSignInExport(examPlan.Id, null, default));
+            englishJobId = System.Text.Json.JsonSerializer.SerializeToElement(english.Value).GetProperty("jobId").GetGuid();
+        }
+        finally
+        {
+            System.Globalization.CultureInfo.CurrentUICulture = previousCulture;
+        }
+        await exportProcessor.ProcessAsync(englishJobId, default);
+        Assert.Equal(previousCulture, System.Globalization.CultureInfo.CurrentUICulture);
+        var download = Assert.IsType<FileContentResult>(await exams.DownloadSignInExport(englishJobId, default));
+        Assert.Contains("Exam attendance sheet", download.FileDownloadName);
+        using var englishWorkbook = new XLWorkbook(new MemoryStream(download.FileContents));
+        Assert.Contains(englishWorkbook.Worksheets, sheet => sheet.Name == "Exam room summary");
+        Assert.DoesNotContain(englishWorkbook.Worksheets.SelectMany(sheet => sheet.CellsUsed()),
+            cell => cell.GetString() == student.StudentNumber);
+        await exportProcessor.ProcessAsync(englishJobId, default);
+        var secondDownload = Assert.IsType<FileContentResult>(await exams.DownloadSignInExport(englishJobId, default));
+        Assert.Equal(download.FileContents, secondDownload.FileContents);
+
         var emptyExport = Assert.IsType<AcceptedAtActionResult>(
             await exams.StartSignInExport(
                 examPlan.Id,
@@ -445,8 +469,12 @@ public sealed class TeachingWorkflowRosterTests
             .AsNoTracking()
             .SingleAsync(x => x.Id == emptyExportJobId);
         Assert.Equal(ExamSignInExportJobStatus.Failed, failedExport.Status);
-        Assert.Equal("没有符合筛选条件的考试场次。", failedExport.ErrorMessage);
+        Assert.Equal("Exams.Job.SignInEmpty", failedExport.ErrorMessage);
+        var failedStatus = Assert.IsType<OkObjectResult>(await exams.GetSignInExportJob(emptyExportJobId, default));
+        Assert.Equal("没有符合筛选条件的考试场次。",
+            System.Text.Json.JsonSerializer.SerializeToElement(failedStatus.Value).GetProperty("ErrorMessage").GetString());
 
+        Assert.IsType<NotFoundResult>(await exams.DownloadSignInExport(emptyExportJobId, default));
         // Keep the published seat assignment for audit, but exclude the student
         // from live rosters and both sign-in exports after a status change.
         var statusChange = new StudentStatusChange { StudentId = student.Id, Type = StudentStatusChangeType.Suspension,
@@ -471,6 +499,24 @@ public sealed class TeachingWorkflowRosterTests
         Assert.Equal(ExamSignInExportJobStatus.Succeeded, newJob.Status);
         using var newWorkbook = new XLWorkbook(new MemoryStream(newJob.FileBytes!));
         Assert.DoesNotContain(newWorkbook.Worksheets.SelectMany(sheet => sheet.CellsUsed()), cell => cell.GetString() == student.StudentNumber);
+
+        var revoked = Assert.IsType<AcceptedAtActionResult>(await exams.StartSignInExport(examPlan.Id, null, default));
+        var revokedId = System.Text.Json.JsonSerializer.SerializeToElement(revoked.Value).GetProperty("jobId").GetGuid();
+        await db.UserRoles.Where(x => x.UserId == managerScope.Current.UserId).ExecuteDeleteAsync();
+        await exportProcessor.ProcessAsync(revokedId, default);
+        var rejected = await db.ExamSignInExportJobs.AsNoTracking().SingleAsync(x => x.Id == revokedId);
+        Assert.Equal(ExamSignInExportJobStatus.Failed, rejected.Status);
+        Assert.Equal("Exams.Job.ManagerRequired", rejected.ErrorMessage);
+        Assert.Null(rejected.FileBytes);
+
+        var orphan = new ExamSignInExportJob
+        {
+            PlanId = Guid.NewGuid(), Status = ExamSignInExportJobStatus.Succeeded, FileBytes = [1, 2, 3]
+        };
+        db.Add(orphan);
+        await db.SaveChangesAsync();
+        Assert.IsType<NotFoundResult>(await exams.GetSignInExportJob(orphan.Id, default));
+        Assert.IsType<NotFoundResult>(await exams.DownloadSignInExport(orphan.Id, default));
     }
 
     private static List<object> ReadItems(ActionResult result)
