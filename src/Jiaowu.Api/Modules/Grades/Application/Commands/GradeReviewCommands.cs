@@ -127,7 +127,7 @@ internal sealed class GradeReviewCommands(
         var result = await GradeCommandTransaction.ExecuteAsync(db,
             () => PublishBatchCoreAsync(batchId, cancellationToken), cancellationToken);
         if (result is GradeEntryResult { Status: GradeEntryStatus.Updated } && studentAcademicStatistics is not null)
-            await studentAcademicStatistics.InvalidateCacheAsync(cancellationToken);
+            await studentAcademicStatistics.InvalidateCacheAsync(CancellationToken.None);
         return result;
     }
 
@@ -152,25 +152,10 @@ internal sealed class GradeReviewCommands(
         foreach (var item in batch.Records)
             item.GradeRecord!.PublishedAt = now;
 
-        if (studentAcademicStatistics is not null)
-        {
-            // Statistics must see the new timestamps before the transaction commits.
-            await db.SaveChangesAsync(cancellationToken);
-            await studentAcademicStatistics.RebuildAsync(
-                batch.Records.Select(item => item.GradeRecord!.StudentId).ToArray(),
-                cancellationToken);
-        }
-
-        var studentUserIds = batch.Records
-            .Select(item => item.GradeRecord!.Student!.UserId)
-            .Where(userId => userId.HasValue)
-            .Select(userId => userId!.Value)
-            .Distinct()
-            .ToList();
-        NotificationService.StageToUserIds(db, studentUserIds,
-            NotificationText.Resource("Notifications.Templates.Grades.Published"),
-            NotificationText.Resource("Notifications.Templates.Grades.PublishedDetail", batch.GradeSheet!.TeachingTask!.Course!.Name),
-            "/grades", NotificationCategory.Grade);
+        var published = new GradesPublished(batch.GradeSheet!.TeachingTask!.Course!.Name,
+            batch.Records.Select(item => item.GradeRecord!.Student!.UserId).OfType<Guid>().Distinct().ToArray(),
+            batch.Records.Select(item => item.GradeRecord!.StudentId).Distinct().ToArray());
+        await new GradePublicationHandler(db, studentAcademicStatistics).HandleAsync(published, cancellationToken);
         return new GradeEntryResult(GradeEntryStatus.Updated);
     }
 
@@ -204,10 +189,8 @@ internal sealed class GradeReviewCommands(
         foreach (var record in sheet.Records)
             record.PublishedAt ??= sheet.PublishedAt;
 
-        NotificationService.StageToUserIds(db, studentUserIds,
-            NotificationText.Resource("Notifications.Templates.Grades.Published"),
-            NotificationText.Resource("Notifications.Templates.Grades.PublishedDetail", sheet.TeachingTask!.Course!.Name),
-            "/grades", NotificationCategory.Grade);
+        var published = new GradesPublished(sheet.TeachingTask!.Course!.Name, studentUserIds, []);
+        await new GradePublicationHandler(db, studentAcademicStatistics).HandleAsync(published, cancellationToken);
         return new GradeEntryResult(GradeEntryStatus.Updated);
     }
 

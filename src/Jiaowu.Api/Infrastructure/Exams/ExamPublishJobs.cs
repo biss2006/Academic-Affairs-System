@@ -18,8 +18,14 @@ public sealed class ExamPublishJobProcessor(
             x.Kind == ExamPublishJobKind.ExperimentProjects, stoppingToken);
         if (!experiment)
         {
-            if (await new PublishExamJob(db).ExecuteAsync(jobId, stoppingToken))
-                await ExamJobCache.InvalidateAsync(cache, logger, jobId, stoppingToken);
+            var published = await new PublishExamJob(db).ExecuteAsync(jobId, stoppingToken);
+            if (published is not null)
+            {
+                logger.LogInformation("Published {ExamKind} plan {PlanId} in job {JobId}.",
+                    published.Kind, published.PlanId, published.JobId);
+                // The plan is committed. A cancelled delivery must not skip cache invalidation.
+                await ExamJobCache.InvalidateAsync(cache, logger, published.JobId, CancellationToken.None);
+            }
             return;
         }
 

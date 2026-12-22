@@ -1,4 +1,5 @@
 using Jiaowu.Api.Infrastructure.Teaching;
+using Jiaowu.Api.Modules.Examinations.Contracts;
 using Jiaowu.Api.Modules.Examinations.Application.Queries;
 using Jiaowu.Api.Domain.Academic;
 using Jiaowu.Api.Infrastructure.Auth;
@@ -11,18 +12,18 @@ namespace Jiaowu.Api.Modules.Examinations.Application.Commands;
 
 internal sealed class PublishExamJob(AppDbContext db)
 {
-    public async Task<bool> ExecuteAsync(Guid id, CancellationToken token)
+    public async Task<ExamPlanPublished?> ExecuteAsync(Guid id, CancellationToken token)
     {
         await db.ExamPublishJobs.Where(x => x.Id == id && x.Status == ExamPublishJobStatus.Queued &&
                 x.Kind != ExamPublishJobKind.ExperimentProjects)
             .ExecuteUpdateAsync(set => set.SetProperty(x => x.Status, ExamPublishJobStatus.Running)
                 .SetProperty(x => x.StartedAt, DateTime.UtcNow)
                 .SetProperty(x => x.CurrentStep, "Exams.Job.PublishRunning"), token);
-        var status = await CommandTransaction.ExecuteAsync(db, async () =>
+        var result = await CommandTransaction.ExecuteAsync<ExamPublishJob?>(db, async () =>
         {
             var job = await db.ExamPublishJobs.SingleOrDefaultAsync(x => x.Id == id &&
                 x.Status == ExamPublishJobStatus.Running && x.Kind != ExamPublishJobKind.ExperimentProjects, token);
-            if (job is null) return (ExamPublishJobStatus?)null;
+            if (job is null) return null;
             try
             {
                 if (!await AcademicManagerAccess.IsActiveAsync(db, job.RequestedByUserId, token))
@@ -50,9 +51,11 @@ internal sealed class PublishExamJob(AppDbContext db)
             }
             job.ActivePlanId = null;
             job.CompletedAt = DateTime.UtcNow;
-            return job.Status;
-        }, value => value.HasValue, null, token);
-        return status == ExamPublishJobStatus.Succeeded;
+            return job;
+        }, value => value is not null, null, token);
+        return result is { Status: ExamPublishJobStatus.Succeeded }
+            ? new ExamPlanPublished(result.Id, result.PlanId, result.Kind)
+            : null;
     }
 
     private async Task PublishFormalExamAsync(

@@ -65,8 +65,11 @@ public sealed class ExamArrangementServiceTests
             """);
         await Assert.ThrowsAsync<DbUpdateException>(() => publisher.ProcessAsync(publish.Id, default));
         Assert.Equal(ExamPlanStatus.Draft, (await db.ExamPlans.AsNoTracking().SingleAsync()).Status);
+        Assert.Equal(1, cache.Attempts);
         await db.Database.ExecuteSqlRawAsync("DROP TRIGGER RejectPublish");
-        await publisher.ProcessAsync(publish.Id, default);
+        using var delivery = new CancellationTokenSource();
+        await publisher.ProcessAsync(publish.Id, delivery.Token);
+        Assert.False(cache.LastToken.CanBeCanceled);
         await publisher.ProcessAsync(publish.Id, default);
         Assert.Equal(ExamPlanStatus.Published, (await db.ExamPlans.AsNoTracking().SingleAsync()).Status);
         Assert.Equal(ExamPublishJobStatus.Succeeded, (await db.ExamPublishJobs.AsNoTracking().SingleAsync()).Status);
@@ -134,6 +137,7 @@ public sealed class ExamArrangementServiceTests
     private sealed class FailingCache : IAppCache
     {
         public int Attempts { get; private set; }
+        public CancellationToken LastToken { get; private set; }
 
         public Task<T> GetOrCreateAsync<T>(string key, Func<CancellationToken, Task<T>> factory,
             AppCacheProfile profile, IReadOnlyCollection<string> tags, CancellationToken cancellationToken) =>
@@ -141,6 +145,7 @@ public sealed class ExamArrangementServiceTests
 
         public ValueTask RemoveByTagAsync(string tag, CancellationToken cancellationToken = default)
         {
+            LastToken = cancellationToken;
             Attempts++;
             throw new InvalidOperationException("Cache unavailable");
         }

@@ -909,11 +909,25 @@ public sealed class GradesPaginationTests
         var secondHistory = await new ApprovalsController(db, secondScope).GetReviewed();
         var secondItems = Assert.IsType<ApprovalReviewedResult>(Assert.IsType<OkObjectResult>(secondHistory.Result).Value).Items;
         Assert.Single(secondItems, x => x.Id == sheet.Id && x.Type == "GradeSheet" && x.Approved == true);
+        var remainingUser = new ApplicationUser { Id = Guid.NewGuid(), UserName = "remaining", DisplayName = "Remaining" };
+        var remaining = new Student
+        {
+            StudentNumber = "202601002", Name = "Remaining", AdministrativeClassId = administrativeClass.Id,
+            UserId = remainingUser.Id, EnrollmentYear = 2026, EnrollmentDate = new DateOnly(2026, 9, 1)
+        };
+        var pending = new GradeRecord { StudentId = remaining.Id, GradeSheetId = sheet.Id, TotalScore = 80 };
+        db.AddRange(remainingUser, remaining, pending);
+        await db.SaveChangesAsync();
+        await AssertNotificationRollbackAsync(db, () => controller.Publish(sheet.Id, default));
+        Assert.Equal(GradeSheetStatus.Approved, await db.GradeSheets.Select(x => x.Status).SingleAsync());
+        Assert.Null(await db.GradeRecords.Where(x => x.Id == pending.Id).Select(x => x.PublishedAt).SingleAsync());
         var publishResult = await controller.Publish(
             sheet.Id,
             CancellationToken.None);
 
         Assert.IsType<NoContentResult>(publishResult);
+        Assert.IsType<ConflictObjectResult>(await controller.Publish(sheet.Id, default));
+        Assert.Single(await db.Notifications.Where(x => x.UserId == remainingUser.Id).ToListAsync());
         Assert.Single(await db.Notifications.Where(x =>
             x.UserId == studentUser.Id && x.Title == "成绩已发布").ToListAsync());
         Assert.Empty(await db.CourseGradeStatisticsRefreshJobs.ToListAsync());
