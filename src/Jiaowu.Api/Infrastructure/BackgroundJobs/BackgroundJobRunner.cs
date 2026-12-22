@@ -42,6 +42,8 @@ public sealed class BackgroundJobRunner(
     BackgroundJobTelemetry telemetry,
     ILogger<BackgroundJobRunner> logger)
 {
+    private static readonly TimeSpan ProcessingRetryDelay = TimeSpan.FromSeconds(2);
+
     public async Task<BackgroundJobRunResult> RunAsync(
         BackgroundJobEnvelope message,
         CancellationToken cancellationToken)
@@ -194,7 +196,7 @@ public sealed class BackgroundJobRunner(
                 message.JobKind,
                 "retry",
                 Stopwatch.GetElapsedTime(startedAt));
-            return BackgroundJobRunResult.Retry(TimeSpan.FromSeconds(2));
+            return BackgroundJobRunResult.Retry(ProcessingRetryDelay);
         }
         finally
         {
@@ -258,7 +260,8 @@ public sealed class BackgroundJobRunner(
                 x.Id == message.OutboxMessageId &&
                 x.JobKind == message.JobKind &&
                 x.JobId == message.JobId &&
-                (x.State == BackgroundJobOutboxState.Pending ||
+                ((x.State == BackgroundJobOutboxState.Pending &&
+                  (x.LeaseExpiresAt == null || x.LeaseExpiresAt <= now)) ||
                  x.State == BackgroundJobOutboxState.Publishing ||
                  x.State == BackgroundJobOutboxState.Published ||
                  (x.State == BackgroundJobOutboxState.Processing &&
@@ -556,6 +559,7 @@ public sealed class BackgroundJobRunner(
         var message = exception.GetBaseException().Message;
         if (message.Length > 2000)
             message = message[..2000];
+        DateTime? retryAt = transport.IsDurable ? null : DateTime.UtcNow + ProcessingRetryDelay;
         var state = transport.IsDurable
             ? BackgroundJobOutboxState.Published
             : BackgroundJobOutboxState.Pending;
@@ -568,7 +572,7 @@ public sealed class BackgroundJobRunner(
                 setters => setters
                     .SetProperty(x => x.State, state)
                     .SetProperty(x => x.ProcessingToken, (Guid?)null)
-                    .SetProperty(x => x.LeaseExpiresAt, (DateTime?)null)
+                    .SetProperty(x => x.LeaseExpiresAt, retryAt)
                     .SetProperty(x => x.LastError, message),
                 cancellationToken);
     }

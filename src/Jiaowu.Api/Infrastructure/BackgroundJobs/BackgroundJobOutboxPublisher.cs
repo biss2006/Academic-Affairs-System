@@ -38,7 +38,7 @@ public sealed class BackgroundJobOutboxPublisher(
                 }
 
                 await PublishClaimedAsync(claimed.Value.Message, claimed.Value.Token,
-                    stoppingToken);
+                    claimed.Value.Attempt, stoppingToken);
             }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
             {
@@ -300,25 +300,27 @@ public sealed class BackgroundJobOutboxPublisher(
                 cancellationToken);
     }
 
-    private async Task<(BackgroundJobEnvelope Message, Guid Token)?> ClaimNextAsync(
+    internal async Task<(BackgroundJobEnvelope Message, Guid Token, int Attempt)?> ClaimNextAsync(
         CancellationToken cancellationToken)
     {
         await using var scope = scopeFactory.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-        var candidateId = await db.BackgroundJobOutboxMessages.AsNoTracking()
-            .Where(x => x.State == BackgroundJobOutboxState.Pending)
-            .OrderBy(x => x.CreatedAt)
-            .Select(x => (Guid?)x.Id)
+        var now = DateTime.UtcNow;
+        // Pending rows use the lease deadline as the earliest time for another delivery.
+        var eligible = db.BackgroundJobOutboxMessages.Where(x =>
+            x.State == BackgroundJobOutboxState.Pending &&
+            (x.LeaseExpiresAt == null || x.LeaseExpiresAt <= now));
+        var candidate = await eligible.AsNoTracking()
+            .OrderBy(x => x.CreatedAt).ThenBy(x => x.Id)
+            .Select(x => new { x.Id, x.JobKind, x.JobId, x.PublishAttempts })
             .FirstOrDefaultAsync(cancellationToken);
-        if (!candidateId.HasValue)
+        if (candidate is null)
             return null;
 
         var token = Guid.NewGuid();
         var leaseExpiresAt = DateTime.UtcNow.AddSeconds(options.LeaseSeconds);
-        var claimed = await db.BackgroundJobOutboxMessages
-            .Where(x =>
-                x.Id == candidateId.Value &&
-                x.State == BackgroundJobOutboxState.Pending)
+        var claimed = await eligible
+            .Where(x => x.Id == candidate.Id && x.PublishAttempts == candidate.PublishAttempts)
             .ExecuteUpdateAsync(
                 setters => setters
                     .SetProperty(x => x.State, BackgroundJobOutboxState.Publishing)
@@ -330,16 +332,17 @@ public sealed class BackgroundJobOutboxPublisher(
         if (claimed == 0)
             return null;
 
-        var message = await db.BackgroundJobOutboxMessages.AsNoTracking()
-            .Where(x => x.Id == candidateId.Value)
-            .Select(x => new BackgroundJobEnvelope(x.Id, x.JobKind, x.JobId))
-            .SingleAsync(cancellationToken);
-        return (message, token);
+        var message = new BackgroundJobEnvelope(candidate.Id, candidate.JobKind, candidate.JobId);
+        return (message, token, candidate.PublishAttempts + 1);
     }
 
-    private async Task PublishClaimedAsync(
+    internal static TimeSpan PublishRetryDelay(int attempt) =>
+        TimeSpan.FromSeconds(Math.Min(60, 5 << Math.Clamp(attempt - 1, 0, 4)));
+
+    internal async Task PublishClaimedAsync(
         BackgroundJobEnvelope message,
         Guid token,
+        int attempt,
         CancellationToken cancellationToken)
     {
         var startedAt = Stopwatch.GetTimestamp();
@@ -381,6 +384,7 @@ public sealed class BackgroundJobOutboxPublisher(
             BackgroundJobTelemetry.Finish(activity, "failed", error: true);
             await using var scope = scopeFactory.CreateAsyncScope();
             var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            var retryAt = DateTime.UtcNow + PublishRetryDelay(attempt);
             var messageText = exception.GetBaseException().Message;
             if (messageText.Length > 2000)
                 messageText = messageText[..2000];
@@ -393,7 +397,7 @@ public sealed class BackgroundJobOutboxPublisher(
                     setters => setters
                         .SetProperty(x => x.State, BackgroundJobOutboxState.Pending)
                         .SetProperty(x => x.ProcessingToken, (Guid?)null)
-                        .SetProperty(x => x.LeaseExpiresAt, (DateTime?)null)
+                        .SetProperty(x => x.LeaseExpiresAt, retryAt)
                         .SetProperty(x => x.LastError, messageText),
                     cancellationToken);
             telemetry.RecordPublish(

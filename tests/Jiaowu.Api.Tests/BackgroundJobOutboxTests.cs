@@ -253,6 +253,59 @@ public sealed class BackgroundJobOutboxTests
     }
 
     [Fact]
+    public async Task Failed_delivery_defers_only_the_failed_row_and_retries_after_its_deadline()
+    {
+        await using var connection = new Microsoft.Data.Sqlite.SqliteConnection("Data Source=:memory:");
+        await connection.OpenAsync();
+        await using var provider = new ServiceCollection().AddLogging()
+            .AddDbContext<AppDbContext>(options => options.UseSqlite(connection))
+            .AddSingleton(new BackgroundJobOptions())
+            .AddSingleton<IBackgroundJobTransport>(new RecoveryTransport(true))
+            .AddSingleton<BackgroundJobTelemetry>()
+            .AddSingleton<BackgroundJobRunner>()
+            .AddSingleton<BackgroundJobOutboxPublisher>()
+            .BuildServiceProvider();
+        await using var scope = provider.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        await db.Database.EnsureCreatedAsync();
+        var monitor = new BackgroundJobMonitoringService(db);
+        Assert.Null((await monitor.GetSnapshotAsync(default)).OldestUnfinishedAt);
+        var first = BackgroundJobOutboxMessage.Create(BackgroundJobKind.ExamPublish, Guid.NewGuid());
+        first.CreatedAt = DateTime.UtcNow.AddMinutes(-1);
+        first.PublishAttempts = 5;
+        var second = BackgroundJobOutboxMessage.Create(BackgroundJobKind.SchedulePublish, Guid.NewGuid());
+        db.AddRange(first, second);
+        await db.SaveChangesAsync();
+
+        var publisher = provider.GetRequiredService<BackgroundJobOutboxPublisher>();
+        var claim = await publisher.ClaimNextAsync(default);
+        Assert.True(claim.HasValue);
+        var (message, token, attempt) = claim.Value;
+        Assert.Equal(first.Id, message.OutboxMessageId);
+        Assert.Equal(6, attempt);
+        var start = DateTime.UtcNow;
+        await Assert.ThrowsAsync<NotSupportedException>(() => publisher.PublishClaimedAsync(message, token, attempt, default));
+        var snapshot = await monitor.GetSnapshotAsync(default);
+        Assert.Equal(2, snapshot.Pending);
+        Assert.Equal(1, snapshot.DeferredPending);
+        Assert.Equal(0, snapshot.ExpiredLeases);
+        Assert.NotNull(snapshot.NextRetryAt);
+        Assert.True(snapshot.NextRetryAt >= start.AddSeconds(60));
+        Assert.Equal(DateTimeKind.Utc, snapshot.NextRetryAt.Value.Kind);
+        var runner = provider.GetRequiredService<BackgroundJobRunner>();
+        Assert.Equal(BackgroundJobRunOutcome.Retry, (await runner.RunAsync(message, default)).Outcome);
+        Assert.Equal(second.Id, (await publisher.ClaimNextAsync(default))?.Message.OutboxMessageId);
+        Assert.Null(await publisher.ClaimNextAsync(default));
+        await db.BackgroundJobOutboxMessages.Where(x => x.Id == first.Id)
+            .ExecuteUpdateAsync(set => set.SetProperty(x => x.LeaseExpiresAt, start.AddSeconds(-1)));
+        var retry = await publisher.ClaimNextAsync(default);
+        Assert.Equal(first.Id, retry?.Message.OutboxMessageId);
+        Assert.Equal(7, retry?.Attempt);
+        Assert.Equal(0, await db.BackgroundJobOutboxMessages.Where(x => x.Id == first.Id)
+            .Select(x => x.ProcessingAttempts).SingleAsync());
+    }
+
+    [Fact]
     public async Task Monitoring_snapshot_reports_backlog_and_expired_leases()
     {
         var databasePath = Path.Combine(

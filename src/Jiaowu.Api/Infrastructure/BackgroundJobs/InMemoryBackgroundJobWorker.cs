@@ -35,12 +35,8 @@ public sealed class InMemoryBackgroundJobWorker(
                            kind,
                            cancellationToken))
         {
-            var result = await runner.RunAsync(message, cancellationToken);
-            if (result.Outcome != BackgroundJobRunOutcome.Retry)
-                continue;
-
-            await Task.Delay(result.RetryAfter, cancellationToken);
-            await transport.PublishAsync(message, cancellationToken);
+            // The outbox schedules retries. Writing to our own full channel can block every reader.
+            await runner.RunAsync(message, cancellationToken);
         }
     }
 }
