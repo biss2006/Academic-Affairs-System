@@ -1,8 +1,6 @@
-using Jiaowu.Api.Modules.Graduation.Contracts;
 using Jiaowu.Api.Domain.Academic;
 using Jiaowu.Api.Domain.Identity;
 using Jiaowu.Api.Domain.System;
-using Jiaowu.Api.Infrastructure.Grades;
 using Jiaowu.Api.Infrastructure.Localization;
 using Jiaowu.Api.Infrastructure.Notifications;
 using Jiaowu.Api.Infrastructure.Persistence;
@@ -13,7 +11,7 @@ using Microsoft.EntityFrameworkCore;
 namespace Jiaowu.Api.Modules.Approvals.Application.Commands;
 
 internal sealed class GradeModificationCommand(AppDbContext db, ApprovalQueryScope scope,
-    IGradeCorrectionPolicy policy, IGraduationRecalculation recalculation, StudentAcademicStatisticsService? studentAcademicStatistics)
+    IGradeCorrectionPolicy policy, IReadOnlyList<IGradeCorrectedHandler> handlers)
 {
     private readonly ApprovalReviewWriter review = new(db, scope.Current.UserId);
 
@@ -99,8 +97,9 @@ internal sealed class GradeModificationCommand(AppDbContext db, ApprovalQuerySco
             return new ApprovalCommandResult(ApprovalCommandStatus.Updated);
         }, ct);
 
-    public Task<ApprovalCommandResult> FinalApproveAsync(Guid id, CancellationToken ct) =>
-        ApprovalCommandTransaction.ExecuteAsync(db, async () =>
+    public async Task<ApprovalCommandResult> FinalApproveAsync(Guid id, CancellationToken ct)
+    {
+        var result = await ApprovalCommandTransaction.ExecuteAsync(db, async () =>
         {
             var gm = await FindPendingAsync(id, true, ct);
             if (gm?.Status != GradeModificationStatus.CollegeApproved)
@@ -125,9 +124,21 @@ internal sealed class GradeModificationCommand(AppDbContext db, ApprovalQuerySco
                     NotificationText.Resource("Notifications.Templates.Approvals.GradeUpdatedDetail", gm.GradeRecord.GradeSheet!.TeachingTask!.Course!.Name, gm.CurrentScore, gm.RequestedScore),
                     "/grades", NotificationCategory.Grade);
             }
-            await RefreshGradeChangeImpactsAsync(gm.GradeRecord!, ct);
+            var record = gm.GradeRecord;
+            var change = new GradeCorrected(record.StudentId, record.GradeSheetId,
+                record.Student!.EnrollmentYear, scope.Current.UserId);
+            // Handlers share the approval transaction and must use its DbContext sequentially.
+            foreach (var handler in handlers)
+                await handler.HandleAsync(change, ct);
             return new ApprovalCommandResult(ApprovalCommandStatus.Updated);
         }, ct);
+        if (result.Succeeded)
+        {
+            foreach (var handler in handlers)
+                await handler.AfterCommitAsync(CancellationToken.None);
+        }
+        return result;
+    }
 
     public Task<ApprovalCommandResult> RejectAsync(Guid id, string? comment, CancellationToken ct) =>
         ApprovalCommandTransaction.ExecuteAsync(db, async () =>
@@ -156,34 +167,4 @@ internal sealed class GradeModificationCommand(AppDbContext db, ApprovalQuerySco
             }
             return new ApprovalCommandResult(ApprovalCommandStatus.Updated);
         }, ct);
-
-    private async Task RefreshGradeChangeImpactsAsync(
-        GradeRecord record,
-        CancellationToken cancellationToken)
-    {
-        if (studentAcademicStatistics is not null)
-            await studentAcademicStatistics.RefreshAsync([record.StudentId], cancellationToken);
-
-        var existingRefresh = await db.CourseGradeStatisticsRefreshJobs
-            .FirstOrDefaultAsync(x => x.GradeSheetId == record.GradeSheetId &&
-                x.Status != CourseGradeStatisticsRefreshJobStatus.Succeeded &&
-                x.Status != CourseGradeStatisticsRefreshJobStatus.Failed, cancellationToken);
-        if (existingRefresh is null)
-        {
-            var job = new CourseGradeStatisticsRefreshJob
-            {
-                GradeSheetId = record.GradeSheetId,
-                Status = CourseGradeStatisticsRefreshJobStatus.Queued
-            };
-            db.CourseGradeStatisticsRefreshJobs.Add(job);
-            db.BackgroundJobOutboxMessages.Add(BackgroundJobOutboxMessage.Create(
-                BackgroundJobKind.CourseGradeStatisticsRefresh, job.Id));
-        }
-
-        var enrollmentYear = await db.Students.AsNoTracking()
-            .Where(x => x.Id == record.StudentId)
-            .Select(x => x.EnrollmentYear)
-            .FirstAsync(cancellationToken);
-        await recalculation.QueueDraftsAsync(enrollmentYear, scope.Current.UserId, cancellationToken);
-    }
 }

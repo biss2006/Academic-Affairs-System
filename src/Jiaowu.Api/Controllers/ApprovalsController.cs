@@ -50,7 +50,8 @@ public sealed partial class ApprovalsController(
     private ApprovalPendingQueries PendingQueries => new(db, QueryScope);
     private CourseReviewCommand CourseReview => new(db, scope.Current);
 
-    private GradeModificationCommand GradeChanges => new(db, QueryScope, new GradeCorrectionPolicy(), new GraduationQueue(db), studentAcademicStatistics);
+    private GradeModificationCommand GradeChanges => new(db, QueryScope, new GradeCorrectionPolicy(),
+        [new GradeCorrectionStatistics(db, studentAcademicStatistics), new GraduationQueue(db)]);
 
     [HttpGet("workflow-settings")]
     [Authorize(Roles = SystemRoles.SuperAdmin)]

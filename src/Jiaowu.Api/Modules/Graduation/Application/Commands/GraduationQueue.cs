@@ -1,23 +1,24 @@
 using Jiaowu.Api.Domain.Academic;
 using Jiaowu.Api.Domain.System;
 using Jiaowu.Api.Infrastructure.Persistence;
-using Jiaowu.Api.Modules.Graduation.Contracts;
+using Jiaowu.Api.Modules.Grades.Contracts;
 using Microsoft.EntityFrameworkCore;
 
 namespace Jiaowu.Api.Modules.Graduation.Application.Commands;
 
 // Enlist in the caller's transaction, including final approval of a grade correction.
-internal sealed class GraduationQueue(AppDbContext db) : IGraduationRecalculation
+internal sealed class GraduationQueue(AppDbContext db) : IGradeCorrectedHandler
 {
-    public async Task QueueDraftsAsync(int enrollmentYear, Guid requestedBy, CancellationToken token)
+    public async Task HandleAsync(GradeCorrected change, CancellationToken token)
     {
+        var enrollmentYear = change.EnrollmentYear;
         var audits = await db.GraduationAuditBatches.Where(x => x.EnrollmentYear == enrollmentYear &&
             x.Status == GraduationAuditBatchStatus.Draft && x.CalculationStatus != AuditCalculationStatus.Queued &&
             x.CalculationStatus != AuditCalculationStatus.Running).ToListAsync(token);
         var awards = await db.DegreeAwardBatches.Where(x => x.EnrollmentYear == enrollmentYear &&
             x.Status == DegreeAwardBatchStatus.Draft && x.CalculationStatus != AuditCalculationStatus.Queued &&
             x.CalculationStatus != AuditCalculationStatus.Running).ToListAsync(token);
-        await EnqueueAsync(audits, awards, requestedBy, token);
+        await EnqueueAsync(audits, awards, change.ReviewerId, token);
     }
 
     public async Task EnqueueAsync(IReadOnlyList<GraduationAuditBatch> audits,

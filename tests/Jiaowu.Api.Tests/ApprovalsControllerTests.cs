@@ -10,6 +10,8 @@ using Jiaowu.Api.Domain.System;
 using Jiaowu.Api.Infrastructure.Auth;
 using Jiaowu.Api.Infrastructure.Attachments;
 using Jiaowu.Api.Infrastructure.Branding;
+using Jiaowu.Api.Infrastructure.Caching;
+using Jiaowu.Api.Infrastructure.Grades;
 using Jiaowu.Api.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Data.Sqlite;
@@ -2262,11 +2264,16 @@ public sealed class ApprovalsControllerTests
             GradeRecordId = record.Id, ApplicantUserId = fixture.Student.UserId!.Value, Reason = "Correction",
             CurrentScore = 60, RequestedScore = 75, Status = GradeModificationStatus.CollegeApproved
         };
-        db.AddRange(sheet, record, change);
+        var year = fixture.Student.EnrollmentYear;
+        var audit = new GraduationAuditBatch { Name = "draft", EnrollmentYear = year };
+        var award = new DegreeAwardBatch { Name = "draft", DegreeName = "BSc", EnrollmentYear = year };
+        var other = new GraduationAuditBatch { Name = "other", EnrollmentYear = year + 1 };
+        db.AddRange(sheet, record, change, audit, award, other);
         await db.SaveChangesAsync();
         await db.Database.ExecuteSqlRawAsync(
             "CREATE TRIGGER reject_refresh BEFORE INSERT ON CourseGradeStatisticsRefreshJobs BEGIN SELECT RAISE(ABORT, 'refresh failed'); END;");
-        var controller = new ApprovalsController(db, new ManagerDataScope());
+        var cache = new GradeCache(db);
+        var controller = new ApprovalsController(db, new ManagerDataScope(), new StudentAcademicStatisticsService(db, cache));
         var error = await Assert.ThrowsAsync<DbUpdateException>(() => controller.FinalApproveGradeMod(change.Id, default));
         Assert.Contains("refresh failed", error.InnerException?.Message);
         Assert.Empty(db.ChangeTracker.Entries());
@@ -2275,12 +2282,39 @@ public sealed class ApprovalsControllerTests
         Assert.False(await db.ApprovalReviewEvents.AnyAsync(x => x.ApprovalId == change.Id));
         Assert.False(await db.Notifications.AnyAsync());
 
+        Assert.Empty(cache.Invalidated);
+        Assert.False(await db.StudentAcademicStatistics.AnyAsync());
+        Assert.False(await db.BackgroundJobOutboxMessages.AnyAsync());
+        Assert.False(await db.GraduationAuditBatches.AnyAsync(x => x.CalculationStatus == AuditCalculationStatus.Queued));
         await db.Database.ExecuteSqlRawAsync("DROP TRIGGER reject_refresh");
         Assert.IsType<NoContentResult>(await controller.FinalApproveGradeMod(change.Id, default));
         Assert.IsType<ConflictObjectResult>(await controller.FinalApproveGradeMod(change.Id, default));
         Assert.Equal(75m, (await db.GradeRecords.AsNoTracking().SingleAsync()).TotalScore);
         Assert.Single(await db.ApprovalReviewEvents.Where(x => x.ApprovalId == change.Id).ToListAsync());
-        Assert.Single(await db.CourseGradeStatisticsRefreshJobs.ToListAsync());
+        var job = Assert.Single(await db.CourseGradeStatisticsRefreshJobs.ToListAsync());
+        Assert.Equal(AppCacheTags.StudentAcademicStatistics, Assert.Single(cache.Invalidated));
+        Assert.True(await db.StudentAcademicStatistics.AnyAsync(x => x.StudentId == fixture.Student.Id));
+        var messages = await db.BackgroundJobOutboxMessages.ToDictionaryAsync(x => x.JobKind);
+        Assert.Equal(3, messages.Count);
+        Assert.Equal(job.Id, messages[BackgroundJobKind.CourseGradeStatisticsRefresh].JobId);
+        Assert.Equal(audit.Id, messages[BackgroundJobKind.GraduationAuditCalculation].JobId);
+        Assert.Equal(award.Id, messages[BackgroundJobKind.DegreeAwardCalculation].JobId);
+    }
+
+    private sealed class GradeCache(AppDbContext db) : IAppCache
+    {
+        public List<string> Invalidated { get; } = [];
+
+        public ValueTask RemoveByTagAsync(string tag, CancellationToken cancellationToken = default)
+        {
+            Assert.Null(db.Database.CurrentTransaction);
+            Invalidated.Add(tag);
+            return ValueTask.CompletedTask;
+        }
+
+        public Task<T> GetOrCreateAsync<T>(string key, Func<CancellationToken, Task<T>> factory,
+            AppCacheProfile profile, IReadOnlyCollection<string> tags, CancellationToken cancellationToken) =>
+            factory(cancellationToken);
     }
 
     [Fact]
