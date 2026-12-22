@@ -2,7 +2,7 @@ using Jiaowu.Api.Domain.Academic;
 using Jiaowu.Api.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 
-namespace Jiaowu.Api.Infrastructure.Exams;
+namespace Jiaowu.Api.Modules.Examinations.Application.Queries;
 
 internal static class InvigilatorCandidateQuery
 {

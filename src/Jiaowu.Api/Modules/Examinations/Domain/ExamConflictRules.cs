@@ -1,4 +1,4 @@
-namespace Jiaowu.Api.Infrastructure.Exams;
+namespace Jiaowu.Api.Modules.Examinations.Domain;
 
 public static class ExamConflictRules
 {

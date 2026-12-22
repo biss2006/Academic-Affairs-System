@@ -492,4 +492,6 @@
   <data name="Exports.Columns.LabSubmission" xml:space="preserve"><value>Submission or report URL</value></data>
   <data name="Exports.Columns.LabLate" xml:space="preserve"><value>Late</value></data>
   <data name="Exports.Columns.LabItemComment" xml:space="preserve"><value>Item comment: {0}</value></data>
+  <data name="Exports.Columns.OtherExamScore" xml:space="preserve"><value>Score</value></data>
+  <data name="Exports.Columns.OtherExamPassed" xml:space="preserve"><value>Pass or fail</value></data>
 </root>

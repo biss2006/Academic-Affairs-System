@@ -89,7 +89,7 @@
   <data name="MakeupExams.TermUnavailable" xml:space="preserve"><value>The selected term does not exist or is disabled.</value></data>
   <data name="MakeupExams.Timetable.EndPeriodUnconfigured" xml:space="preserve"><value>Ending period {0} is not configured in the timetable.</value></data>
   <data name="MakeupExams.Timetable.StartPeriodUnconfigured" xml:space="preserve"><value>Starting period {0} is not configured in the timetable.</value></data>
-  <data name="OtherExams.Import.InvalidPassFail" xml:space="preserve"><value>Row {0}: enter 合格 or 不合格.</value></data>
+  <data name="OtherExams.Import.InvalidPassFail" xml:space="preserve"><value>Row {0}: enter Pass or Fail.</value></data>
   <data name="OtherExams.Import.ScoreOutOfRange" xml:space="preserve"><value>Row {0}: the score must be between 0 and {1:0.##}.</value></data>
   <data name="OtherExams.Messages.DuplicateStudentInBatch" xml:space="preserve"><value>A student cannot appear more than once in an exam batch.</value></data>
   <data name="OtherExams.Messages.DuplicateStudentInImport" xml:space="preserve"><value>A student cannot appear more than once in the import file.</value></data>
@@ -163,4 +163,14 @@
   <data name="Exams.Job.SignInEmpty" xml:space="preserve"><value>No exam sessions match the filters.</value></data>
   <data name="Exams.Job.SignInLabel" xml:space="preserve"><value>Exam attendance sheet export</value></data>
   <data name="Exams.Job.SignInFile" xml:space="preserve"><value>Exam attendance workbook</value></data>
+  <data name="OtherExams.Messages.MaximumRequired" xml:space="preserve"><value>Enter a maximum score greater than zero.</value></data>
+  <data name="OtherExams.Messages.OptionsRequired" xml:space="preserve"><value>Enter the available levels.</value></data>
+  <data name="OtherExams.Messages.ScoreRange" xml:space="preserve"><value>The score must be between zero and the maximum score.</value></data>
+  <data name="OtherExams.Messages.ScorePrecision" xml:space="preserve"><value>Scores can have at most two decimal places.</value></data>
+  <data name="OtherExams.Messages.LevelRequired" xml:space="preserve"><value>Enter a level.</value></data>
+  <data name="OtherExams.Messages.LevelLength" xml:space="preserve"><value>Levels cannot exceed 50 characters.</value></data>
+  <data name="OtherExams.Messages.UnknownLevel" xml:space="preserve"><value>Choose a level configured for this exam.</value></data>
+  <data name="OtherExams.Messages.PassRequired" xml:space="preserve"><value>Enter a pass or fail result.</value></data>
+  <data name="OtherExams.Messages.BatchChanged" xml:space="preserve"><value>The batch or results changed. Refresh and try again.</value></data>
+  <data name="OtherExams.Messages.InvalidMetric" xml:space="preserve"><value>Select a valid grading method.</value></data>
 </root>

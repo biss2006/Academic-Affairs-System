@@ -1,3 +1,5 @@
+using Jiaowu.Api.Modules.Examinations.Domain;
+using Jiaowu.Api.Modules.Examinations.Application.Queries;
 using Jiaowu.Api.Infrastructure.Notifications;
 using static Jiaowu.Api.Infrastructure.Notifications.NotificationText;
 using Jiaowu.Api.Domain.Academic;
@@ -5,7 +7,7 @@ using Jiaowu.Api.Infrastructure.Persistence;
 using Jiaowu.Api.Infrastructure.Teaching;
 using Microsoft.EntityFrameworkCore;
 
-namespace Jiaowu.Api.Infrastructure.Exams;
+namespace Jiaowu.Api.Modules.Examinations.Application.Commands;
 
 public sealed class ExamArrangementService(AppDbContext db)
 {

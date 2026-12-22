@@ -1,5 +1,4 @@
 using Jiaowu.Api.Infrastructure.Caching;
-using Jiaowu.Api.Infrastructure.Exams;
 using Jiaowu.Api.Infrastructure.Teaching;
 using Jiaowu.Api.Modules.Examinations.Application.Queries;
 using Jiaowu.Api.Modules.Examinations.Contracts;

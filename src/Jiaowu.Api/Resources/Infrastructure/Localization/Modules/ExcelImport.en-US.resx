@@ -65,4 +65,7 @@
   <data name="ExcelImport.LabGrades.Status.Excused" xml:space="preserve"><value>Excused</value></data>
   <data name="ExcelImport.LabGrades.Status.Makeup" xml:space="preserve"><value>Makeup</value></data>
   <data name="ExcelImport.LabGrades.Status.Exempt" xml:space="preserve"><value>Exempt</value></data>
+  <data name="ExcelImport.OtherExams.Sheet" xml:space="preserve"><value>Other exam results</value></data>
+  <data name="ExcelImport.OtherExams.Rows" xml:space="preserve"><value>Leave the header row unchanged. Enter one student per row.</value></data>
+  <data name="ExcelImport.OtherExams.Match" xml:space="preserve"><value>Student numbers identify names, colleges and classes. Attempts are calculated automatically.</value></data>
 </root>

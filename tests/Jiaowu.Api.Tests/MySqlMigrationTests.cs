@@ -1,5 +1,5 @@
 using Jiaowu.Api.Infrastructure.Experiments;
-using Jiaowu.Api.Infrastructure.Exams;
+using Jiaowu.Api.Modules.Examinations.Application.Queries;
 using Jiaowu.Api.Infrastructure.Persistence;
 using Jiaowu.Api.Infrastructure.Teaching;
 using Microsoft.EntityFrameworkCore;

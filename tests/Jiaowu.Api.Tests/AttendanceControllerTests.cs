@@ -232,13 +232,13 @@ public sealed class AttendanceControllerTests
         }
         Assert.Equal(GradeExamStatus.Disqualified, gradeSheet.Records.Single().ExamStatus);
         Assert.Null(gradeSheet.Records.Single().TotalScore);
-        Assert.True(await Jiaowu.Api.Infrastructure.Exams.ExamApprovalExclusions.TaskIdsForStudent(db, firstStudent.Id)
+        Assert.True(await Jiaowu.Api.Modules.Examinations.Application.Queries.ExamApprovalExclusions.TaskIdsForStudent(db, firstStudent.Id)
             .ContainsAsync(task.Id));
         Assert.IsType<NoContentResult>(await controller.ReviewExamEligibility(task.Id, firstStudent.Id,
             new ExamEligibilityReviewRequest(false, "豁免"), CancellationToken.None));
         Assert.Equal(GradeExamStatus.Deferred, gradeSheet.Records.Single().ExamStatus);
         Assert.Equal(74, gradeSheet.Records.Single().TotalScore);
-        Assert.False(await Jiaowu.Api.Infrastructure.Exams.ExamApprovalExclusions.TaskIdsForStudent(db, firstStudent.Id)
+        Assert.False(await Jiaowu.Api.Modules.Examinations.Application.Queries.ExamApprovalExclusions.TaskIdsForStudent(db, firstStudent.Id)
             .ContainsAsync(task.Id));
         course.TotalHours = 6;
         thresholdSheet.Records.Single().Status = AttendanceStatus.Leave;

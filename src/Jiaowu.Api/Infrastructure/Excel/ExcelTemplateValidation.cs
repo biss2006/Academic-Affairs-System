@@ -15,8 +15,9 @@ internal static class ExcelTemplateValidation
         var isGradeSheet = name == SharedResourceText.Get("ExcelImport.Grades.Sheet");
         // Only explicitly listed import sheets are configured; exports retain their existing behavior.
         var isLabSheet = name == SharedResourceText.Get("ExcelImport.LabGrades.Sheet");
-        if (!isLabSheet && !isGradeSheet && !isAttendanceSheet && name is not ("数据导入" or "档案导入" or "课程库导入" or "账号导入" or
-            "宿舍基础数据" or "宿舍卫生成绩导入" or "体测数据" or "其他考试成绩导入" or
+        var isOtherExam = name == SharedResourceText.Get("ExcelImport.OtherExams.Sheet");
+        if (!isOtherExam && !isLabSheet && !isGradeSheet && !isAttendanceSheet && name is not ("数据导入" or "档案导入" or "课程库导入" or "账号导入" or
+            "宿舍基础数据" or "宿舍卫生成绩导入" or "体测数据" or
             "余额批量调整" or "学费名单导入")) return;
 
         void Each(string header, Action<int> apply)
@@ -54,6 +55,15 @@ internal static class ExcelTemplateValidation
         foreach (var header in headers.Where(h => h.Contains("编码") || h.Contains("学号") ||
                      h.Contains("工号") || h.Contains("电话") || h == "证件号码" ||
                      h is "房间号" or "床位号" or "登录账号")) Text(header);
+
+        if (isOtherExam)
+        {
+            Text(SharedResourceText.Get("Exports.Columns.StudentNumber"));
+            Number(SharedResourceText.Get("Exports.Columns.OtherExamScore"), 0, (double)(maximumScore ?? 1000000000m));
+            List(SharedResourceText.Get("Exports.Columns.OtherExamPassed"),
+                string.Join(",", SharedResourceText.Get("Exports.Values.Pass"), SharedResourceText.Get("Exports.Values.Fail")));
+            return;
+        }
 
         if (isLabSheet)
         {
@@ -130,8 +140,6 @@ internal static class ExcelTemplateValidation
             case "体测数据":
                 List("状态", "正常,缺测,缓测,免测"); Number("年级", int.MinValue, int.MaxValue, true);
                 foreach (var h in headers.Skip(3).Take(8)) Number(h, -1e100, 1e100); break;
-            case "其他考试成绩导入":
-                Number("成绩", 0, (double)(maximumScore ?? 1000000000m)); List("是否合格", "合格,不合格"); break;
             case "余额批量调整": Number("调整金额", -1e100, 1e100); break;
             case "学费名单导入": Number("基础学费", 0, 1e100); Number("住宿费", 0, 1e100); break;
         }

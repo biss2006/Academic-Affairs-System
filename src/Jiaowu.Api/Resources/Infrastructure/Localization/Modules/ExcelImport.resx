@@ -65,4 +65,7 @@
   <data name="ExcelImport.LabGrades.Status.Excused" xml:space="preserve"><value>请假</value></data>
   <data name="ExcelImport.LabGrades.Status.Makeup" xml:space="preserve"><value>补做</value></data>
   <data name="ExcelImport.LabGrades.Status.Exempt" xml:space="preserve"><value>免做</value></data>
+  <data name="ExcelImport.OtherExams.Sheet" xml:space="preserve"><value>其他考试成绩导入</value></data>
+  <data name="ExcelImport.OtherExams.Rows" xml:space="preserve"><value>第一行为表头，请勿修改；每行填写一名学生。</value></data>
+  <data name="ExcelImport.OtherExams.Match" xml:space="preserve"><value>学号用于自动匹配姓名、学院和班级，参加次数由系统自动计算。</value></data>
 </root>

@@ -492,4 +492,6 @@
   <data name="Exports.Columns.LabSubmission" xml:space="preserve"><value>提交物或报告地址</value></data>
   <data name="Exports.Columns.LabLate" xml:space="preserve"><value>迟交</value></data>
   <data name="Exports.Columns.LabItemComment" xml:space="preserve"><value>评分项评语：{0}</value></data>
+  <data name="Exports.Columns.OtherExamScore" xml:space="preserve"><value>成绩</value></data>
+  <data name="Exports.Columns.OtherExamPassed" xml:space="preserve"><value>是否合格</value></data>
 </root>

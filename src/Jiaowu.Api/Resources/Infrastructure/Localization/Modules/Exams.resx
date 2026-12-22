@@ -163,4 +163,14 @@
   <data name="Exams.Job.SignInEmpty" xml:space="preserve"><value>没有符合筛选条件的考试场次。</value></data>
   <data name="Exams.Job.SignInLabel" xml:space="preserve"><value>考试签到表导出</value></data>
   <data name="Exams.Job.SignInFile" xml:space="preserve"><value>考试签到表导出文件</value></data>
+  <data name="OtherExams.Messages.MaximumRequired" xml:space="preserve"><value>分数制必须填写大于 0 的满分。</value></data>
+  <data name="OtherExams.Messages.OptionsRequired" xml:space="preserve"><value>等级制必须填写等级选项。</value></data>
+  <data name="OtherExams.Messages.ScoreRange" xml:space="preserve"><value>分数必须在 0 到满分之间。</value></data>
+  <data name="OtherExams.Messages.ScorePrecision" xml:space="preserve"><value>分数最多保留两位小数。</value></data>
+  <data name="OtherExams.Messages.LevelRequired" xml:space="preserve"><value>等级制必须填写等级。</value></data>
+  <data name="OtherExams.Messages.LevelLength" xml:space="preserve"><value>等级不能超过 50 个字符。</value></data>
+  <data name="OtherExams.Messages.UnknownLevel" xml:space="preserve"><value>等级必须从该考试场次配置的等级选项中选择。</value></data>
+  <data name="OtherExams.Messages.PassRequired" xml:space="preserve"><value>合格/不合格考试必须填写结果。</value></data>
+  <data name="OtherExams.Messages.BatchChanged" xml:space="preserve"><value>考试批次或成绩发生变化，请刷新后重试。</value></data>
+  <data name="OtherExams.Messages.InvalidMetric" xml:space="preserve"><value>请选择有效的评价方式。</value></data>
 </root>

@@ -1,4 +1,4 @@
-using Jiaowu.Api.Infrastructure.Exams;
+using Jiaowu.Api.Modules.Examinations.Domain;
 
 namespace Jiaowu.Api.Tests;
 

@@ -128,6 +128,10 @@
 
 `src/Jiaowu.Api/Modules/Examinations/` 负责正式考试计划列表和详情、计划创建与删除、场次单条和批量操作，以及可用教室、监考教师和学期节次查询。计划和场次写入共用 `CommandTransaction`，提交后清理课表缓存。非管理角色只能查看已发布计划。控制器保留 HTTP 路由和角色授权。
 
+正式考试和补考的编排服务位于 `Examinations.Application.Commands`，监考候选与审批排除查询位于 `Application.Queries`，时间冲突规则位于 `Domain`。后台任务调度与签到表工作簿生成仍由基础设施负责。
+
+其他考试沿用 `/api/other-exams`。直接调用 C# 的代码从 `Jiaowu.Api.Modules.Examinations.Contracts` 引用批次和成绩请求。手工保存与 Excel 导入只合并提交的学生，保留其他成绩和已有参加次数。导入支持中英文模板，在事务外解析文件，写入时重新核对评价方式、满分和等级配置。
+
 直接引用 API 程序集的 C# 调用方请从 `Jiaowu.Api.Modules.Examinations.Contracts` 引用 `ExamPlanRequest`、`CreateExamSessionRequest`、`CreateExamSessionsBatchRequest` 和 `RemoveExamSessionsBatchRequest`。自动编排请求 `ExamAutoArrangeRequest` 也在该命名空间。正式考试和补考共用编排、发布的入队命令与任务查询，按考试类型隔离。任务与 Outbox 消息同事务写入，同一计划有发布任务时不能再提交编排。
 
 正式考试和补考的编排、发布执行器在事务内检查提交账号、锁定状态、超级管理员或教务管理员角色及计划状态。缺少提交人或权限已失效的旧任务会失败，需要管理员重新提交。业务写入与任务成功状态一起提交。系统异常由后台队列按现有上限重试，提交后清理课表缓存失败只记警告。新任务的结果和错误支持中英文切换，历史纯文本按原文显示。
