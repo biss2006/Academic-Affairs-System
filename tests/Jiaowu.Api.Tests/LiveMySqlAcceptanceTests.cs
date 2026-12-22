@@ -25,9 +25,11 @@ public sealed class LiveMySqlAcceptanceTests
     [Trait("Category", "LiveMySql")]
     public async Task Latest_migrations_apply_and_core_queries_run_on_disposable_database()
     {
+        var verifyJobs = Environment.GetEnvironmentVariable("JIAOWU_REQUIRE_JOB_INFRASTRUCTURE") == "1";
         var sourceConnection = Environment.GetEnvironmentVariable(ConnectionVariable);
         if (string.IsNullOrWhiteSpace(sourceConnection))
         {
+            Assert.False(verifyJobs, "JIAOWU_TEST_MYSQL is required for job infrastructure acceptance.");
             Assert.False(
                 string.Equals(
                     Environment.GetEnvironmentVariable(RequiredVariable),
@@ -122,6 +124,8 @@ public sealed class LiveMySqlAcceptanceTests
                 Assert.Equal(0, await db.GradeAppeals.CountAsync());
                 Assert.Equal(0, await db.NotificationDeliveries.CountAsync());
                 Assert.Equal(2, await db.TuitionCreditSnapshots.CountAsync());
+                if (verifyJobs)
+                    await LiveJobInfrastructure.VerifyAsync(db, databaseBuilder.ConnectionString);
             }
         }
         finally

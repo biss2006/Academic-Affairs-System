@@ -792,6 +792,21 @@ ClickHouseAnalytics__Password=REPLACE_WITH_A_STRONG_PASSWORD
 单 Worker 可在进程内投递，跨进程交接依靠数据库 Outbox。多实例生产环境使用相同的 RabbitMQ 队列配置。
 API 和 Worker 可分别指定遥测服务名。迁移和演示数据命令仍按原一次性流程退出。
 
+### 隔离环境的任务联调
+
+使用单独的 MySQL、Redis 和 RabbitMQ 测试实例。不要指向生产或共享服务。仅在测试进程设置以下变量。
+
+| 变量 | 用途 |
+| --- | --- |
+| `JIAOWU_REQUIRE_JOB_INFRASTRUCTURE=1` | 在现有 MySQL 验收中启用任务联调，缺少配置时测试失败 |
+| `JIAOWU_TEST_MYSQL` | 允许创建和删除随机验收库的测试连接，沿用 MySQL 验收流程 |
+| `JIAOWU_TEST_REDIS` | 单个回环 IP 的 StackExchange.Redis 测试连接 |
+| `JIAOWU_TEST_RABBITMQ` | 使用回环地址和独立测试账号的 AMQP URI，显式指定端口，使用默认虚拟主机 |
+
+执行 `dotnet test Jiaowu.slnx -c Release --filter FullyQualifiedName~LiveMySqlAcceptanceTests`。
+验收使用独立服务容器验证 Redis 标签失效、MySQL 过期租约回收、先投递再启动 RabbitMQ 消费者，以及失效账号不能发布考试计划。
+数据库、交换机和队列使用随机名称并在结束时清理，Redis 测试键使用独立前缀并自动过期。普通回归默认不连接这些服务。
+
 ### 后台任务与 RabbitMQ
 
 自动排课、课表发布和补考自动生成使用数据库 Outbox 保存任务消息。创建业务任务与
