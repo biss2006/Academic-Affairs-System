@@ -402,7 +402,7 @@ export default {
     studentDescription:
       "View the university's officially published degree award conclusion.",
     managerDescription:
-      "Use published graduation eligibility and official weighted GPA to generate award recommendations.",
+      "Preview awards using draft graduation results and the weighted GPA from official grades. Each student's published graduation result must match before release.",
     newBatch: "New award batch",
     refresh: "Refresh",
     classOf: "Class of {year}",
@@ -417,6 +417,7 @@ export default {
     published: "Published",
     reviewing: "Under review",
     minimumGpa: "Minimum average GPA {value}",
+    failed: "Background calculation failed",
     queued: "Background calculation queued",
     running: "Background calculation in progress",
     calculatedAt: "Calculated {date}",
@@ -478,7 +479,7 @@ export default {
       commentRequired: "Enter at least 5 characters for the review comment.",
       reviewSaved: "Degree review conclusion saved.",
       publishConfirm:
-        "Publishing locks award conclusions and makes them available to students.",
+        "Each student's published graduation result will be checked. Publishing locks award decisions and makes them available to students.",
       published: "Degree award results published.",
     },
   },
@@ -518,6 +519,7 @@ export default {
       "The university has not published your graduation eligibility result",
     batchYears: "Class of {graduation} · Enrolled {enrollment}",
     batchCounts: "{total} students · {eligible} eligible",
+    failed: "Background calculation failed",
     queued: "Background calculation queued",
     running: "Background calculation in progress",
     calculatedAt: "Calculated {date}",

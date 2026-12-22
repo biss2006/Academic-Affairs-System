@@ -15,6 +15,8 @@ const isPublisher = computed(() =>
 const loading = ref(false)
 const batches = ref<any[]>([])
 const selected = ref<any | null>(null)
+const calculating = computed(() => ['Queued', 'Running'].includes(selected.value?.calculationStatus))
+const calculationFailed = computed(() => selected.value?.calculationStatus === 'Failed')
 const myResult = ref<any | null>(null)
 const createDialog = ref(false)
 const reviewDialog = ref(false)
@@ -250,9 +252,11 @@ onMounted(load)
       </section>
       <section v-if="selected" class="degree-workbench" v-loading="loading">
         <header>
-          <div><span>{{ t('displayLabels.conferralRegister') }}</span><h3>{{ selected.name }}</h3><p>{{ selected.degreeName }} · {{ t('degreeAwards.minimumGpa', { value: selected.minimumGradePoint }) }} · {{ t(selected.calculationStatus === 'Queued' ? 'degreeAwards.queued' : selected.calculationStatus === 'Running' ? 'degreeAwards.running' : 'degreeAwards.calculatedAt', { date: dateText(selected.calculatedAt) }) }}</p></div>
-          <div><el-button :icon="Download" @click="openExportDialog">{{ t('degreeAwards.export') }}</el-button><template v-if="selected.status === 'Draft' && isPublisher"><el-button :icon="Refresh" @click="calculate">{{ t('degreeAwards.recalculate') }}</el-button><el-button type="danger" plain @click="removeBatch">{{ t('degreeAwards.deleteBatch') }}</el-button><el-button type="primary" :icon="Stamp" @click="publish">{{ t('degreeAwards.publishResults') }}</el-button></template><el-tag v-else type="success" effect="plain">{{ t('degreeAwards.locked') }}</el-tag></div>
+          <div><span>{{ t('displayLabels.conferralRegister') }}</span><h3>{{ selected.name }}</h3><p>{{ selected.degreeName }} · {{ t('degreeAwards.minimumGpa', { value: selected.minimumGradePoint }) }} · {{ t(calculationFailed ? 'degreeAwards.failed' : selected.calculationStatus === 'Queued' ? 'degreeAwards.queued' : selected.calculationStatus === 'Running' ? 'degreeAwards.running' : 'degreeAwards.calculatedAt', { date: dateText(selected.calculatedAt) }) }}</p></div>
+          <div><el-button :icon="Download" @click="openExportDialog">{{ t('degreeAwards.export') }}</el-button><template v-if="selected.status === 'Draft' && isPublisher"><el-button :icon="Refresh" :disabled="calculating" @click="calculate">{{ t('degreeAwards.recalculate') }}</el-button><el-button type="danger" plain :disabled="calculating" @click="removeBatch">{{ t('degreeAwards.deleteBatch') }}</el-button><el-button type="primary" :icon="Stamp" :disabled="calculating || calculationFailed" @click="publish">{{ t('degreeAwards.publishResults') }}</el-button></template><el-tag v-else-if="selected.status === 'Published'" type="success" effect="plain">{{ t('degreeAwards.locked') }}</el-tag></div>
         </header>
+        <el-alert v-if="calculationFailed" type="error" :closable="false" :title="selected.calculationError || t('degreeAwards.failed')" />
+        <el-button v-if="isPublisher && (calculating || calculationFailed)" :icon="Refresh" @click="load">{{ t('degreeAwards.refresh') }}</el-button>
         <div class="degree-summary">
           <div><span>{{ t('degreeAwards.reviewed') }}</span><b>{{ selected.resultCount }}</b></div>
           <div><span>{{ conclusionLabel('Granted') }}</span><b>{{ selected.grantedCount }}</b></div>
@@ -278,7 +282,7 @@ onMounted(load)
               <small v-if="row.thesisTitle">{{ row.thesisTitle }}</small>
             </div>
             <div class="degree-result-chip" :class="{ granted: row.conclusion === 'Granted' }"><el-icon><Check v-if="row.conclusion === 'Granted'" /><Close v-else /></el-icon><b>{{ conclusionLabel(row.conclusion) }}</b><small>{{ t(row.isOverridden ? 'degreeAwards.manualReview' : 'degreeAwards.ruleCalculation') }}</small></div>
-            <el-button v-if="selected.status === 'Draft'" link type="primary" @click="openReview(row)">{{ t('degreeAwards.manualReview') }}</el-button>
+            <el-button v-if="selected.status === 'Draft'" link type="primary" :disabled="calculating" @click="openReview(row)">{{ t('degreeAwards.manualReview') }}</el-button>
           </article>
           <el-empty v-if="!resultItems.length" :description="t('degreeAwards.emptyFiltered')" />
           <div v-if="resultCursors.length || resultHasMore" class="cursor-pager"><el-button :disabled="!resultCursors.length || loading" @click="previousResultPage">{{ t('degreeAwards.previous') }}</el-button><span>{{ t('degreeAwards.page', { value: resultPage }) }}</span><el-button type="primary" :disabled="!resultHasMore || loading" @click="nextResultPage">{{ t('degreeAwards.next') }}</el-button></div>

@@ -1,3 +1,5 @@
+using Jiaowu.Api.Modules.Graduation.Domain;
+using Jiaowu.Api.Modules.Graduation.Application;
 using Jiaowu.Api.Infrastructure.Localization;
 using System.ComponentModel.DataAnnotations;
 using Jiaowu.Api.Domain.Academic;
@@ -54,7 +56,7 @@ public sealed class AcademicPlanningController(
                 x.RequiredCourseCount,
                 x.PassedRequiredCourseCount,
                 x.FailedCourseCount,
-                x.MissingCourseNames,
+                MissingCourseNames = GraduationText.English ? x.MissingCourseNamesEn ?? x.MissingCourseNames : x.MissingCourseNames,
                 x.Conclusion,
                 x.IsOverridden,
                 x.ReviewComment,

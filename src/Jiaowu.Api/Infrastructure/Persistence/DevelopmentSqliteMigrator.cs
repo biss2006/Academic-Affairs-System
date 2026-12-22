@@ -359,6 +359,36 @@ public sealed class DevelopmentSqliteMigrator(
             degreeThesisStatements.AddRange(table.Where(x => !existing.Contains(x.Name)).Select(x => $"ALTER TABLE {x.Table} ADD COLUMN {x.Name} {x.Definition};"));
         }
         await ApplyMigrationAsync("20261212_degree_thesis_requirement", degreeThesisStatements, cancellationToken);
+        var calculationColumns = new List<string>();
+        foreach (var table in new[] { "GraduationAuditBatches", "DegreeAwardBatches" })
+        {
+            var existing = await db.Database.SqlQuery<string>($"SELECT name AS \"Value\" FROM pragma_table_info({table})").ToListAsync(cancellationToken);
+            if (!existing.Contains("CalculationRequestedByUserId"))
+                calculationColumns.Add($"ALTER TABLE {table} ADD COLUMN CalculationRequestedByUserId TEXT NULL;");
+            if (!existing.Contains("CalculationStatus"))
+                calculationColumns.Add($"ALTER TABLE {table} ADD COLUMN CalculationStatus INTEGER NOT NULL DEFAULT 0;");
+            if (!existing.Contains("CalculationError"))
+                calculationColumns.Add($"ALTER TABLE {table} ADD COLUMN CalculationError TEXT NULL;");
+        }
+        foreach (var (table, column, definition) in new[]
+        {
+            ("DegreeAwardBatches", "EnrollmentYear", "INTEGER NOT NULL DEFAULT 0"),
+            ("GraduationAuditResults", "MissingCourseNamesEn", "TEXT NULL"),
+            ("DegreeAwardResults", "ExceptionReasonEn", "TEXT NULL"),
+            ("DegreeAwardResults", "GraduationConclusionSnapshot", "INTEGER NULL")
+        })
+        {
+            var exists = await db.Database.SqlQuery<int>($"SELECT COUNT(*) AS \"Value\" FROM pragma_table_info({table}) WHERE name = {column}")
+                .AnyAsync(value => value > 0, cancellationToken);
+            if (!exists) calculationColumns.Add($"ALTER TABLE {table} ADD COLUMN {column} {definition};");
+        }
+        // Older SQLite databases predate parallel audits and still require a source row.
+        var requiresAudit = await db.Database.SqlQueryRaw<int>(
+            """SELECT "notnull" AS "Value" FROM pragma_table_info('DegreeAwardResults') WHERE name = 'GraduationAuditResultId'""")
+            .AnyAsync(value => value == 1, cancellationToken);
+        if (requiresAudit)
+            calculationColumns.Add("ALTER TABLE DegreeAwardResults ALTER COLUMN GraduationAuditResultId DROP NOT NULL;");
+        await ApplyMigrationAsync("GraduationCalculationSnapshots", calculationColumns, cancellationToken);
         await ApplyMigrationAsync(
             GraduationClearanceMigration,
             GraduationClearanceStatements,
@@ -2533,7 +2563,7 @@ public sealed class DevelopmentSqliteMigrator(
         CREATE TABLE IF NOT EXISTS "DegreeAwardResults" (
             "Id" TEXT NOT NULL CONSTRAINT "PK_DegreeAwardResults" PRIMARY KEY,
             "DegreeAwardBatchId" TEXT NOT NULL, "StudentId" TEXT NOT NULL,
-            "GraduationAuditResultId" TEXT NOT NULL, "AverageGradePoint" TEXT NOT NULL,
+            "GraduationAuditResultId" TEXT NULL, "AverageGradePoint" TEXT NOT NULL,
             "CalculatedConclusion" INTEGER NOT NULL, "Conclusion" INTEGER NOT NULL,
             "ExceptionReason" TEXT NOT NULL, "IsOverridden" INTEGER NOT NULL,
             "ReviewComment" TEXT NULL, "ReviewedAt" TEXT NULL,

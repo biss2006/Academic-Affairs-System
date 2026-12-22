@@ -361,6 +361,21 @@ public sealed class MySqlMigrationTests
         Assert.True(builder.AllowUserVariables);
     }
 
+    [Fact]
+    public void DegreePublication_TranslatesLatestPublishedAuditCheckOnMySql()
+    {
+        using var db = new AppDbContext(CreateMySqlOptions());
+        var batch = new Domain.Academic.DegreeAwardBatch
+        {
+            Name = "Degree", DegreeName = "Science", GraduationYear = 2030, EnrollmentYear = 2026
+        };
+        var sql = Modules.Graduation.Application.Commands.DegreeAwardCommands.StaleSources(db, batch).ToQueryString();
+        Assert.Contains("GraduationConclusionSnapshot", sql);
+        Assert.Contains("GraduationAuditBatches", sql);
+        Assert.Contains("ORDER BY", sql);
+        Assert.Contains("LIMIT 1", sql);
+    }
+
     private static DbContextOptions<AppDbContext> CreateMySqlOptions() =>
         new DbContextOptionsBuilder<AppDbContext>()
             .UseMySQL(

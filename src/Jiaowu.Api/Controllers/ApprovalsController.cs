@@ -1,3 +1,4 @@
+using Jiaowu.Api.Modules.Graduation.Application.Commands;
 using Jiaowu.Api.Modules.Grades.Application;
 using Jiaowu.Api.Modules.Approvals.Contracts;
 using Jiaowu.Api.Modules.Approvals.Application.Queries;
@@ -49,7 +50,7 @@ public sealed partial class ApprovalsController(
     private ApprovalPendingQueries PendingQueries => new(db, QueryScope);
     private CourseReviewCommand CourseReview => new(db, scope.Current);
 
-    private GradeModificationCommand GradeChanges => new(db, QueryScope, new GradeCorrectionPolicy(), studentAcademicStatistics);
+    private GradeModificationCommand GradeChanges => new(db, QueryScope, new GradeCorrectionPolicy(), new GraduationQueue(db), studentAcademicStatistics);
 
     [HttpGet("workflow-settings")]
     [Authorize(Roles = SystemRoles.SuperAdmin)]

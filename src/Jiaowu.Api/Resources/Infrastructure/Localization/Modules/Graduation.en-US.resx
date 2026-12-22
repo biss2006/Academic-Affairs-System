@@ -43,4 +43,13 @@
   <data name="DegreeAwards.Thesis.Status.NotPassed" xml:space="preserve"><value>Not passed</value></data>
   <data name="DegreeAwards.Thesis.Status.Passed" xml:space="preserve"><value>Passed and published</value></data>
   <data name="DegreeAwards.Thesis.Status.Archived" xml:space="preserve"><value>Passed and archived</value></data>
+  <data name="GraduationAudits.Job.Title" xml:space="preserve"><value>Graduation eligibility calculation</value></data>
+  <data name="DegreeAwards.Job.Title" xml:space="preserve"><value>Degree award calculation</value></data>
+  <data name="GraduationAudits.Job.ManagerRequired" xml:space="preserve"><value>The requester is missing or no longer authorized. An authorized administrator must resubmit the calculation.</value></data>
+  <data name="GraduationAudits.Job.RetryLimit" xml:space="preserve"><value>Calculation failed repeatedly. Check the service logs and resubmit.</value></data>
+  <data name="GraduationAudits.Job.Referenced" xml:space="preserve"><value>Degree award records still reference this batch. Check the linked results first.</value></data>
+  <data name="GraduationAudits.Batch.Changed" xml:space="preserve"><value>The batch has changed. Refresh and try again.</value></data>
+  <data name="GraduationAudits.Result.InvalidDecision" xml:space="preserve"><value>Choose a valid decision and enter a review comment of 5 to 500 characters.</value></data>
+  <data name="DegreeAwards.Messages.AuditChanged" xml:space="preserve"><value>Some students have no published graduation result or the calculation is out of date. Check publication, then recalculate and review the award results if needed.</value></data>
+  <data name="GraduationAudits.Batch.RecalculateFailed" xml:space="preserve"><value>The last calculation failed. Recalculate and review the results before publishing.</value></data>
 </root>

@@ -43,4 +43,13 @@
   <data name="DegreeAwards.Thesis.Status.NotPassed" xml:space="preserve"><value>未通过</value></data>
   <data name="DegreeAwards.Thesis.Status.Passed" xml:space="preserve"><value>通过且已发布</value></data>
   <data name="DegreeAwards.Thesis.Status.Archived" xml:space="preserve"><value>通过且已归档</value></data>
+  <data name="GraduationAudits.Job.Title" xml:space="preserve"><value>毕业资格审核计算</value></data>
+  <data name="DegreeAwards.Job.Title" xml:space="preserve"><value>学位授予审核计算</value></data>
+  <data name="GraduationAudits.Job.ManagerRequired" xml:space="preserve"><value>提交人缺失或教务管理权限已失效，请由有权限的管理员重新提交计算。</value></data>
+  <data name="GraduationAudits.Job.RetryLimit" xml:space="preserve"><value>计算多次失败，自动重试已停止。请检查服务日志后重新提交。</value></data>
+  <data name="GraduationAudits.Job.Referenced" xml:space="preserve"><value>学位审核仍引用此批次，请先核对关联结果。</value></data>
+  <data name="GraduationAudits.Batch.Changed" xml:space="preserve"><value>批次数据已变化，请刷新后重试。</value></data>
+  <data name="GraduationAudits.Result.InvalidDecision" xml:space="preserve"><value>请选择有效的结论，并填写 5 至 500 个字符的复核意见。</value></data>
+  <data name="DegreeAwards.Messages.AuditChanged" xml:space="preserve"><value>部分学生缺少已发布的毕业资格结果，或试算依据已变更。请核对毕业资格发布情况，必要时重新计算并复核学位结果。</value></data>
+  <data name="GraduationAudits.Batch.RecalculateFailed" xml:space="preserve"><value>上次计算失败，请重新计算并复核结果后再发布。</value></data>
 </root>

@@ -1,3 +1,4 @@
+using Jiaowu.Api.Modules.Graduation.Application;
 using Jiaowu.Api.Modules.Examinations.Application;
 using Jiaowu.Api.Modules.Experiments.Application;
 using Jiaowu.Api.Modules.Scheduling.Application;
@@ -396,9 +397,9 @@ public sealed class OperationsController(
                 .Select(x => new FailedBackgroundJobItem(
                     x.Id,
                     "GraduationAuditCalculation",
-                    "毕业资格审核计算",
+                    SharedResourceText.Get("GraduationAudits.Job.Title"),
                     x.Name,
-                    x.CalculationError ?? "任务失败但未记录错误详情。",
+                    GraduationText.Error(x.CalculationError) ?? SharedResourceText.Get("Operations.Publish.NoDetails"),
                     x.CreatedAt,
                     null,
                     x.CalculatedAt,
@@ -420,9 +421,9 @@ public sealed class OperationsController(
                 .Select(x => new FailedBackgroundJobItem(
                     x.Id,
                     "DegreeAwardCalculation",
-                    "学位授予审核计算",
+                    SharedResourceText.Get("DegreeAwards.Job.Title"),
                     x.Name,
-                    x.CalculationError ?? "任务失败但未记录错误详情。",
+                    GraduationText.Error(x.CalculationError) ?? SharedResourceText.Get("Operations.Publish.NoDetails"),
                     x.CreatedAt,
                     null,
                     x.CalculatedAt,

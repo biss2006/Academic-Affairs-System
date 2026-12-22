@@ -15,6 +15,8 @@ const isPublisher = computed(() =>
   auth.user?.roles.some((role) => ['SuperAdmin', 'AcademicAdmin'].includes(role)) ?? false)
 const batches = ref<any[]>([])
 const selected = ref<any | null>(null)
+const calculating = computed(() => ['Queued', 'Running'].includes(selected.value?.calculationStatus))
+const calculationFailed = computed(() => selected.value?.calculationStatus === 'Failed')
 const myResult = ref<any | null>(null)
 const loading = ref(false)
 const createDialog = ref(false)
@@ -63,10 +65,12 @@ function dateText(value?: string) {
   }).format(new Date(value))
 }
 async function load() {
+  const studentRequest = isStudent.value ? ++resultRequestId.value : undefined
   loading.value = true
   try {
     if (isStudent.value) {
-      myResult.value = (await http.get('/graduation-audits/my-result')).data
+      const { data } = await http.get('/graduation-audits/my-result')
+      if (studentRequest === resultRequestId.value) myResult.value = data
       return
     }
     const [batchResponse, collegeResponse, majorResponse, classResponse] = await Promise.all([
@@ -77,9 +81,9 @@ async function load() {
     if (batch) await selectBatch(batch.id)
     else selected.value = null
   } catch (error) {
-    ElMessage.error(apiErrorMessage(error))
+    if (studentRequest === undefined || studentRequest === resultRequestId.value) ElMessage.error(apiErrorMessage(error))
   } finally {
-    loading.value = false
+    if (studentRequest === undefined || studentRequest === resultRequestId.value) loading.value = false
   }
 }
 async function selectBatch(id: string) {
@@ -192,6 +196,11 @@ watch([keyword, conclusionFilter, grade, collegeId, majorId, administrativeClass
   filterTimer = setTimeout(() => loadBatch(), 300)
 })
 
+watch(locale, () => {
+  if (isStudent.value) void load()
+  else void loadBatch()
+})
+
 onUnmounted(() => {
   if (filterTimer) clearTimeout(filterTimer)
   resultRequestId.value++
@@ -252,18 +261,20 @@ onMounted(load)
 
       <section v-if="selected" class="graduation-workbench" v-loading="loading">
         <header>
-          <div><span>{{ t('displayLabels.auditRegister') }}</span><h3>{{ selected.name }}</h3><p>{{ t(selected.calculationStatus === 'Queued' ? 'graduationAudits.queued' : selected.calculationStatus === 'Running' ? 'graduationAudits.running' : 'graduationAudits.calculatedAt', { date: dateText(selected.calculatedAt) }) }} · {{ t('graduationAudits.ruleBasis') }}</p></div>
+          <div><span>{{ t('displayLabels.auditRegister') }}</span><h3>{{ selected.name }}</h3><p>{{ t(calculationFailed ? 'graduationAudits.failed' : selected.calculationStatus === 'Queued' ? 'graduationAudits.queued' : selected.calculationStatus === 'Running' ? 'graduationAudits.running' : 'graduationAudits.calculatedAt', { date: dateText(selected.calculatedAt) }) }} · {{ t('graduationAudits.ruleBasis') }}</p></div>
           <div>
             <el-button :icon="Download" @click="openExportDialog">{{ t('graduationAudits.export') }}</el-button>
             <GraduationRetakeGradeReminder v-if="isPublisher" :key="selected.id" :batch-id="selected.id" :batch-name="selected.name" />
             <template v-if="selected.status === 'Draft' && isPublisher">
-            <el-button :icon="Refresh" @click="calculate">{{ t('graduationAudits.recalculate') }}</el-button>
-            <el-button type="danger" plain @click="removeBatch">{{ t('graduationAudits.deleteBatch') }}</el-button>
-            <el-button type="primary" :icon="Stamp" @click="publish">{{ t('graduationAudits.publish') }}</el-button>
+            <el-button :icon="Refresh" :disabled="calculating" @click="calculate">{{ t('graduationAudits.recalculate') }}</el-button>
+            <el-button type="danger" plain :disabled="calculating" @click="removeBatch">{{ t('graduationAudits.deleteBatch') }}</el-button>
+            <el-button type="primary" :icon="Stamp" :disabled="calculating || calculationFailed" @click="publish">{{ t('graduationAudits.publish') }}</el-button>
             </template>
-            <el-tag v-else type="success" effect="plain">{{ t('graduationAudits.locked') }}</el-tag>
+            <el-tag v-else-if="selected.status === 'Published'" type="success" effect="plain">{{ t('graduationAudits.locked') }}</el-tag>
           </div>
         </header>
+        <el-alert v-if="calculationFailed" type="error" :closable="false" :title="selected.calculationError || t('graduationAudits.failed')" />
+        <el-button v-if="isPublisher && (calculating || calculationFailed)" :icon="Refresh" @click="load">{{ t('graduationAudits.refresh') }}</el-button>
 
         <div class="graduation-summary">
           <div><span>{{ t('graduationAudits.reviewedStudents') }}</span><b>{{ selected.resultCount }}</b><small>{{ t('graduationAudits.people') }}</small></div>
@@ -291,7 +302,7 @@ onMounted(load)
             <div class="credit-progress"><span>{{ t('graduationAudits.creditProgress') }}</span><b>{{ row.earnedCredits }} / {{ row.requiredCredits }}</b><el-progress :percentage="percent(row.earnedCredits, row.requiredCredits)" :show-text="false" /></div>
             <div class="course-clearance"><span>{{ t('graduationAudits.requiredCourses') }}</span><b>{{ row.passedRequiredCourseCount }} / {{ row.requiredCourseCount }}</b><small v-if="row.missingCourseNames">{{ t('graduationAudits.missing', { courses: row.missingCourseNames }) }}</small><small v-else>{{ t('graduationAudits.requirementsComplete') }}</small></div>
             <div class="graduation-conclusion" :class="{ eligible: row.conclusion === 'Eligible' }"><el-icon><Check /></el-icon><span>{{ conclusionLabel(row.conclusion) }}</span><small>{{ t(row.isOverridden ? 'graduationAudits.manualReview' : 'graduationAudits.ruleCalculation') }}</small></div>
-            <el-button v-if="selected.status === 'Draft'" link type="primary" @click="openDecision(row)">{{ t('graduationAudits.manualReview') }}</el-button>
+            <el-button v-if="selected.status === 'Draft'" link type="primary" :disabled="calculating" @click="openDecision(row)">{{ t('graduationAudits.manualReview') }}</el-button>
           </article>
           <el-empty v-if="!resultItems.length" :description="t('graduationAudits.emptyFiltered')" />
           <el-pagination

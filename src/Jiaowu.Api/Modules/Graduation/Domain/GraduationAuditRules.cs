@@ -1,6 +1,6 @@
 using Jiaowu.Api.Domain.Academic;
 
-namespace Jiaowu.Api.Infrastructure.Graduation;
+namespace Jiaowu.Api.Modules.Graduation.Domain;
 
 public static class GraduationAuditRules
 {

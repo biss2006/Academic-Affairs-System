@@ -1,3 +1,4 @@
+using Jiaowu.Api.Modules.Graduation.Contracts;
 using Jiaowu.Api.Domain.Academic;
 using Jiaowu.Api.Domain.Identity;
 using Jiaowu.Api.Domain.System;
@@ -12,7 +13,7 @@ using Microsoft.EntityFrameworkCore;
 namespace Jiaowu.Api.Modules.Approvals.Application.Commands;
 
 internal sealed class GradeModificationCommand(AppDbContext db, ApprovalQueryScope scope,
-    IGradeCorrectionPolicy policy, StudentAcademicStatisticsService? studentAcademicStatistics)
+    IGradeCorrectionPolicy policy, IGraduationRecalculation recalculation, StudentAcademicStatisticsService? studentAcademicStatistics)
 {
     private readonly ApprovalReviewWriter review = new(db, scope.Current.UserId);
 
@@ -183,50 +184,6 @@ internal sealed class GradeModificationCommand(AppDbContext db, ApprovalQuerySco
             .Where(x => x.Id == record.StudentId)
             .Select(x => x.EnrollmentYear)
             .FirstAsync(cancellationToken);
-        var graduationBatches = await db.GraduationAuditBatches
-            .Where(x => x.EnrollmentYear == enrollmentYear &&
-                x.Status == GraduationAuditBatchStatus.Draft &&
-                x.CalculationStatus != AuditCalculationStatus.Queued &&
-                x.CalculationStatus != AuditCalculationStatus.Running)
-            .ToListAsync(cancellationToken);
-        foreach (var batch in graduationBatches)
-        {
-            batch.CalculationStatus = AuditCalculationStatus.Queued;
-            batch.CalculationError = null;
-            await ResetOutboxAsync(BackgroundJobKind.GraduationAuditCalculation, batch.Id,
-                cancellationToken);
-        }
-        var degreeBatches = await db.DegreeAwardBatches
-            .Where(x => x.EnrollmentYear == enrollmentYear &&
-                x.Status == DegreeAwardBatchStatus.Draft &&
-                x.CalculationStatus != AuditCalculationStatus.Queued &&
-                x.CalculationStatus != AuditCalculationStatus.Running)
-            .ToListAsync(cancellationToken);
-        foreach (var batch in degreeBatches)
-        {
-            batch.CalculationStatus = AuditCalculationStatus.Queued;
-            batch.CalculationError = null;
-            await ResetOutboxAsync(BackgroundJobKind.DegreeAwardCalculation, batch.Id,
-                cancellationToken);
-        }
-    }
-
-    private async Task ResetOutboxAsync(
-        BackgroundJobKind kind,
-        Guid jobId,
-        CancellationToken cancellationToken)
-    {
-        var existing = await db.BackgroundJobOutboxMessages.FirstOrDefaultAsync(x =>
-            x.JobKind == kind && x.JobId == jobId, cancellationToken);
-        if (existing is null)
-        {
-            db.BackgroundJobOutboxMessages.Add(BackgroundJobOutboxMessage.Create(kind, jobId));
-            return;
-        }
-        existing.State = BackgroundJobOutboxState.Pending;
-        existing.CompletedAt = null;
-        existing.ProcessingToken = null;
-        existing.LeaseExpiresAt = null;
-        existing.LastError = null;
+        await recalculation.QueueDraftsAsync(enrollmentYear, scope.Current.UserId, cancellationToken);
     }
 }

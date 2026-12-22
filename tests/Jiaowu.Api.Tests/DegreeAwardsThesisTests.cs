@@ -40,6 +40,8 @@ public sealed class DegreeAwardsThesisTests
         db.AddRange(thesisBatch, thesis); await db.SaveChangesAsync();
         Assert.IsType<OkObjectResult>(await controller.CalculateNow(batch.Id, default));
         Assert.Equal(DegreeThesisStatus.Missing, (await Result()).ThesisStatus);
+        thesis = await db.GraduationThesisProjects.SingleAsync();
+        thesisBatch = await db.GraduationThesisBatches.SingleAsync();
         thesis.GraduationYear = 2030; thesisBatch.GraduationYear = 2030;
         thesis.Progress = ThesisProgress.ReadyToPublish; thesis.ResultPublishedAt = null;
         await db.SaveChangesAsync();
@@ -51,9 +53,11 @@ public sealed class DegreeAwardsThesisTests
         var manuscript = new ThesisManuscript { ProjectId = thesis.Id, Version = 1 };
         var round = new ThesisDefenseRound { ProjectId = thesis.Id, PanelId = panel.Id, ManuscriptId = manuscript.Id, Round = 1, Score = 80, Decision = ThesisDefenseDecision.Failed };
         db.AddRange(teacher, panel, manuscript, round);
+        thesis = await db.GraduationThesisProjects.SingleAsync();
         thesis.Progress = ThesisProgress.Published; thesis.ResultPublishedAt = DateTime.UtcNow; await db.SaveChangesAsync();
         Assert.IsType<OkObjectResult>(await controller.CalculateNow(batch.Id, default));
         Assert.Equal(DegreeThesisStatus.NotPassed, (await Result()).ThesisStatus);
+        round = await db.ThesisDefenseRounds.SingleAsync();
         round.Decision = ThesisDefenseDecision.Revise; await db.SaveChangesAsync();
         Assert.IsType<OkObjectResult>(await controller.CalculateNow(batch.Id, default));
         var snapshot = await Result();
@@ -63,6 +67,7 @@ public sealed class DegreeAwardsThesisTests
         var foreign = JsonSerializer.SerializeToElement(Assert.IsType<OkObjectResult>(await foreignController.GetBatch(batch.Id)).Value);
         Assert.Equal(0, foreign.GetProperty("Results").GetProperty("Total").GetInt32());
         Assert.IsType<NoContentResult>(await controller.Publish(batch.Id, default));
+        round = await db.ThesisDefenseRounds.SingleAsync();
         round.Score = 20; round.Decision = ThesisDefenseDecision.Failed; await db.SaveChangesAsync();
         Assert.IsType<ConflictObjectResult>(await controller.CalculateNow(batch.Id, default));
         Assert.Equal(80m, (await Result()).ThesisScore); Assert.Equal(DegreeThesisStatus.Passed, (await Result()).ThesisStatus);
@@ -70,6 +75,7 @@ public sealed class DegreeAwardsThesisTests
         using var workbook = new XLWorkbook(new MemoryStream(file.FileContents));
         Assert.Equal(80, workbook.Worksheet(1).Cell(2, 13).GetDouble());
         var archivedBatch = new DegreeAwardBatch { Name = "Archived required", DegreeName = "Engineering", GraduationYear = 2030, EnrollmentYear = 2026, MinimumGradePoint = 0, ThesisRequirement = DegreeThesisRequirement.ArchivedPassed };
+        round = await db.ThesisDefenseRounds.SingleAsync();
         round.Score = 80; round.Decision = ThesisDefenseDecision.Passed;
         db.DegreeAwardBatches.Add(archivedBatch); await db.SaveChangesAsync();
         Assert.IsType<OkObjectResult>(await controller.CalculateNow(archivedBatch.Id, default));

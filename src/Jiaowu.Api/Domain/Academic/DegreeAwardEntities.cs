@@ -13,6 +13,7 @@ public sealed class DegreeAwardBatch : EntityBase
     public DegreeAwardBatchStatus Status { get; set; } = DegreeAwardBatchStatus.Draft;
     public string? Notes { get; set; }
     public DateTime? CalculatedAt { get; set; }
+    public Guid? CalculationRequestedByUserId { get; set; }
     public AuditCalculationStatus CalculationStatus { get; set; }
     public string? CalculationError { get; set; }
     public DateTime? PublishedAt { get; set; }
@@ -25,6 +26,8 @@ public sealed class DegreeAwardResult : EntityBase
     public DegreeAwardBatch? DegreeAwardBatch { get; set; }
     public Guid StudentId { get; set; }
     public Student? Student { get; set; }
+    public GraduationAuditConclusion? GraduationConclusionSnapshot { get; set; }
+    public string? ExceptionReasonEn { get; set; }
     public Guid? GraduationAuditResultId { get; set; }
     public GraduationAuditResult? GraduationAuditResult { get; set; }
     public decimal AverageGradePoint { get; set; }

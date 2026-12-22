@@ -1,5 +1,5 @@
 using Jiaowu.Api.Domain.Academic;
-using Jiaowu.Api.Infrastructure.Graduation;
+using Jiaowu.Api.Modules.Graduation.Domain;
 
 namespace Jiaowu.Api.Tests;
 

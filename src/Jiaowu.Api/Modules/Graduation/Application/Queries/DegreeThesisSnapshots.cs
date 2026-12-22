@@ -2,7 +2,7 @@ using Jiaowu.Api.Domain.Academic;
 using Jiaowu.Api.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 
-namespace Jiaowu.Api.Infrastructure.Graduation;
+namespace Jiaowu.Api.Modules.Graduation.Application.Queries;
 
 public sealed record DegreeThesisSnapshot(Guid ProjectId, string? Title, decimal? Score, DateTime? PublishedAt, DegreeThesisStatus Status);
 

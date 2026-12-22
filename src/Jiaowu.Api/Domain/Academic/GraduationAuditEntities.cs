@@ -11,6 +11,7 @@ public sealed class GraduationAuditBatch : EntityBase
         GraduationAuditBatchStatus.Draft;
     public string? Notes { get; set; }
     public DateTime? CalculatedAt { get; set; }
+    public Guid? CalculationRequestedByUserId { get; set; }
     public AuditCalculationStatus CalculationStatus { get; set; }
     public string? CalculationError { get; set; }
     public DateTime? PublishedAt { get; set; }
@@ -31,6 +32,7 @@ public sealed class GraduationAuditResult : EntityBase
     public int RequiredCourseCount { get; set; }
     public int PassedRequiredCourseCount { get; set; }
     public int FailedCourseCount { get; set; }
+    public string? MissingCourseNamesEn { get; set; }
     public required string MissingCourseNames { get; set; }
     public GraduationAuditConclusion CalculatedConclusion { get; set; }
     public GraduationAuditConclusion Conclusion { get; set; }

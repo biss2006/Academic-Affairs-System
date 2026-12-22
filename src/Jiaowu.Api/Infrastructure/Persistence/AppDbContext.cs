@@ -1801,6 +1801,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
             entity.Property(x => x.RequiredCredits).HasPrecision(6, 2);
             entity.Property(x => x.EarnedCredits).HasPrecision(6, 2);
             entity.Property(x => x.MissingCourseNames).HasMaxLength(2000);
+            entity.Property(x => x.MissingCourseNamesEn).HasMaxLength(2000);
             entity.Property(x => x.ReviewComment).HasMaxLength(500);
             entity.HasIndex(x => new { x.GraduationAuditBatchId, x.StudentId })
                 .IsUnique();
@@ -1828,6 +1829,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
             entity.Property(x => x.ThesisScore).HasPrecision(5, 2);
             entity.Property(x => x.AverageGradePoint).HasPrecision(4, 2);
             entity.Property(x => x.ExceptionReason).HasMaxLength(500);
+            entity.Property(x => x.ExceptionReasonEn).HasMaxLength(500);
             entity.Property(x => x.ReviewComment).HasMaxLength(500);
             entity.HasIndex(x => new { x.DegreeAwardBatchId, x.StudentId }).IsUnique();
             entity.HasIndex(x => new { x.Conclusion, x.IsOverridden });

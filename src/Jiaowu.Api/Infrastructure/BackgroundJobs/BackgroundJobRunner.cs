@@ -1,3 +1,5 @@
+using Jiaowu.Api.Modules.Graduation.Application;
+using Jiaowu.Api.Modules.Graduation.Application.Commands;
 using Jiaowu.Api.Infrastructure.Notifications;
 using Jiaowu.Api.Modules.Examinations.Application;
 using System.Text.Json;
@@ -114,12 +116,12 @@ public sealed class BackgroundJobRunner(
                         .ProcessAsync(message.JobId, cancellationToken);
                     break;
                 case BackgroundJobKind.GraduationAuditCalculation:
-                    await ProcessGraduationAuditCalculationAsync(
-                        scope.ServiceProvider, message.JobId, cancellationToken);
+                    await new GraduationAuditCalculation(scope.ServiceProvider.GetRequiredService<AppDbContext>())
+                        .ProcessAsync(message.JobId, cancellationToken);
                     break;
                 case BackgroundJobKind.DegreeAwardCalculation:
-                    await ProcessDegreeAwardCalculationAsync(
-                        scope.ServiceProvider, message.JobId, cancellationToken);
+                    await new DegreeAwardCalculation(scope.ServiceProvider.GetRequiredService<AppDbContext>())
+                        .ProcessAsync(message.JobId, cancellationToken);
                     break;
                 case BackgroundJobKind.DormitoryAutomaticAllocation:
                     await ProcessDormitoryAutomaticAllocationAsync(
@@ -182,38 +184,6 @@ public sealed class BackgroundJobRunner(
                 // Expected when processing completes or the application stops.
             }
         }
-    }
-
-    private static async Task ProcessGraduationAuditCalculationAsync(
-        IServiceProvider services, Guid batchId, CancellationToken token)
-    {
-        var db = services.GetRequiredService<AppDbContext>();
-        await db.GraduationAuditBatches.Where(x => x.Id == batchId)
-            .ExecuteUpdateAsync(setters => setters
-                .SetProperty(x => x.CalculationStatus, AuditCalculationStatus.Running)
-                .SetProperty(x => x.CalculationError, (string?)null), token);
-        var controller = new GraduationAuditsController(
-            db, services.GetRequiredService<ICurrentUserDataScope>());
-        await controller.CalculateNow(batchId, token);
-        await db.GraduationAuditBatches.Where(x => x.Id == batchId)
-            .ExecuteUpdateAsync(setters => setters
-                .SetProperty(x => x.CalculationStatus, AuditCalculationStatus.Succeeded), token);
-    }
-
-    private static async Task ProcessDegreeAwardCalculationAsync(
-        IServiceProvider services, Guid batchId, CancellationToken token)
-    {
-        var db = services.GetRequiredService<AppDbContext>();
-        await db.DegreeAwardBatches.Where(x => x.Id == batchId)
-            .ExecuteUpdateAsync(setters => setters
-                .SetProperty(x => x.CalculationStatus, AuditCalculationStatus.Running)
-                .SetProperty(x => x.CalculationError, (string?)null), token);
-        var controller = new DegreeAwardsController(
-            db, services.GetRequiredService<ICurrentUserDataScope>());
-        await controller.CalculateNow(batchId, token);
-        await db.DegreeAwardBatches.Where(x => x.Id == batchId)
-            .ExecuteUpdateAsync(setters => setters
-                .SetProperty(x => x.CalculationStatus, AuditCalculationStatus.Succeeded), token);
     }
 
     private static async Task ProcessDormitoryAutomaticAllocationAsync(
@@ -436,16 +406,20 @@ public sealed class BackgroundJobRunner(
                         cancellationToken);
                 break;
             case BackgroundJobKind.GraduationAuditCalculation:
-                await db.GraduationAuditBatches.Where(x => x.Id == message.JobId)
+                await db.GraduationAuditBatches.Where(x => x.Id == message.JobId &&
+                        x.Status == GraduationAuditBatchStatus.Draft &&
+                        (x.CalculationStatus == AuditCalculationStatus.Queued || x.CalculationStatus == AuditCalculationStatus.Running))
                     .ExecuteUpdateAsync(setters => setters
                         .SetProperty(x => x.CalculationStatus, AuditCalculationStatus.Failed)
-                        .SetProperty(x => x.CalculationError, error), cancellationToken);
+                        .SetProperty(x => x.CalculationError, GraduationText.RetryLimit), cancellationToken);
                 break;
             case BackgroundJobKind.DegreeAwardCalculation:
-                await db.DegreeAwardBatches.Where(x => x.Id == message.JobId)
+                await db.DegreeAwardBatches.Where(x => x.Id == message.JobId &&
+                        x.Status == DegreeAwardBatchStatus.Draft &&
+                        (x.CalculationStatus == AuditCalculationStatus.Queued || x.CalculationStatus == AuditCalculationStatus.Running))
                     .ExecuteUpdateAsync(setters => setters
                         .SetProperty(x => x.CalculationStatus, AuditCalculationStatus.Failed)
-                        .SetProperty(x => x.CalculationError, error), cancellationToken);
+                        .SetProperty(x => x.CalculationError, GraduationText.RetryLimit), cancellationToken);
                 break;
             case BackgroundJobKind.DormitoryAutomaticAllocation:
                 await db.DormitoryAllocationBatches.Where(x => x.Id == message.JobId &&
