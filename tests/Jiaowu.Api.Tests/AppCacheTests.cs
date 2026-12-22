@@ -255,6 +255,76 @@ public sealed class AppCacheTests
         Assert.Equal(new TimeOnly(8, 45), result.Slots.Single().EndsAt);
     }
 
+    [Theory]
+    [InlineData(AppCacheProfile.Analytics, AppCacheTags.StudentAcademicStatistics)]
+    [InlineData(AppCacheProfile.PublishedTimetable, AppCacheTags.Timetables)]
+    public async Task Shared_tag_invalidation_reloads_new_readers_without_flushing_other_tags_or_environments(
+        AppCacheProfile profile, string tag)
+    {
+        var shared = new SharedDistributedCache(new MemoryDistributedCache(Options.Create(new MemoryDistributedCacheOptions())));
+        var prefix = $"tests:{Guid.NewGuid():N}";
+        await using var writer = CreateProvider(true, shared, prefix);
+        await using var peer = CreateProvider(true, shared, prefix);
+        await using var other = CreateProvider(true, shared, prefix, Environments.Staging);
+        var calls = 0;
+        Task<int> Read(ServiceProvider instance, string key, string entryTag) =>
+            instance.GetRequiredService<IAppCache>().GetOrCreateAsync(key,
+                _ => Task.FromResult(++calls), profile, [entryTag], default);
+
+        Assert.Equal(1, await Read(writer, "target", tag));
+        Assert.Equal(2, await Read(writer, "unrelated", AppCacheTags.BaseData));
+        Assert.Equal(3, await Read(other, "target", tag));
+        Assert.Equal(1, await Read(peer, "target", tag));
+        await writer.GetRequiredService<IAppCache>().RemoveByTagAsync(tag);
+
+        await using var cold = CreateProvider(true, shared, prefix);
+        await using var coldOther = CreateProvider(true, shared, prefix, Environments.Staging);
+        Assert.Equal(2, await Read(cold, "unrelated", AppCacheTags.BaseData));
+        Assert.Equal(3, await Read(coldOther, "target", tag));
+        Assert.IsType<MemoryCache>(peer.GetRequiredService<IMemoryCache>()).Compact(1);
+        Assert.Equal(4, await Read(peer, "target", tag));
+        Assert.Equal(4, await Read(cold, "target", tag));
+        Assert.Equal(4, await Read(writer, "target", tag));
+
+        // Simulate eviction of the peer's local entry after another instance has repopulated L2.
+        Assert.IsType<MemoryCache>(peer.GetRequiredService<IMemoryCache>()).Compact(1);
+        Assert.Equal(4, await Read(peer, "target", tag));
+        Assert.Equal(4, calls);
+    }
+
+    [Fact]
+    public async Task Late_timetable_fill_cannot_replace_the_generation_created_by_a_publish()
+    {
+        var shared = new SharedDistributedCache(new MemoryDistributedCache(Options.Create(new MemoryDistributedCacheOptions())));
+        var prefix = $"tests:{Guid.NewGuid():N}";
+        await using var reader = CreateProvider(true, shared, prefix);
+        await using var publisher = CreateProvider(true, shared, prefix);
+        var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var release = new TaskCompletionSource<int>(TaskCreationOptions.RunContinuationsAsynchronously);
+        Task<int> Read(ServiceProvider provider, Func<CancellationToken, Task<int>> load) =>
+            provider.GetRequiredService<IAppCache>().GetOrCreateAsync("schedule", load,
+                AppCacheProfile.PublishedTimetable, [AppCacheTags.BaseData, AppCacheTags.Timetables], default);
+
+        var previous = Read(reader, _ =>
+        {
+            started.SetResult();
+            return release.Task;
+        });
+        try
+        {
+            await started.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            await publisher.GetRequiredService<IAppCache>().RemoveByTagAsync(AppCacheTags.Timetables);
+            Assert.Equal(2, await Read(publisher, _ => Task.FromResult(2)));
+        }
+        finally
+        {
+            release.TrySetResult(1);
+        }
+        Assert.Equal(1, await previous);
+        await using var next = CreateProvider(true, shared, prefix);
+        Assert.Equal(2, await Read(next, _ => Task.FromResult(3)));
+    }
+
     [Fact]
     public async Task Analytics_json_round_trips_through_distributed_cache()
     {
@@ -308,7 +378,8 @@ public sealed class AppCacheTests
     private static ServiceProvider CreateProvider(
         bool enabled,
         IDistributedCache? distributedCache = null,
-        string? keyPrefix = null)
+        string? keyPrefix = null,
+        string environment = "Development")
     {
         var services = new ServiceCollection();
         services.AddLogging();
@@ -320,7 +391,7 @@ public sealed class AppCacheTests
             Enabled = enabled,
             KeyPrefix = keyPrefix ?? $"tests:{Guid.NewGuid():N}"
         });
-        services.AddSingleton<IHostEnvironment>(new TestHostEnvironment());
+        services.AddSingleton<IHostEnvironment>(new TestHostEnvironment { EnvironmentName = environment });
         services.AddSingleton<IAppCache, HybridAppCache>();
         return services.BuildServiceProvider();
     }

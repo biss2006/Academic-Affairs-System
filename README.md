@@ -692,6 +692,10 @@ ConnectionStrings__Redis=redis.internal:6380,user=jiaowu,password=REPLACE_ME,ssl
 `Cache__AnalyticsExpirationMinutes` 和 `Cache__AnalyticsLocalExpirationSeconds`
 调整。该类汇总采用短 TTL 控制数据新鲜度，不要求每个业务写入点同步清理缓存。
 
+共享二级缓存启用时，应用按环境和标签维护版本。各实例在本地最多缓存版本 5 秒，版本过期后首次访问需要读取共享版本。
+标签失效后，其他实例已经缓存的结果可能短暂可见。版本刷新后旧数据不再命中，并按原有效期清理。单机内存缓存不增加版本读取。
+滚动升级期间旧实例仍沿用原来的标签机制，所有实例升级完成后才能按新机制刷新。
+
 Redis 只作为可丢弃的查询缓存。缓存读取连接失败或超时时应用回源数据库，写缓存超时时直接返回已取得的结果。
 业务查询本身的异常原样向上传递。标签失效失败时记录警告，缓存可能在有效期内继续返回旧数据。普通启动和
 `/health/ready` 不依赖 Redis；可以单独检查 `/health/cache`。缓存键自动包含运行环境，

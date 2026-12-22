@@ -1,4 +1,5 @@
 using System.Runtime.ExceptionServices;
+using Microsoft.Extensions.Caching.Distributed;
 using Microsoft.Extensions.Caching.Hybrid;
 using StackExchange.Redis;
 
@@ -29,7 +30,8 @@ public sealed class HybridAppCache(
     HybridCache cache,
     AppCacheOptions options,
     IHostEnvironment environment,
-    ILogger<HybridAppCache> logger) : IAppCache
+    ILogger<HybridAppCache> logger,
+    IDistributedCache? distributedCache = null) : IAppCache
 {
     // HybridCache can share a factory failure with all waiters. Preserve its origin across requests.
     private sealed class SourceFailure(Exception cause) : Exception(null, cause)
@@ -39,6 +41,14 @@ public sealed class HybridAppCache(
 
     private static bool IsRedisFailure(Exception error) => error is RedisException or RedisTimeoutException;
 
+    // HybridCache remembers tag timestamps per process. A short-lived local copy of a
+    // shared generation lets a warm peer discover invalidations without polling on every hit.
+    private static readonly HybridCacheEntryOptions GenerationOptions = new()
+    {
+        LocalCacheExpiration = TimeSpan.FromSeconds(5),
+        Expiration = TimeSpan.FromDays(1)
+    };
+    private readonly bool shared = distributedCache is not null and not MemoryDistributedCache;
     private readonly string prefix = BuildPrefix(options.KeyPrefix, environment.EnvironmentName);
 
     public async Task<T> GetOrCreateAsync<T>(
@@ -55,8 +65,19 @@ public sealed class HybridAppCache(
         T? sourceValue = default;
         try
         {
+            var cacheKey = $"{prefix}:{key}";
+            if (shared)
+            {
+                foreach (var tag in tags.Order(StringComparer.Ordinal))
+                {
+                    var generation = await cache.GetOrCreateAsync(
+                        $"{prefix}:generation:{tag}", static _ => ValueTask.FromResult(Guid.NewGuid()),
+                        GenerationOptions, cancellationToken: cancellationToken);
+                    cacheKey += $":{generation:N}";
+                }
+            }
             return await cache.GetOrCreateAsync(
-                $"{prefix}:{key}",
+                cacheKey,
                 async token =>
                 {
                     try
@@ -100,6 +121,9 @@ public sealed class HybridAppCache(
 
         try
         {
+            if (shared)
+                await cache.SetAsync($"{prefix}:generation:{tag}", Guid.NewGuid(),
+                    GenerationOptions, cancellationToken: cancellationToken);
             await cache.RemoveByTagAsync(
                 $"{prefix}:tag:{tag}",
                 cancellationToken);
