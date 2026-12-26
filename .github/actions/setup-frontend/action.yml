@@ -1,0 +1,16 @@
+name: Set up frontend
+description: Prepare the Jiaowu frontend toolchain and dependency cache
+runs:
+  using: composite
+  steps:
+    - name: Set up pnpm
+      uses: pnpm/action-setup@v4
+      with:
+        package_json_file: web/package.json
+
+    - name: Set up Node.js
+      uses: actions/setup-node@v4
+      with:
+        node-version: "26.14.0"
+        cache: pnpm
+        cache-dependency-path: web/pnpm-lock.yaml

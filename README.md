@@ -898,7 +898,9 @@ SQLite 开发环境直接使用在线备份 API。MySQL 环境需要在服务器
 
 ### GitHub Actions
 
-- `.github/workflows/rc-acceptance.yml` 在 master 推送、向 master 提交 PR 或手动运行时验收。同一引用的新运行会取消旧运行。MySQL 8.4 镜像拉取与后端构建并行，容器仅绑定回环地址。临时库会验证迁移、学费快照与排课约束等查询，无需提供共享数据库。测试报告与发布目录最多保留 14 天。
+- `.github/workflows/rc-acceptance.yml` 在 master 推送、向 master 提交 PR 或手动运行时验收。同一引用的新运行会取消旧运行。后端回归、MySQL、Web 和 Capacitor 分别运行。浏览器测试下载 Web 构建产物，使用独立 SQLite，并检查发布目录中的前端入口。MySQL 8.4 镜像拉取与测试项目编译并行，容器仅绑定回环地址。临时库会验证迁移、学费快照与排课约束等查询，无需提供共享数据库。
+- RC 汇总检查保留原名称 `MySQL, permission, browser and package acceptance`。五项检查必须全部成功，后端或 MySQL 测试执行数为零也会失败。运行摘要列出各项状态、TRX 统计、镜像额外等待时间和可用产物链接。报告和发布目录最多保留 14 天，Web 中间产物保留 1 天。
+- `.github/workflows/build-packages.yml` 和 `sign-packages.yml` 仅供发布入口调用。前者负责版本校验、前端构建、正式流程的后端测试和六平台打包，后者使用对应环境签名、验签。工具链和缓存配置位于 `.github/actions/`。
 - `.github/workflows/publish.yml` 处理非 beta 的 `v` 前缀版本标签，程序包签名校验通过、GHCR 多架构镜像推送成功后才创建 GitHub Release。预发布标签会标记为 Prerelease。最终压缩包工作流产物保留 7 天。
 - `.github/workflows/beta.yml` 处理 `v*-beta*` 标签，仅打包签名，最终产物保留 14 天。两个流程的中间产物只保留 1 天，过期后需重新运行完整流程。
 - 标签必须使用不带构建元数据的 SemVer，例如 `v3.1.0-beta3`，去掉 `v` 后应与 `versions.props` 中后端、前端和 Swagger 版本一致。手动选择标签时沿用标签规则。手动选择分支时仅允许 master，生成 `0.0.0-dev.<运行号>` 或 `0.0.0-beta.<运行号>` 测试包，不创建 Release。手动运行 publish 仍会推送带 manual 和 SHA 标签的镜像。

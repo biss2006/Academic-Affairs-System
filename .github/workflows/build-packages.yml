@@ -1,0 +1,139 @@
+name: Build platform packages
+
+on:
+  workflow_call:
+    inputs:
+      beta:
+        type: boolean
+        required: true
+    outputs:
+      version:
+        value: ${{ jobs.prepare.outputs.version }}
+
+permissions:
+  contents: read
+
+jobs:
+  prepare:
+    name: Resolve package version
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      version: ${{ steps.package.outputs.version }}
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Determine package version
+        id: package
+        env:
+          CHANNEL: ${{ inputs.beta && 'beta' || 'dev' }}
+        run: |
+          version=$(python3 .github/scripts/package-version.py "$CHANNEL")
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+  frontend:
+    name: Build frontend
+    needs: prepare
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: ./.github/actions/setup-frontend
+
+      - name: Build Vue application
+        working-directory: web
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm run build
+
+      - name: Upload frontend build
+        uses: actions/upload-artifact@v4
+        with:
+          name: frontend-wwwroot
+          path: src/Jiaowu.Api/wwwroot
+          retention-days: 1
+          if-no-files-found: error
+
+  test:
+    if: ${{ !inputs.beta }}
+    name: Run backend tests
+    needs: prepare
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    permissions:
+      contents: read
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - uses: ./.github/actions/setup-backend
+
+      - name: Install Chinese PDF font for backend tests
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes fonts-noto-cjk
+
+      - name: Run backend tests
+        run: dotnet test Jiaowu.slnx --configuration Release
+
+  package:
+    name: Build ${{ matrix.runtime }} package
+    needs: [prepare, frontend, test]
+    # Only beta builds intentionally skip the regression suite.
+    if: >-
+      !cancelled() && needs.prepare.result == 'success' && needs.frontend.result == 'success' &&
+      ((inputs.beta && needs.test.result == 'skipped') || (!inputs.beta && needs.test.result == 'success'))
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        runtime:
+          - win-x64
+          - win-arm64
+          - linux-x64
+          - linux-arm64
+          - osx-x64
+          - osx-arm64
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - uses: ./.github/actions/setup-backend
+
+      - name: Download frontend build
+        uses: actions/download-artifact@v4
+        with:
+          name: frontend-wwwroot
+          path: src/Jiaowu.Api/wwwroot
+
+      - name: Build platform package
+        shell: bash
+        env:
+          PACKAGE_VERSION: ${{ needs.prepare.outputs.version }}
+          RUNTIME: ${{ matrix.runtime }}
+        run: |
+          bash ./scripts/publish-platform-packages.sh build \
+            "$PACKAGE_VERSION" \
+            "$RUNTIME" \
+            "artifacts/packages"
+
+      - name: Upload platform package
+        uses: actions/upload-artifact@v4
+        with:
+          name: package-${{ matrix.runtime }}
+          path: artifacts/packages/*
+          compression-level: 0
+          retention-days: 1
+          if-no-files-found: error

@@ -1,0 +1,77 @@
+name: Sign platform packages
+
+on:
+  workflow_call:
+    inputs:
+      beta:
+        type: boolean
+        required: true
+      version:
+        type: string
+        required: true
+    secrets:
+      PACKAGE_SIGNING_PRIVATE_KEY_BASE64:
+        required: false
+
+permissions:
+  contents: read
+
+jobs:
+  finalize:
+    name: Sign and verify packages
+    timeout-minutes: 10
+    environment: ${{ inputs.beta && 'beta' || 'production' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Download platform packages
+        uses: actions/download-artifact@v4
+        with:
+          pattern: package-*
+          path: artifacts/packages
+          merge-multiple: true
+
+      - name: Finalize platform packages
+        shell: bash
+        env:
+          PACKAGE_VERSION: ${{ inputs.version }}
+          PUBLIC_KEY: ${{ vars.PACKAGE_SIGNING_PUBLIC_KEY_BASE64 }}
+          PACKAGE_SIGNING_PRIVATE_KEY_BASE64: ${{ secrets.PACKAGE_SIGNING_PRIVATE_KEY_BASE64 }}
+        run: |
+          set -euo pipefail
+          umask 077
+          signing_key="$RUNNER_TEMP/jiaowu-package-signing-key.pem"
+          trap 'rm -f "$signing_key"' EXIT
+          if [[ -z "${PACKAGE_SIGNING_PRIVATE_KEY_BASE64:-}" ]]; then
+            echo "Configure the PACKAGE_SIGNING_PRIVATE_KEY_BASE64 GitHub Actions secret before publishing packages." >&2
+            exit 2
+          fi
+          printf '%s' "$PACKAGE_SIGNING_PRIVATE_KEY_BASE64" | base64 --decode > "$signing_key"
+          unset PACKAGE_SIGNING_PRIVATE_KEY_BASE64
+          export JIAOWU_PACKAGE_SIGNING_KEY="$signing_key"
+          bash ./scripts/publish-platform-packages.sh finalize \
+            "$PACKAGE_VERSION" \
+            "artifacts/packages"
+
+          public_key="$RUNNER_TEMP/jiaowu-package-public.pem"
+          if [[ -n "$PUBLIC_KEY" ]]; then
+            printf '%s' "$PUBLIC_KEY" | base64 --decode > "$public_key"
+          else
+            echo "::warning::No pinned public key configured. Checking signature consistency only."
+            openssl pkey -in "$signing_key" -pubout -out "$public_key"
+          fi
+          bash ./scripts/verify-platform-packages.sh artifacts/packages "$public_key"
+
+      - name: Upload platform packages as workflow artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: jiaowu-${{ inputs.version }}-packages
+          path: artifacts/packages/*
+          compression-level: 0
+          retention-days: ${{ inputs.beta && 14 || 7 }}
+          if-no-files-found: error

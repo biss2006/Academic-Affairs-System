@@ -11,64 +11,79 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
+permissions:
+  contents: read
+
 jobs:
-  acceptance:
-    name: MySQL, permission, browser and package acceptance
+  backend:
+    name: Backend and permission matrix
     runs-on: ubuntu-latest
-    permissions:
-      contents: read
-    timeout-minutes: 120
+    timeout-minutes: 40
+    outputs:
+      report: ${{ steps.upload.outputs.artifact-url }}
+      counts: ${{ steps.counts.outputs.counts }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup-backend
+
+      - name: Install Chinese PDF font
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes fonts-noto-cjk
+
+      - name: Build solution
+        run: dotnet build Jiaowu.slnx --configuration Release
+
+      - name: Run backend regression and permission matrix
+        run: >-
+          dotnet test Jiaowu.slnx --configuration Release --no-build --no-restore
+          --filter "Category!=LiveMySql"
+          --logger "trx;LogFilePrefix=backend" --results-directory artifacts/test-results
+
+      - name: Check executed test counts
+        id: counts
+        if: always()
+        run: python3 .github/scripts/test-counts.py
+
+      - name: Upload test results
+        id: upload
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: rc-${{ github.job }}-${{ github.run_attempt }}
+          path: artifacts/test-results/*.trx
+          retention-days: 14
+          if-no-files-found: error
+
+  mysql:
+    name: MySQL 8.4 migrations and queries
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    outputs:
+      report: ${{ steps.upload.outputs.artifact-url }}
+      counts: ${{ steps.counts.outputs.counts }}
+      wait_seconds: ${{ steps.prepare.outputs.wait_seconds }}
     env:
       MYSQL_CONTAINER: jiaowu-rc-${{ github.run_id }}-${{ github.run_attempt }}
       MYSQL_ROOT_PASSWORD: rc-acceptance-password
 
     steps:
-      - name: Check out repository
-        uses: actions/checkout@v4
-
-      - name: Initialize CaptchaKit submodule
-        run: git submodule update --init --recursive packages/CaptchaKit
-
-      - name: Set up .NET
-        uses: actions/setup-dotnet@v4
-        with:
-          global-json-file: global.json
-
-      - name: Cache NuGet packages
-        uses: actions/cache@v4
-        with:
-          path: ~/.nuget/packages
-          key: nuget-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('**/*.csproj', '**/*.props', '**/*.targets', 'global.json', 'dotnet-tools.json', '**/NuGet.config') }}
-          restore-keys: |
-            nuget-${{ runner.os }}-${{ runner.arch }}-
-
-      - name: Set up pnpm
-        uses: pnpm/action-setup@v4
-        with:
-          package_json_file: web/package.json
-
-      - name: Set up Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: "26.14.0"
-          cache: pnpm
-          cache-dependency-path: web/pnpm-lock.yaml
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup-backend
 
       - name: Prepare MySQL 8.4 alongside backend build
+        id: prepare
         shell: bash
         run: |
           set -euo pipefail
           timeout 8m docker pull mysql:8.4 &
           mysql_pid=$!
           trap 'kill "$mysql_pid" 2>/dev/null || true' EXIT
-          sudo apt-get update
-          sudo apt-get install --yes fonts-noto-cjk
           dotnet tool restore
-          dotnet restore Jiaowu.slnx
-          dotnet build Jiaowu.slnx --configuration Release --no-restore
+          dotnet build tests/Jiaowu.Api.Tests --configuration Release
           wait_start=$SECONDS
           wait "$mysql_pid"
-          echo "Additional wait for MySQL pull: $((SECONDS - wait_start))s" >> "$GITHUB_STEP_SUMMARY"
+          echo "wait_seconds=$((SECONDS - wait_start))" >> "$GITHUB_OUTPUT"
           trap - EXIT
           docker run --detach --name "$MYSQL_CONTAINER" \
             --env MYSQL_ROOT_PASSWORD --env MYSQL_ROOT_HOST=% \
@@ -80,12 +95,6 @@ jobs:
           args=(--project src/Jiaowu.Api --startup-project src/Jiaowu.Api --configuration Release --no-build)
           dotnet ef migrations list "${args[@]}" --no-connect
           dotnet ef migrations has-pending-model-changes "${args[@]}"
-
-      - name: Run backend regression and permission matrix
-        run: >-
-          dotnet test Jiaowu.slnx --configuration Release --no-build --no-restore
-          --filter "Category!=LiveMySql"
-          --logger "trx;LogFilePrefix=backend" --results-directory artifacts/test-results
 
       - name: Wait for MySQL TCP readiness
         shell: bash
@@ -112,17 +121,85 @@ jobs:
             docker rm --force --volumes "$MYSQL_CONTAINER"
           fi
 
-      - name: Install and audit frontend dependencies
-        working-directory: web
-        run: |
-          pnpm install --frozen-lockfile --ignore-scripts
-          pnpm audit --audit-level=moderate
+      - name: Check executed test counts
+        id: counts
+        if: always()
+        run: python3 .github/scripts/test-counts.py
 
-      - name: Build web and Capacitor frontends
+      - name: Upload test results
+        id: upload
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: rc-${{ github.job }}-${{ github.run_attempt }}
+          path: artifacts/test-results/*.trx
+          retention-days: 14
+          if-no-files-found: error
+
+  frontend:
+    name: Dependency audit and web build
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup-frontend
+      - name: Install frontend dependencies
         working-directory: web
-        run: |
-          pnpm run build
-          pnpm run build:capacitor
+        run: pnpm install --frozen-lockfile --ignore-scripts
+
+      - name: Audit dependencies
+        working-directory: web
+        run: pnpm audit --audit-level=moderate
+
+      - name: Build Vue application
+        working-directory: web
+        run: pnpm run build
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rc-wwwroot
+          path: src/Jiaowu.Api/wwwroot
+          retention-days: 1
+          if-no-files-found: error
+
+  capacitor:
+    name: Capacitor build
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup-frontend
+      - name: Install frontend dependencies
+        working-directory: web
+        run: pnpm install --frozen-lockfile --ignore-scripts
+
+      - name: Build Capacitor application
+        working-directory: web
+        run: pnpm run build:capacitor
+
+  e2e:
+    name: Browser tests and publish check
+    needs: frontend
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    outputs:
+      report: ${{ steps.browser.outputs.artifact-url }}
+      package: ${{ steps.publish.outputs.artifact-url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup-frontend
+      - name: Install frontend dependencies
+        working-directory: web
+        run: pnpm install --frozen-lockfile --ignore-scripts
+
+      - uses: ./.github/actions/setup-backend
+      - uses: actions/download-artifact@v4
+        with:
+          name: rc-wwwroot
+          path: src/Jiaowu.Api/wwwroot
+
+      - name: Build API for Playwright
+        run: dotnet build src/Jiaowu.Api --configuration Release
 
       - name: Install Playwright Chromium
         working-directory: web
@@ -132,39 +209,78 @@ jobs:
         working-directory: web
         run: pnpm run test:e2e
 
-      - name: Publish artifact
+      - name: Publish API with tested web assets
         run: |
-          dotnet publish src/Jiaowu.Api/Jiaowu.Api.csproj --configuration Release --no-restore --output artifacts/publish -p:BuildFrontendOnPublish=false
+          dotnet publish src/Jiaowu.Api --configuration Release --no-build --output artifacts/publish -p:BuildFrontendOnPublish=false
+          test -s artifacts/publish/wwwroot/index.html
+          cmp src/Jiaowu.Api/wwwroot/index.html artifacts/publish/wwwroot/index.html
 
-      - name: Write retained acceptance report
-        if: always()
-        shell: bash
-        run: |
-          mkdir -p artifacts/rc-acceptance
-          cat > artifacts/rc-acceptance/report.md <<EOF
-          # Jiaowu RC acceptance
+      - name: Upload publish output
+        id: publish
+        uses: actions/upload-artifact@v4
+        with:
+          name: rc-publish-${{ github.run_attempt }}
+          path: artifacts/publish
+          retention-days: 14
+          if-no-files-found: error
 
-          - Workflow: ${GITHUB_WORKFLOW}
-          - Run: ${GITHUB_RUN_NUMBER}
-          - Commit: ${GITHUB_SHA}
-          - Result: ${JOB_STATUS}
-          - Available reports and build outputs:
-          $(find artifacts/test-results web/playwright-report web/test-results artifacts/publish -maxdepth 0 -type d -print 2>/dev/null | sed 's/^/  - /')
-          EOF
-          cat artifacts/rc-acceptance/report.md >> "$GITHUB_STEP_SUMMARY"
-        env:
-          JOB_STATUS: ${{ job.status }}
-
-      - name: Upload acceptance evidence
+      - name: Upload browser evidence
+        id: browser
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: rc-acceptance-${{ github.run_number }}
+          name: rc-browser-${{ github.run_attempt }}
           path: |
-            artifacts/test-results
-            artifacts/rc-acceptance
-            artifacts/publish
             web/playwright-report
             web/test-results
           retention-days: 14
           if-no-files-found: error
+
+  acceptance:
+    # Preserve the existing required check name across the job split.
+    name: MySQL, permission, browser and package acceptance
+    needs: [backend, mysql, frontend, capacitor, e2e]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Summarize acceptance
+        env:
+          RESULTS: ${{ toJSON(needs) }}
+        run: |
+          python3 - <<'PY'
+          import json, os
+          from pathlib import Path
+
+          jobs = json.loads(os.environ["RESULTS"])
+          rows = [
+              "# Jiaowu RC acceptance",
+              "",
+              f"Run {os.environ['GITHUB_RUN_NUMBER']} · attempt {os.environ['GITHUB_RUN_ATTEMPT']} · {os.environ['GITHUB_SHA']}",
+              "",
+              "| Job | Result | Tests (passed / failed / skipped) | Evidence |",
+              "| --- | --- | --- | --- |",
+          ]
+          for name, job in jobs.items():
+              outputs = job.get("outputs") or {}
+              links = [f"[{key}]({outputs[key]})" for key in ("report", "package") if outputs.get(key)]
+              rows.append(f"| {name} | {job['result']} | {outputs.get('counts') or '—'} | {' · '.join(links) or '—'} |")
+          wait = (jobs["mysql"].get("outputs") or {}).get("wait_seconds")
+          if wait:
+              rows.extend(["", f"Additional wait for MySQL pull after compilation: {wait}s"])
+          Path("report.md").write_text("\n".join(rows) + "\n", encoding="utf-8")
+          PY
+          cat report.md >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rc-acceptance-${{ github.run_number }}-${{ github.run_attempt }}
+          path: report.md
+          retention-days: 14
+          if-no-files-found: error
+
+      - name: Require all checks to pass
+        if: >-
+          always() && (needs.backend.result != 'success' || needs.mysql.result != 'success' ||
+          needs.frontend.result != 'success' || needs.capacitor.result != 'success' || needs.e2e.result != 'success')
+        run: exit 1

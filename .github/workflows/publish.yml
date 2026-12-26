@@ -14,226 +14,28 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: false
 
+permissions:
+  contents: read
+
 jobs:
-  prepare:
-    name: Resolve package version
+  build:
     if: github.ref == 'refs/heads/master' || (github.ref_type == 'tag' && !contains(github.ref_name, '-beta'))
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    permissions:
-      contents: read
-    outputs:
-      version: ${{ steps.package.outputs.version }}
-
-    steps:
-      - name: Check out repository
-        uses: actions/checkout@v4
-
-      - name: Determine package version
-        id: package
-        run: |
-          version=$(python3 .github/scripts/package-version.py dev)
-          echo "version=$version" >> "$GITHUB_OUTPUT"
-
-  frontend:
-    name: Build frontend
-    needs: prepare
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    permissions:
-      contents: read
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: Set up pnpm
-        uses: pnpm/action-setup@v4
-        with:
-          package_json_file: web/package.json
-
-      - name: Set up Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: "26.14.0"
-          cache: pnpm
-          cache-dependency-path: web/pnpm-lock.yaml
-
-      - name: Build Vue application
-        working-directory: web
-        run: |
-          pnpm install --frozen-lockfile
-          pnpm run build
-
-      - name: Upload frontend build
-        uses: actions/upload-artifact@v4
-        with:
-          name: frontend-wwwroot
-          path: src/Jiaowu.Api/wwwroot
-          retention-days: 1
-          if-no-files-found: error
-
-  test:
-    name: Run backend tests
-    needs: prepare
-    runs-on: ubuntu-latest
-    timeout-minutes: 40
-    permissions:
-      contents: read
-
-    steps:
-      - name: Check out repository
-        uses: actions/checkout@v4
-
-      - name: Initialize CaptchaKit submodule
-        run: git submodule update --init --recursive packages/CaptchaKit
-
-      - name: Set up .NET
-        uses: actions/setup-dotnet@v4
-        with:
-          global-json-file: global.json
-
-      - name: Cache NuGet packages
-        uses: actions/cache@v4
-        with:
-          path: ~/.nuget/packages
-          key: nuget-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('**/*.csproj', '**/*.props', '**/*.targets', 'global.json', 'dotnet-tools.json', '**/NuGet.config') }}
-          restore-keys: |
-            nuget-${{ runner.os }}-${{ runner.arch }}-
-
-      - name: Install Chinese PDF font for backend tests
-        run: |
-          sudo apt-get update
-          sudo apt-get install --yes fonts-noto-cjk
-
-      - name: Run backend tests
-        run: dotnet test Jiaowu.slnx --configuration Release
-
-  package:
-    name: Build ${{ matrix.runtime }} package
-    needs: [prepare, frontend, test]
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-    timeout-minutes: 25
-    strategy:
-      fail-fast: false
-      matrix:
-        runtime:
-          - win-x64
-          - win-arm64
-          - linux-x64
-          - linux-arm64
-          - osx-x64
-          - osx-arm64
-
-    steps:
-      - name: Check out repository
-        uses: actions/checkout@v4
-
-      - name: Initialize CaptchaKit submodule
-        run: git submodule update --init --recursive packages/CaptchaKit
-
-      - name: Set up .NET
-        uses: actions/setup-dotnet@v4
-        with:
-          global-json-file: global.json
-
-      - name: Cache NuGet packages
-        uses: actions/cache@v4
-        with:
-          path: ~/.nuget/packages
-          key: nuget-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('**/*.csproj', '**/*.props', '**/*.targets', 'global.json', 'dotnet-tools.json', '**/NuGet.config') }}
-          restore-keys: |
-            nuget-${{ runner.os }}-${{ runner.arch }}-
-
-      - name: Download frontend build
-        uses: actions/download-artifact@v4
-        with:
-          name: frontend-wwwroot
-          path: src/Jiaowu.Api/wwwroot
-
-      - name: Build platform package
-        shell: bash
-        env:
-          PACKAGE_VERSION: ${{ needs.prepare.outputs.version }}
-          RUNTIME: ${{ matrix.runtime }}
-        run: |
-          bash ./scripts/publish-platform-packages.sh build \
-            "$PACKAGE_VERSION" \
-            "$RUNTIME" \
-            "artifacts/packages"
-
-      - name: Upload platform package
-        uses: actions/upload-artifact@v4
-        with:
-          name: package-${{ matrix.runtime }}
-          path: artifacts/packages/*
-          compression-level: 0
-          retention-days: 1
-          if-no-files-found: error
+    uses: ./.github/workflows/build-packages.yml
+    with:
+      beta: false
 
   finalize:
-    name: Sign and verify packages
-    needs: [prepare, package]
-    timeout-minutes: 10
-    environment: production
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-
-    steps:
-      - name: Check out repository
-        uses: actions/checkout@v4
-
-      - name: Download platform packages
-        uses: actions/download-artifact@v4
-        with:
-          pattern: package-*
-          path: artifacts/packages
-          merge-multiple: true
-
-      - name: Finalize platform packages
-        shell: bash
-        env:
-          PACKAGE_VERSION: ${{ needs.prepare.outputs.version }}
-          PUBLIC_KEY: ${{ vars.PACKAGE_SIGNING_PUBLIC_KEY_BASE64 }}
-          PACKAGE_SIGNING_PRIVATE_KEY_BASE64: ${{ secrets.PACKAGE_SIGNING_PRIVATE_KEY_BASE64 }}
-        run: |
-          set -euo pipefail
-          umask 077
-          signing_key="$RUNNER_TEMP/jiaowu-package-signing-key.pem"
-          trap 'rm -f "$signing_key"' EXIT
-          if [[ -z "${PACKAGE_SIGNING_PRIVATE_KEY_BASE64:-}" ]]; then
-            echo "Configure the PACKAGE_SIGNING_PRIVATE_KEY_BASE64 GitHub Actions secret before publishing packages." >&2
-            exit 2
-          fi
-          printf '%s' "$PACKAGE_SIGNING_PRIVATE_KEY_BASE64" | base64 --decode > "$signing_key"
-          unset PACKAGE_SIGNING_PRIVATE_KEY_BASE64
-          export JIAOWU_PACKAGE_SIGNING_KEY="$signing_key"
-          bash ./scripts/publish-platform-packages.sh finalize \
-            "$PACKAGE_VERSION" \
-            "artifacts/packages"
-
-          public_key="$RUNNER_TEMP/jiaowu-package-public.pem"
-          if [[ -n "$PUBLIC_KEY" ]]; then
-            printf '%s' "$PUBLIC_KEY" | base64 --decode > "$public_key"
-          else
-            echo "::warning::No pinned public key configured. Checking signature consistency only."
-            openssl pkey -in "$signing_key" -pubout -out "$public_key"
-          fi
-          bash ./scripts/verify-platform-packages.sh artifacts/packages "$public_key"
-
-      - name: Upload platform packages as workflow artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: jiaowu-${{ needs.prepare.outputs.version }}-packages
-          path: artifacts/packages/*
-          compression-level: 0
-          retention-days: 7
-          if-no-files-found: error
+    needs: build
+    uses: ./.github/workflows/sign-packages.yml
+    with:
+      beta: false
+      version: ${{ needs.build.outputs.version }}
+    secrets:
+      PACKAGE_SIGNING_PRIVATE_KEY_BASE64: ${{ secrets.PACKAGE_SIGNING_PRIVATE_KEY_BASE64 }}
 
   release:
     name: Publish GitHub release
-    needs: [prepare, finalize, image]
+    needs: [build, finalize, image]
     if: github.ref_type == 'tag'
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -243,7 +45,7 @@ jobs:
       - name: Download signed packages
         uses: actions/download-artifact@v4
         with:
-          name: jiaowu-${{ needs.prepare.outputs.version }}-packages
+          name: jiaowu-${{ needs.build.outputs.version }}-packages
           path: artifacts/packages
 
       - name: Detect release type
@@ -280,7 +82,7 @@ jobs:
             Docker 多架构镜像（linux/amd64、linux/arm64）：
 
             ```text
-            docker pull ${{ env.IMAGE_NAME }}:${{ needs.prepare.outputs.version }}
+            docker pull ${{ env.IMAGE_NAME }}:${{ needs.build.outputs.version }}
             ```
 
   image:

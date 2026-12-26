@@ -1,0 +1,21 @@
+name: Set up backend
+description: Prepare the Jiaowu backend toolchain and dependency cache
+runs:
+  using: composite
+  steps:
+    - name: Initialize CaptchaKit submodule
+      shell: bash
+      run: git submodule update --init --recursive packages/CaptchaKit
+
+    - name: Set up .NET
+      uses: actions/setup-dotnet@v4
+      with:
+        global-json-file: global.json
+
+    - name: Cache NuGet packages
+      uses: actions/cache@v4
+      with:
+        path: ~/.nuget/packages
+        key: nuget-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('**/*.csproj', '**/*.props', '**/*.targets', 'global.json', 'dotnet-tools.json', '**/NuGet.config') }}
+        restore-keys: |
+          nuget-${{ runner.os }}-${{ runner.arch }}-
