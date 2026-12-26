@@ -1,13 +1,17 @@
-import { readdirSync, readFileSync } from 'node:fs'
+import { globSync, readFileSync } from 'node:fs'
 import { parse } from '@vue/compiler-sfc'
 import ts from 'typescript'
 
-const views = new URL('../src/views/', import.meta.url)
+const src = new URL('../src/', import.meta.url)
+const views = globSync(['views/*.vue', 'modules/*/views/*.vue'], { cwd: src })
+  .map(path => path.replaceAll('\\', '/'))
+  .sort()
 const hasHan = /\p{Script=Han}/u
 const rows = []
 
-for (const name of readdirSync(views).filter((file) => file.endsWith('.vue')).sort()) {
-  const source = readFileSync(new URL(name, views), 'utf8')
+for (const path of views) {
+  const name = path.split('/').at(-1)
+  const source = readFileSync(new URL(path, src), 'utf8')
   const { descriptor, errors } = parse(source, { filename: name })
   if (errors.length) throw new Error(`${name}: ${errors.join(', ')}`)
   const template = (descriptor.template?.content ?? '').replace(/<!--[\s\S]*?-->/g, '')
@@ -27,12 +31,12 @@ for (const name of readdirSync(views).filter((file) => file.endsWith('.vue')).so
     visit(file)
   }
   const status = templateLines ? '模板待核对' : scriptLines.size ? '模板未检出，脚本待核对' : '未检出中文，待验收'
-  rows.push({ name, templateLines, scriptLines: scriptLines.size, status })
+  rows.push({ path, name, templateLines, scriptLines: scriptLines.size, status })
 }
 
 const count = (status) => rows.filter((row) => row.status === status).length
 console.log('# 前端页面 i18n 进度\n')
-console.log('此表按 `web/src/views` 下的 Vue 页面文件整理，是静态扫描快照，不代表完整翻译或验收。')
+console.log('此表按 `web/src/views` 和 `web/src/modules/*/views` 下的 Vue 页面文件整理，是静态扫描快照，不代表完整翻译或验收。')
 console.log('使用 `cd web && node scripts/i18n-progress.mjs` 可重新生成表格；更新此文件时同时核对实际界面和相关接口。\n')
 console.log('此前检出中文的 22 个页面的保留项和核对结论见 [页面中文字符串核对记录](i18n-page-review)。\n')
 console.log(`共 ${rows.length} 个页面：模板仍检出中文 ${count('模板待核对')} 个；模板未检出、脚本字符串仍需核对 ${count('模板未检出，脚本待核对')} 个；模板与脚本字符串均未检出 ${count('未检出中文，待验收')} 个。\n`)
@@ -42,4 +46,4 @@ console.log('- 零并不证明页面已完成：共享组件、服务端返回�
 console.log('- 按页面逐个核对并翻译；若该页面实际显示的固定文案由后端生成，再定位对应接口和消费者，兼顾兼容性后修改。用户数据、持久化值和协议标识不得直接翻译。\n')
 console.log('| 页面文件 | 状态 | 模板中文行 | 脚本中文字符串行 |')
 console.log('| --- | --- | ---: | ---: |')
-for (const row of rows) console.log(`| [${row.name}](https://git.biss.click/biss/Academic-Affairs-System/src/branch/master/web/src/views/${row.name}) | ${row.status} | ${row.templateLines} | ${row.scriptLines} |`)
+for (const row of rows) console.log(`| [${row.name}](https://git.biss.click/biss/Academic-Affairs-System/src/branch/master/web/src/${row.path}) | ${row.status} | ${row.templateLines} | ${row.scriptLines} |`)
