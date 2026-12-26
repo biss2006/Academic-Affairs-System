@@ -1,5 +1,9 @@
 <script setup lang="ts">
 import AssessmentResults from "../components/AssessmentResults.vue";
+import AssessmentSchemes from "../components/AssessmentSchemes.vue";
+import DeclarationReview from "../components/DeclarationReview.vue";
+import type { AssessmentScheme, PendingDeclaration } from "../types/assessment";
+import { declarationStatus } from "../declarationStatus";
 import ScheduleDialog from "../components/ScheduleDialog.vue";
 import { enumCode, scheduleType, lockStatus, allDimensionsLocked, scheduleNodeFields } from "../schedule";
 import { safe } from "../api/safe";
@@ -63,10 +67,10 @@ watch(() => route.query.tab, (tab) => {
 }, { immediate: true });
 const loading = ref(false);
 const saving = ref(false);
-const schemes = ref<any[]>([]);
+const schemes = ref<AssessmentScheme[]>([]);
 const batches = ref<any[]>([]);
 const terms = ref<any[]>([]);
-const pending = ref<any[]>([]);
+const pending = ref<PendingDeclaration[]>([]);
 const pendingTotal = ref(0);
 const pendingPage = ref(1);
 const pendingKeyword = ref("");
@@ -78,23 +82,12 @@ const myResults = ref<any[]>([]);
 const myLiveResults = ref<any[]>([]);
 const myDeclarations = ref<any[]>([]);
 const resultPanel = ref<InstanceType<typeof AssessmentResults>>();
-const schemeDialog = ref(false);
-const editingSchemeId = ref("");
 const batchDialog = ref(false);
 const scheduleEditor = ref<InstanceType<typeof ScheduleDialog>>();
 const declarationDialog = ref(false);
 const declarationAttachments = ref<File[]>([]);
 const editingDeclarationId = ref("");
 const appealDialog = ref(false);
-const reviewTarget = ref<any>();
-
-const sourceOptions = computed(() => [
-  { value: 1, label: t("assessmentScript.academicPerformance") },
-  { value: 2, label: t("assessmentScript.physicalFitness") },
-  { value: 3, label: t("assessmentScript.dormitoryHygiene") },
-  { value: 4, label: t("assessmentScript.attendance") },
-  { value: 5, label: t("assessmentScript.evidenceSubmission") },
-]);
 const batchStatusLabels = computed<Record<string | number, string>>(() => ({
   1: t("assessmentScript.draft"),
   2: t("assessmentScript.collectingEvidence"),
@@ -139,96 +132,6 @@ const calculationStatus = (v: any) =>
     Succeeded: 3,
     Failed: 4,
   });
-const declarationStatus = (v: any) =>
-  enumCode(v, {
-    Draft: 1,
-    Submitted: 2,
-    CounselorApproved: 3,
-    Approved: 4,
-    Rejected: 5,
-    Withdrawn: 6,
-  });
-
-const schemeForm = reactive<any>({
-  name: t('businessDefaults.assessment.plan'),
-  version: 1,
-  rankingScope: 1,
-  publicityDays: 7,
-  notes: "",
-  dimensions: [
-    {
-      code: "academic",
-      name: t('businessDefaults.assessment.academics'),
-      sourceType: 1,
-      weight: 60,
-      maxScore: 100,
-      sortOrder: 1,
-      isRequired: true,
-    },
-    {
-      code: "fitness",
-      name: t('businessDefaults.assessment.fitness'),
-      sourceType: 2,
-      weight: 10,
-      maxScore: 100,
-      sortOrder: 2,
-      isRequired: false,
-    },
-    {
-      code: "dormitory",
-      name: t('businessDefaults.assessment.dormitory'),
-      sourceType: 3,
-      weight: 10,
-      maxScore: 100,
-      sortOrder: 3,
-      isRequired: false,
-    },
-    {
-      code: "attendance",
-      name: t('businessDefaults.assessment.attendance'),
-      sourceType: 4,
-      weight: 10,
-      maxScore: 100,
-      sortOrder: 4,
-      isRequired: true,
-    },
-    {
-      code: "honors",
-      name: t('businessDefaults.assessment.honors'),
-      sourceType: 5,
-      weight: 10,
-      maxScore: 100,
-      sortOrder: 5,
-      isRequired: false,
-    },
-  ],
-  rules: [
-    {
-      dimensionCode: "honors",
-      category: t('businessDefaults.assessment.competition'),
-      level: t('businessDefaults.assessment.national'),
-      score: 20,
-      categoryCap: 40,
-      sortOrder: 1,
-    },
-    {
-      dimensionCode: "honors",
-      category: t('businessDefaults.assessment.competition'),
-      level: t('businessDefaults.assessment.provincial'),
-      score: 12,
-      categoryCap: 40,
-      sortOrder: 2,
-    },
-    {
-      dimensionCode: "honors",
-      category: t('businessDefaults.assessment.volunteering'),
-      level: t('businessDefaults.assessment.institutional'),
-      score: 5,
-      categoryCap: 20,
-      sortOrder: 3,
-    },
-  ],
-});
 const batchForm = reactive<any>({
   schemeId: "",
   name: "",
@@ -306,13 +209,6 @@ const declarationRules = computed(
 const selectedScheme = computed(() =>
   schemes.value.find((x) => x.id === batchForm.schemeId),
 );
-const weightTotal = computed(() =>
-  schemeForm.dimensions.reduce(
-    (sum: number, x: any) => sum + Number(x.weight || 0),
-    0,
-  ),
-);
-
 async function load() {
   loading.value = true;
   await safe(async () => {
@@ -375,138 +271,6 @@ async function loadTerms() {
   await safe(async () => {
     terms.value = (await http.get("/base-data/terms")).data ?? [];
   });
-}
-async function createScheme() {
-  if (weightTotal.value !== 100)
-    return ElMessage.warning(
-      t("assessmentScript.dimensionWeightsMustTotal100"),
-    );
-  saving.value = true;
-  await safe(async () => {
-    editingSchemeId.value
-      ? await http.put(
-          `/comprehensive-assessments/schemes/${editingSchemeId.value}`,
-          schemeForm,
-        )
-      : await http.post("/comprehensive-assessments/schemes", schemeForm);
-    schemeDialog.value = false;
-    ElMessage.success(
-      editingSchemeId.value
-        ? t("assessmentScript.assessmentSchemeUpdated")
-        : t("assessmentScript.assessmentSchemeSavedAsDraft"),
-    );
-    await load();
-  });
-  saving.value = false;
-}
-function newScheme() {
-  editingSchemeId.value = "";
-  schemeDialog.value = true;
-}
-function editScheme(row: any) {
-  editingSchemeId.value = row.id;
-  Object.assign(schemeForm, {
-    name: row.name,
-    version: row.version,
-    rankingScope: enumCode(row.rankingScope, {
-      AdministrativeClass: 1,
-      Major: 2,
-      College: 3,
-    }),
-    publicityDays: row.publicityDays,
-    notes: row.notes ?? "",
-    dimensions: row.dimensions.map((x: any, index: number) => ({
-      code: x.code,
-      name: x.name,
-      sourceType: enumCode(x.sourceType, {
-        Academic: 1,
-        PhysicalFitness: 2,
-        DormitoryHygiene: 3,
-        Attendance: 4,
-        Declaration: 5,
-      }),
-      weight: x.weight,
-      maxScore: x.maxScore,
-      sortOrder: index + 1,
-      isRequired: x.isRequired,
-    })),
-    rules: row.rules.map((x: any, index: number) => ({
-      dimensionCode:
-        row.dimensions.find(
-          (d: any) => d.id === x.comprehensiveAssessmentDimensionId,
-        )?.code ?? "honors",
-      category: x.category,
-      level: x.level,
-      score: x.score,
-      categoryCap: x.categoryCap,
-      sortOrder: index + 1,
-    })),
-  });
-  schemeDialog.value = true;
-}
-function addDimension() {
-  const index = schemeForm.dimensions.length + 1;
-  schemeForm.dimensions.push({
-    code: `custom-${index}`,
-    name: t('businessDefaults.assessment.customDimension'),
-    sourceType: 5,
-    weight: 0,
-    maxScore: 100,
-    sortOrder: index,
-    isRequired: false,
-  });
-}
-function removeDimension(index: number) {
-  const [removed] = schemeForm.dimensions.splice(index, 1);
-  schemeForm.rules = schemeForm.rules.filter(
-    (x: any) => x.dimensionCode !== removed.code,
-  );
-}
-function addRule() {
-  const dimension = schemeForm.dimensions.find(
-    (x: any) => Number(x.sourceType) === 5,
-  );
-  if (!dimension)
-    return ElMessage.warning(
-      t("assessmentScript.addAnEvidenceSubmissionDimensionFirst"),
-    );
-  schemeForm.rules.push({
-    dimensionCode: dimension.code,
-    category: t('businessDefaults.assessment.newCategory'),
-    level: t('businessDefaults.assessment.institutional'),
-    score: 0,
-    categoryCap: 20,
-    sortOrder: schemeForm.rules.length + 1,
-  });
-}
-async function publishScheme(row: any) {
-  await safe(async () => {
-    await http.post(`/comprehensive-assessments/schemes/${row.id}/publish`);
-    ElMessage.success(t("assessmentScript.schemePublishedAndVersionLocked"));
-    await load();
-  });
-}
-async function deleteScheme(row: any) {
-  try {
-    await ElMessageBox.confirm(
-      t("assessmentScript.deleteScheme", {
-        name: row.name,
-        version: row.version,
-      }),
-      t("assessmentScript.deleteDraftScheme"),
-      {
-        type: "warning",
-        confirmButtonText: t("assessmentScript.delete"),
-        confirmButtonClass: "el-button--danger",
-      },
-    );
-    await http.delete(`/comprehensive-assessments/schemes/${row.id}`);
-    ElMessage.success(t("assessmentScript.draftSchemeDeleted"));
-    await load();
-  } catch (error: any) {
-    if (error !== "cancel" && error !== "close")
-      ElMessage.error(apiErrorMessage(error));
-  }
 }
 async function createBatch() {
   const scheduleNodes = scheduleNodeFields
@@ -766,62 +530,6 @@ async function deleteDeclaration(row: any) {
     );
     await http.delete(`/comprehensive-assessments/declarations/${row.id}`);
     ElMessage.success(t("assessmentScript.draftDeleted"));
-    await load();
-  } catch (error: any) {
-    if (error !== "cancel" && error !== "close")
-      ElMessage.error(apiErrorMessage(error));
-  }
-}
-async function review(row: any, approved: boolean) {
-  reviewTarget.value = row;
-  try {
-    let approvedScore = row.claimedScore;
-    if (approved && declarationStatus(row.status) === 3) {
-      const scoreResult = await ElMessageBox.prompt(
-        t("assessmentScript.scorePrompt", {
-          score: row.claimedScore,
-          maximum: row.dimensionMaxScore,
-        }),
-        t("assessmentScript.approveScore"),
-        {
-          inputType: "number",
-          inputValue: String(row.claimedScore),
-          inputValidator: (value) =>
-            (Number.isFinite(Number(value)) &&
-              Math.abs(Number(value)) <= Number(row.dimensionMaxScore)) ||
-            t("assessmentScript.scoreValidation", {
-              maximum: row.dimensionMaxScore,
-            }),
-        },
-      );
-      approvedScore = Number(scoreResult.value);
-    }
-    const { value } = await ElMessageBox.prompt(
-      approved
-        ? t(
-            "assessmentScript.optionallyProvideReviewCommentsIncludingTheReasonForScoreAdjustments",
-          )
-        : t("assessmentScript.enterARejectionReason"),
-      approved
-        ? t("assessmentScript.approve")
-        : t("assessmentScript.rejectEvidence"),
-      {
-        inputType: "textarea",
-        inputValidator: (v) =>
-          approved ||
-          Boolean(v?.trim()) ||
-          t("assessmentScript.aReasonIsRequiredForRejection"),
-      },
-    );
-    await http.post(
-      `/comprehensive-assessments/declarations/${row.id}/review`,
-      {
-        approved,
-        approvedScore: approved ? approvedScore : null,
-        comment: value,
-      },
-    );
-    ElMessage.success(t("assessmentScript.reviewSaved"));
     await load();
   } catch (error: any) {
     if (error !== "cancel" && error !== "close")
@@ -1480,183 +1188,21 @@ onUnmounted(() => { if (scheduleClock) clearInterval(scheduleClock); });
           </article>
         </div>
       </section>
-      <section v-if="activeTab === 'schemes'" class="panel">
-        <div class="title">
-          <div>
-            <h2>{{ t("batchBusiness.assessmentPlan") }}</h2>
-            <p>
-              {{
-                t(
-                  "assessmentTemplate.publishedVersionsAreLockedCreateANewVersionForNewRulesHistoricalResultsCannotBeOverwritten",
-                )
-              }}
-            </p>
-          </div>
-          <el-button type="primary" :icon="Plus" @click="newScheme">{{
-            t("workflowBatch.newPlan")
-          }}</el-button>
-        </div>
-        <el-table :data="schemes"
-          ><el-table-column
-            prop="name"
-            :label="t('batchBusiness.plan')"
-            min-width="200"
-          /><el-table-column
-            prop="version"
-            :label="t('appUpdates.version')"
-            width="80"
-          /><el-table-column
-            prop="collegeName"
-            :label="t('equivalency.scope')"
-          /><el-table-column
-            :label="t('batchBusiness.dimensionsAndWeights')"
-            min-width="300"
-            ><template #default="{ row }"
-              ><el-tag
-                v-for="x in row.dimensions"
-                :key="x.id"
-                class="dimension-tag"
-                >{{ x.name }} {{ x.weight }}%</el-tag
-              ></template
-            ></el-table-column
-          ><el-table-column :label="t('businessLabels.status')" width="100"
-            ><template #default="{ row }">{{
-              row.status === "Published" || row.status === 2
-                ? t("teachingMonitoring.published")
-                : t("adjustmentBatch.draft")
-            }}</template></el-table-column
-          ><el-table-column :label="t('businessLabels.actions')" width="190"
-            ><template #default="{ row }"
-              ><template v-if="row.status === 'Draft' || row.status === 1"
-                ><el-button link @click="editScheme(row)">{{
-                  t("businessLabels.edit")
-                }}</el-button
-                ><el-button link type="primary" @click="publishScheme(row)">{{
-                  t("businessLabels.publish")
-                }}</el-button
-                ><el-button link type="danger" @click="deleteScheme(row)">{{
-                  t("businessLabels.delete")
-                }}</el-button></template
-              ></template
-            ></el-table-column
-          ></el-table
-        >
-      </section>
-      <section v-if="activeTab === 'reviews'" class="panel">
-        <el-alert v-if="targetApprovalId && route.query.tab === 'reviews'" :closable="false" type="info" show-icon>
-          {{ t('assessmentTemplate.selectedDeclaration') }}
-          <el-button link type="primary" @click="router.replace({ query: { tab: 'reviews' } }).then(() => load())">{{ t('approvalCenter.selection.showAll') }}</el-button>
-        </el-alert>
-        <div class="title">
-          <div>
-            <h2>{{ t("assessmentTemplate.evidenceAwaitingReview") }}</h2>
-            <p>
-              {{
-                t(
-                  "assessmentTemplate.onlyTheReviewStageAssignedToThisAccountIsShownCollegeReviewFollowsCounselorApproval",
-                )
-              }}
-            </p>
-          </div>
-          <div class="search">
-            <el-input
-              v-model="pendingKeyword"
-              :placeholder="t('batchBusiness.nameStudentNumberClassOrItem')"
-              clearable
-              @keyup.enter="
-                pendingPage = 1;
-                load();
-              "
-            /><el-button
-              @click="
-                pendingPage = 1;
-                load();
-              "
-              >{{ t("businessLabels.search") }}</el-button
-            >
-          </div>
-        </div>
-        <el-table :data="pending"
-          ><el-table-column
-            prop="studentNumber"
-            :label="t('businessLabels.studentNumber')"
-          /><el-table-column
-            prop="name"
-            :label="t('businessLabels.name')"
-          /><el-table-column
-            prop="className"
-            :label="t('businessLabels.class')"
-          /><el-table-column
-            prop="title"
-            :label="t('batchBusiness.declaredItem')"
-            min-width="180"
-          /><el-table-column :label="t('batchBusiness.categoryLevel')"
-            ><template #default="{ row }"
-              >{{ row.category }} · {{ row.level }}</template
-            ></el-table-column
-          ><el-table-column
-            prop="claimedScore"
-            :label="t('batchBusiness.claimedScore')"
-            width="80"
-          /><el-table-column :label="t('businessLabels.status')" width="140"
-            ><template #default="{ row }">{{
-              declarationStatusLabels[row.status]
-            }}</template></el-table-column
-          ><el-table-column :label="t('batchBusiness.evidence')" width="80"
-            ><template #default="{ row }"
-              ><el-popover trigger="click" width="340"
-                ><template #reference
-                  ><el-button link type="primary">{{
-                    t("dashboard.admin.view")
-                  }}</el-button></template
-                >
-                <p class="evidence-copy">
-                  {{
-                    row.evidenceDescription ||
-                    t("assessmentTemplate.noWrittenExplanation")
-                  }}
-                </p>
-                <el-link
-                  v-if="row.evidenceUrl"
-                  :href="row.evidenceUrl"
-                  target="_blank"
-                  type="primary"
-                  >{{ t("assessmentTemplate.openEvidenceLink") }}</el-link
-                ></el-popover
-              ></template
-            ></el-table-column
-          ><el-table-column :label="t('businessLabels.actions')" width="200"
-            ><template #default="{ row }"
-              ><el-button
-                link
-                type="primary"
-                @click="
-                  $router.push({
-                    path: '/approvals',
-                    query: {
-                      progressType: 'AssessmentDeclaration',
-                      progressId: row.id,
-                    },
-                  })
-                "
-                >{{ t("approvalProgress.title") }}</el-button
-              ><el-button link type="success" @click="review(row, true)">{{
-                t("businessLabels.approve")
-              }}</el-button
-              ><el-button link type="danger" @click="review(row, false)">{{
-                t("businessLabels.reject")
-              }}</el-button></template
-            ></el-table-column
-          ></el-table
-        >
-        <el-pagination
-          v-model:current-page="pendingPage"
-          :page-size="30"
-          :total="pendingTotal"
-          layout="prev, pager, next, total"
-          @current-change="load"
-        />
-      </section>
+      <AssessmentSchemes
+        v-if="canEdit && activeTab === 'schemes'"
+        :schemes="schemes"
+        @saved="load"
+      />
+      <DeclarationReview
+        v-if="activeTab === 'reviews'"
+        v-model:keyword="pendingKeyword"
+        v-model:page="pendingPage"
+        :pending="pending"
+        :pending-total="pendingTotal"
+        :target-approval-id="targetApprovalId"
+        :declaration-status-labels="declarationStatusLabels"
+        @reload="load"
+      />
       <AssessmentResults
         ref="resultPanel"
         :active="activeTab === 'results'"
@@ -1767,129 +1313,6 @@ onUnmounted(() => { if (scheduleClock) clearInterval(scheduleClock); });
       </section>
     </template>
 
-    <el-dialog
-      v-model="schemeDialog"
-      :title="
-        editingSchemeId
-          ? t('assessmentTemplate.editAssessmentScheme')
-          : t('assessmentTemplate.newAssessmentScheme')
-      "
-      width="980px"
-      ><el-form label-width="100px"
-        ><div class="form-grid">
-          <el-form-item :label="t('batchBusiness.planName2')"
-            ><el-input v-model="schemeForm.name" /></el-form-item
-          ><el-form-item :label="t('appUpdates.version')"
-            ><el-input-number
-              v-model="schemeForm.version"
-              :min="1" /></el-form-item
-          ><el-form-item :label="t('batchBusiness.publicNoticeDays')"
-            ><el-input-number
-              v-model="schemeForm.publicityDays"
-              :min="1"
-              :max="30" /></el-form-item
-          ><el-form-item :label="t('batchBusiness.totalWeight')"
-            ><el-tag :type="weightTotal === 100 ? 'success' : 'danger'"
-              >{{ weightTotal }}%</el-tag
-            ></el-form-item
-          >
-        </div>
-        <div class="subhead">
-          <h3>{{ t("assessmentTemplate.assessmentDimensions") }}</h3>
-          <el-button link type="primary" @click="addDimension">{{
-            t("evaluationBatch.addDimension")
-          }}</el-button>
-        </div>
-        <el-table :data="schemeForm.dimensions"
-          ><el-table-column :label="t('baseData.code')" width="130"
-            ><template #default="{ row }"
-              ><el-input v-model="row.code" /></template></el-table-column
-          ><el-table-column :label="t('batchBusiness.dimension')"
-            ><template #default="{ row }"
-              ><el-input v-model="row.name" /></template></el-table-column
-          ><el-table-column :label="t('batchBusiness.source')"
-            ><template #default="{ row }"
-              ><el-select v-model="row.sourceType"
-                ><el-option
-                  v-for="x in sourceOptions"
-                  :key="x.value"
-                  :label="x.label"
-                  :value="x.value" /></el-select></template></el-table-column
-          ><el-table-column :label="t('batchBusiness.weight')" width="130"
-            ><template #default="{ row }"
-              ><el-input-number
-                v-model="row.weight"
-                :min="0"
-                :max="100" /></template></el-table-column
-          ><el-table-column :label="t('businessLabels.maxScore')" width="130"
-            ><template #default="{ row }"
-              ><el-input-number
-                v-model="row.maxScore"
-                :min="1" /></template></el-table-column
-          ><el-table-column :label="t('batchBusiness.required')" width="70"
-            ><template #default="{ row }"
-              ><el-switch
-                v-model="row.isRequired" /></template></el-table-column
-          ><el-table-column width="60"
-            ><template #default="{ $index }"
-              ><el-button link type="danger" @click="removeDimension($index)">{{
-                t("assessmentTemplate.delete")
-              }}</el-button></template
-            ></el-table-column
-          ></el-table
-        >
-        <div class="subhead">
-          <h3>{{ t("assessmentTemplate.evidenceBonusRules") }}</h3>
-          <el-button link type="primary" @click="addRule">{{
-            t("assessmentTemplate.addRule")
-          }}</el-button>
-        </div>
-        <el-table :data="schemeForm.rules"
-          ><el-table-column :label="t('batchBusiness.associatedDimension')"
-            ><template #default="{ row }"
-              ><el-select v-model="row.dimensionCode"
-                ><el-option
-                  v-for="x in schemeForm.dimensions.filter(
-                    (d: any) => Number(d.sourceType) === 5,
-                  )"
-                  :key="x.code"
-                  :label="x.name"
-                  :value="x.code" /></el-select></template></el-table-column
-          ><el-table-column :label="t('batchBusiness.category')"
-            ><template #default="{ row }"
-              ><el-input v-model="row.category" /></template></el-table-column
-          ><el-table-column :label="t('batchBusiness.level')"
-            ><template #default="{ row }"
-              ><el-input v-model="row.level" /></template></el-table-column
-          ><el-table-column :label="t('batchBusiness.points')"
-            ><template #default="{ row }"
-              ><el-input-number
-                v-model="row.score" /></template></el-table-column
-          ><el-table-column :label="t('batchBusiness.categoryLimit')"
-            ><template #default="{ row }"
-              ><el-input-number
-                v-model="row.categoryCap"
-                :min="0" /></template></el-table-column
-          ><el-table-column width="60"
-            ><template #default="{ $index }"
-              ><el-button
-                link
-                type="danger"
-                @click="schemeForm.rules.splice($index, 1)"
-                >{{ t("assessmentTemplate.delete") }}</el-button
-              ></template
-            ></el-table-column
-          ></el-table
-        ></el-form
-      ><template #footer
-        ><el-button @click="schemeDialog = false">{{
-          t("businessLabels.cancel")
-        }}</el-button
-        ><el-button type="primary" :loading="saving" @click="createScheme">{{
-          t("workflowBatch.saveDraft")
-        }}</el-button></template
-      ></el-dialog
-    >
     <el-dialog
       v-model="batchDialog"
       :title="t('assessmentTemplate.newTermAssessmentPlan')"
@@ -2118,3 +1541,4 @@ onUnmounted(() => { if (scheduleClock) clearInterval(scheduleClock); });
 <style scoped src="../panel.css"></style>
 <style scoped src="../schedule.css"></style>
 <style scoped src="./assessments.css"></style>
+<style scoped src="../forms.css"></style>

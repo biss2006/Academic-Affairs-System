@@ -182,20 +182,6 @@
   flex-wrap: wrap;
   gap: 8px;
 }
-.dimension-tag {
-  margin: 2px;
-}
-.form-grid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 0 18px;
-}
-.subhead {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-top: 12px;
-}
 @media (max-width: 760px) {
   .assessment-page {
     padding: 12px;
@@ -208,9 +194,6 @@
   }
   .dimension-row {
     grid-template-columns: 1fr auto;
-  }
-  .form-grid {
-    grid-template-columns: 1fr;
   }
   .batch-grid {
     grid-template-columns: 1fr;

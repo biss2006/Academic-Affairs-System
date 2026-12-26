@@ -76,3 +76,71 @@ test('completed schedule nodes stay disabled and retain their value on save', as
   await expect(dialog).toBeHidden()
   expect(writes).toEqual([{ nodes: [{ nodeType: 1, scheduledAt, executionMode: 1 }], dimensionLocks: [] }])
 })
+
+test('new scheme starts clean after editing and preserves the draft across locale switches', async ({ page }) => {
+  await page.route('**/api/licenses/status', route => route.fulfill({ json: { isLicensed: true } }))
+  const writes: unknown[] = []
+  await page.route('**/api/comprehensive-assessments/schemes', route => {
+    if (route.request().method() === 'POST') {
+      writes.push(route.request().postDataJSON())
+      return route.fulfill({ status: 204 })
+    }
+    return route.fulfill({ json: [{ id: 'old', status: 'Draft', name: '旧草稿', version: 4,
+      publicityDays: 5, dimensions: [], rules: [], rankingScope: 'Major' }] })
+  })
+  await page.goto('/comprehensive-assessments')
+  await page.getByRole('tab', { name: '测评方案' }).click()
+  await page.getByRole('button', { name: '编辑', exact: true }).click()
+  const dialog = page.getByRole('dialog')
+  const name = dialog.locator('.form-grid input').first()
+  await expect(name).toHaveValue('旧草稿')
+  await dialog.getByRole('button', { name: '取消' }).click()
+  await expect(dialog).toBeHidden()
+  await page.getByRole('button', { name: '新建方案' }).click()
+  await expect(name).not.toHaveValue('旧草稿')
+  await name.fill('秋季新方案')
+  await switchLanguage(page, true)
+  await expect(name).toHaveValue('秋季新方案')
+  await switchLanguage(page, false)
+  await dialog.getByRole('button', { name: '保存草稿' }).click()
+  await expect(dialog).toBeHidden()
+  expect(writes).toEqual([expect.objectContaining({ name: '秋季新方案', version: 1,
+    dimensions: expect.arrayContaining([expect.objectContaining({ code: 'academic', weight: 60 })]) })])
+})
+
+test('college review validates score bounds and requires rejection reasons', async ({ page }) => {
+  const writes: unknown[] = []
+  const rows = ['first', 'second'].map(id => ({ id, title: id, status: 'CounselorApproved',
+    claimedScore: 9, dimensionMaxScore: 10 }))
+  await page.route('**/api/comprehensive-assessments/declarations/pending?*', route =>
+    route.fulfill({ json: { items: rows.slice(writes.length), total: rows.length - writes.length } }))
+  await page.route('**/api/comprehensive-assessments/declarations/*/review', route => {
+    writes.push([new URL(route.request().url()).pathname.split('/').at(-2), route.request().postDataJSON()])
+    return route.fulfill({ status: 204 })
+  })
+  await page.goto('/comprehensive-assessments?tab=reviews')
+  await page.getByRole('row').filter({ hasText: 'first' }).getByRole('button', { name: '通过', exact: true }).click()
+  const prompt = page.getByRole('dialog', { name: '核定分值' })
+  const confirm = prompt.getByRole('button', { name: '确定' })
+  await prompt.locator('input').fill('11')
+  await confirm.click()
+  await expect(prompt).toContainText('分值必须在')
+  await prompt.locator('input').fill('8')
+  await confirm.click()
+  const approval = page.getByRole('dialog', { name: '审核通过' })
+  await approval.locator('textarea').fill('核定为八分')
+  await approval.getByRole('button', { name: '确定' }).click()
+  await expect(page.getByRole('row').filter({ hasText: 'first' })).toHaveCount(0)
+  await page.getByRole('button', { name: '驳回', exact: true }).click()
+  const rejection = page.getByRole('dialog', { name: '驳回材料' })
+  const reject = rejection.getByRole('button', { name: '确定' })
+  await reject.click()
+  await expect(rejection).toContainText('驳回时必须填写原因')
+  await rejection.locator('textarea').fill('请补充证明')
+  await reject.click()
+  await expect(page.getByRole('row').filter({ hasText: 'second' })).toHaveCount(0)
+  expect(writes).toEqual([
+    ['first', { approved: true, approvedScore: 8, comment: '核定为八分' }],
+    ['second', { approved: false, approvedScore: null, comment: '请补充证明' }],
+  ])
+})
