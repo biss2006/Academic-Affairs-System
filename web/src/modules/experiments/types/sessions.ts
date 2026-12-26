@@ -34,3 +34,36 @@ export interface StudentRow {
   name: string;
   className: string;
 }
+
+export interface LabSession extends SessionTime {
+  id: string;
+  campusName: string;
+  buildingName: string;
+  classroomName: string;
+  capacity: number;
+  reservedCount: number;
+  remainingCount: number;
+  instructorNames: string[];
+}
+
+export interface StudentProject extends SessionProject {
+  code: string;
+  endDate: string;
+  description?: string;
+  requirements?: string;
+  teacherNames: string[];
+  teachingTaskStatus: string;
+  sessions: LabSession[];
+  myBooking?: { id: string; experimentSessionId: string } | null;
+  scheduleEntry?: {
+    projectWeek?: number;
+    startWeek: number;
+    endWeek: number;
+    dayOfWeek: number;
+    startPeriod: number;
+    periodCount: number;
+    campusName: string;
+    buildingName: string;
+    classroomName: string;
+  } | null;
+}

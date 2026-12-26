@@ -1,0 +1,48 @@
+.project-table {
+  --el-table-border-color: var(--table-border);
+  --el-table-header-bg-color: var(--table-header-surface);
+  --el-table-row-hover-bg-color: var(--table-row-hover);
+  width: 100%;
+}
+.project-table :deep(th.el-table__cell) {
+  padding: 8px 0;
+  color: var(--table-header-text);
+  background: var(--table-header-surface);
+  font-size: 12px;
+  font-weight: 650;
+}
+.project-table :deep(td.el-table__cell) {
+  padding: 9px 0;
+  vertical-align: top;
+}
+.table-project-name,
+.table-schedule {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+.table-project-name b {
+  color: var(--lab-ink);
+  font-size: 13px;
+}
+.table-project-name small,
+.table-schedule small {
+  overflow: hidden;
+  color:var(--muted);
+  font-size: 11px;
+  line-height: 1.45;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.table-schedule b {
+  color:var(--ink);
+  font-size: 12px;
+  font-weight: 600;
+}
+.table-schedule.is-booked b {
+  color: var(--lab-teal);
+}
+.table-muted {
+  color: #8b9aa4;
+  font-size: 12px;
+}

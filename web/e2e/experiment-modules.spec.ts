@@ -87,3 +87,62 @@ test('published project correction sends only editable content', async ({ page }
   await expect(dialog).toBeHidden()
   expect(writes).toEqual([{ name: '实验二修订', description: null, requirements: null }])
 })
+
+test('teacher schedules one session with the selected room and instructor', async ({ page }) => {
+  await page.route('**/api/experiments/options*', route => route.fulfill({ json: {
+    tasks: [], colleges: [], scheduleEntries: [],
+    classrooms: [{ id: 'lab', campusName: '东区', buildingName: '实验楼', name: 'A101', capacity: 40 }],
+    teachers: [{ teachingTaskId: 'project', teacherId: 'teacher', teacherNumber: 'T1', teacherName: '任课教师' }],
+    periods: [{ academicTermId: 'term', periodNumber: 1, name: '第一节', startsAt: '08:00', endsAt: '08:45' }],
+  } }))
+  const writes: unknown[] = []
+  await page.route('**/api/experiments/project/sessions', route => {
+    writes.push(route.request().postDataJSON())
+    return route.fulfill({ status: 204 })
+  })
+  await page.goto('/experiments')
+  await page.getByRole('button', { name: '安排场次', exact: true }).click()
+  const dialog = page.getByRole('dialog')
+  await dialog.locator('.el-select').nth(1).click()
+  await page.getByRole('option', { name: /A101/ }).click()
+  await dialog.locator('.el-select').nth(2).click()
+  await page.getByRole('option', { name: /任课教师/ }).click()
+  await dialog.getByRole('heading').click()
+  await dialog.getByRole('button', { name: '保存场次' }).click()
+  await expect(dialog).toBeHidden()
+  expect(writes).toEqual([expect.objectContaining({ classroomId: 'lab', sessionDate: '2030-01-01',
+    startPeriod: 1, instructorTeacherIds: ['teacher'] })])
+})
+
+test('student books on desktop and cancels on mobile without duplicate cards', async ({ page }) => {
+  await moduleSession(page, 'Student', 'mingxu.experiments')
+  const actions: string[] = []
+  const slot = { id: 'slot', sessionDate: '2030-01-02', startPeriod: 1, periodCount: 2,
+    campusName: '东区', buildingName: '实验楼', classroomName: 'A101', capacity: 3, reservedCount: 1, remainingCount: 2 }
+  await page.route('**/api/experiments/student*', route => route.fulfill({ json: [{
+    id: 'project', code: 'P1', name: '实验一', courseCode: 'CS', courseName: '课程', taskNumber: 'CS-01',
+    teacherNames: [], classNames: [], status: 'Published', teachingTaskStatus: 'Published',
+    arrangementMode: 'SelfScheduled', sessions: [slot, { ...slot, id: 'full', reservedCount: 3, remainingCount: 0 }],
+    myBooking: actions.length === 1 ? { id: 'booking', experimentSessionId: 'slot' } : null,
+  }] }))
+  for (const path of ['sessions/slot/book', 'bookings/booking']) {
+    await page.route('**/api/experiments/' + path, route => {
+      actions.push(route.request().method() + ' ' + path)
+      return route.fulfill({ status: 204 })
+    })
+  }
+  await page.goto('/experiments')
+  await page.getByRole('button', { name: '选择场次' }).click()
+  await expect(page.locator('.mobile-project-cards')).toBeHidden()
+  const options = page.locator('.student-session-option button')
+  await expect(options.last()).toBeDisabled()
+  await options.first().click()
+  await page.getByRole('button', { name: '确认预约' }).click()
+  await expect(page.getByRole('button', { name: '查看场次', exact: true })).toBeVisible()
+  await page.setViewportSize({ width: 390, height: 844 })
+  await expect(page.locator('.student-project-table')).toBeHidden()
+  await page.locator('.mobile-cancel-booking').click()
+  await page.getByRole('dialog').getByRole('button', { name: '取消预约' }).click()
+  await expect(page.locator('.mobile-session-list button').first()).toBeEnabled()
+  expect(actions).toEqual(['POST sessions/slot/book', 'DELETE bookings/booking'])
+})
