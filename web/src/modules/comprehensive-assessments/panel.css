@@ -1,0 +1,42 @@
+.panel {
+  background: var(--surface);
+  border: 1px solid #e5eaf0;
+  border-radius: var(--radius-card);
+  padding: 20px;
+  margin-top: 18px;
+  box-shadow: var(--shadow-card);
+}
+.title {
+  display: flex;
+  justify-content: space-between;
+  gap: 20px;
+  align-items: center;
+  margin-bottom: 18px;
+}
+.title h2 {
+  margin: 0 0 5px;
+}
+.title p {
+  margin: 0;
+  color: var(--muted);
+}
+.workflow-alert {
+  margin: 12px 0;
+}
+.search {
+  display: flex;
+  gap: 8px;
+}
+.el-pagination {
+  margin-top: 18px;
+  justify-content: flex-end;
+}
+@media (max-width: 760px) {
+  .title {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+  .search {
+    width: 100%;
+  }
+}

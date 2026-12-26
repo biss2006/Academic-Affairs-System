@@ -402,7 +402,7 @@ const router = createRouter({
         {
           path: 'comprehensive-assessments',
           name: 'comprehensive-assessments',
-          component: () => import('../views/ComprehensiveAssessmentsView.vue'),
+          component: () => import('../modules/comprehensive-assessments/views/ComprehensiveAssessmentsView.vue'),
           meta: { roles: ['SuperAdmin', 'AcademicAdmin', 'StudentAffairsAdmin', 'CollegeAdmin', 'Counselor', 'Leader', 'Student'], pluginId: 'mingxu.comprehensive-assessment' },
         },
         {

@@ -1,6 +1,9 @@
 <script setup lang="ts">
-import CustomExportDialog from "../components/CustomExportDialog.vue";
-import { getDisplayLocale } from "../i18n";
+import AssessmentResults from "../components/AssessmentResults.vue";
+import ScheduleDialog from "../components/ScheduleDialog.vue";
+import { enumCode, scheduleType, lockStatus, allDimensionsLocked, scheduleNodeFields } from "../schedule";
+import { safe } from "../api/safe";
+import { getDisplayLocale } from "../../../i18n";
 import { useI18n } from "vue-i18n";
 const { t } = useI18n();
 import { computed, onMounted, onUnmounted, reactive, ref, watch } from "vue";
@@ -16,10 +19,10 @@ import {
   Trophy,
   Unlock,
 } from "@element-plus/icons-vue";
-import http, { apiErrorMessage } from "../api/http";
-import { downloadApiFile } from "../api/excel";
-import { useAuthStore } from "../stores/auth";
-import AttachmentPicker from "../components/AttachmentPicker.vue";
+import http, { apiErrorMessage } from "../../../api/http";
+
+import { useAuthStore } from "../../../stores/auth";
+import AttachmentPicker from "../../../components/AttachmentPicker.vue";
 
 const auth = useAuthStore();
 const route = useRoute();
@@ -74,30 +77,11 @@ const appealKeyword = ref("");
 const myResults = ref<any[]>([]);
 const myLiveResults = ref<any[]>([]);
 const myDeclarations = ref<any[]>([]);
-const selectedBatch = ref<any>();
-const resultMode = ref<"live" | "final">("final");
-const results = ref<any[]>([]);
-const resultTotal = ref(0);
-const resultPage = ref(1);
-const resultKeyword = ref("");
-const resultFilterBatchId = ref("");
-const resultFilterOptions = ref<any>({
-  grades: [],
-  colleges: [],
-  majors: [],
-  classes: [],
-});
-const resultFilters = reactive<any>({
-  grade: "",
-  collegeId: "",
-  majorId: "",
-  classId: "",
-});
+const resultPanel = ref<InstanceType<typeof AssessmentResults>>();
 const schemeDialog = ref(false);
 const editingSchemeId = ref("");
 const batchDialog = ref(false);
-const scheduleDialog = ref(false);
-const scheduleTarget = ref<any>();
+const scheduleEditor = ref<InstanceType<typeof ScheduleDialog>>();
 const declarationDialog = ref(false);
 const declarationAttachments = ref<File[]>([]);
 const editingDeclarationId = ref("");
@@ -139,8 +123,6 @@ const declarationStatusLabels = computed<Record<string | number, string>>(
     Withdrawn: t("assessmentScript.withdrawn"),
   }),
 );
-const enumCode = (v: any, map: Record<string, number>) =>
-  typeof v === "number" ? v : (map[String(v)] ?? 0);
 const batchStatus = (v: any) =>
   enumCode(v, {
     Draft: 1,
@@ -264,28 +246,6 @@ const batchForm = reactive<any>({
   publicityEndAt: "",
   finalPublishAt: "",
 });
-const scheduleForm = reactive<any>({
-  planPublishAt: "",
-  declarationOpenAt: "",
-  declarationCloseAt: "",
-  counselorDeadlineAt: "",
-  collegeDeadlineAt: "",
-  overallFreezeAt: "",
-  publicityStartAt: "",
-  publicityEndAt: "",
-  finalPublishAt: "",
-});
-const scheduleNodeFields: Array<[number, string]> = [
-  [1, "planPublishAt"],
-  [4, "declarationOpenAt"],
-  [5, "declarationCloseAt"],
-  [6, "counselorDeadlineAt"],
-  [7, "collegeDeadlineAt"],
-  [8, "overallFreezeAt"],
-  [9, "publicityStartAt"],
-  [10, "publicityEndAt"],
-  [11, "finalPublishAt"],
-];
 const declarationForm = reactive({
   batchId: "",
   ruleId: "",
@@ -296,23 +256,6 @@ const declarationForm = reactive({
 });
 const appealForm = reactive({ batchId: "", resultDetailId: "", reason: "" });
 
-const scheduleType = (v: any) =>
-  enumCode(v, {
-    PlanPublish: 1,
-    DataStart: 2,
-    DataEnd: 3,
-    DeclarationOpen: 4,
-    DeclarationClose: 5,
-    CounselorReviewDeadline: 6,
-    CollegeReviewDeadline: 7,
-    OverallFreeze: 8,
-    PublicityStart: 9,
-    PublicityEnd: 10,
-    FinalPublish: 11,
-    Archive: 12,
-  });
-const lockStatus = (v: any) =>
-  enumCode(v, { Live: 1, Locking: 2, Locked: 3, Failed: 4 });
 const scheduleLabels = computed<Record<number, string>>(() => ({
   1: t("assessmentScript.planPublished"),
   4: t("assessmentScript.evidenceOpens"),
@@ -339,25 +282,6 @@ const formatDate = (value?: string) =>
         hour12: false,
       })
     : t("assessmentScript.notSet");
-const allDimensionsLocked = (batch: any) =>
-  Boolean(batch?.dimensionLocks?.length) &&
-  batch.dimensionLocks.every((x: any) => lockStatus(x.status) === 3);
-const resultMajors = computed(() =>
-  resultFilterOptions.value.majors.filter(
-    (x: any) =>
-      !resultFilters.collegeId || x.collegeId === resultFilters.collegeId,
-  ),
-);
-const resultClasses = computed(() =>
-  resultFilterOptions.value.classes.filter(
-    (x: any) =>
-      (!resultFilters.grade || x.grade === resultFilters.grade) &&
-      (!resultFilters.majorId
-        ? !resultFilters.collegeId ||
-          resultMajors.value.some((m: any) => m.id === x.majorId)
-        : x.majorId === resultFilters.majorId),
-  ),
-);
 function isDeclarationOpen(batch: any) {
   const nodes = batch.scheduleNodes ?? [];
   const open = nodes.find(
@@ -389,13 +313,6 @@ const weightTotal = computed(() =>
   ),
 );
 
-async function safe(action: () => Promise<void>) {
-  try {
-    await action();
-  } catch (error) {
-    ElMessage.error(apiErrorMessage(error));
-  }
-}
 async function load() {
   loading.value = true;
   await safe(async () => {
@@ -633,64 +550,6 @@ async function createBatch() {
   });
   saving.value = false;
 }
-function openSchedule(row: any) {
-  scheduleTarget.value = row;
-  for (const [nodeType, field] of scheduleNodeFields)
-    scheduleForm[field] =
-      row.scheduleNodes?.find((x: any) => scheduleType(x.nodeType) === nodeType)
-        ?.scheduledAt ?? "";
-  scheduleForm.overallFreezeAt ||=
-    row.dimensionLocks?.find((x: any) => x.plannedLockAt)?.plannedLockAt ?? "";
-  scheduleDialog.value = true;
-}
-const scheduleNodeCompleted = (nodeType: number) =>
-  Boolean(
-    scheduleTarget.value?.scheduleNodes?.some(
-      (x: any) =>
-        scheduleType(x.nodeType) === nodeType &&
-        (x.status === "Completed" || x.status === 2),
-    ),
-  );
-async function saveSchedule() {
-  if (!scheduleTarget.value) return;
-  const nodes = scheduleNodeFields
-    .filter(([, field]) => scheduleForm[field])
-    .map(([nodeType, field]) => ({
-      nodeType,
-      scheduledAt: scheduleForm[field],
-      executionMode: 1,
-    }));
-  if (
-    nodes.some(
-      (x, index) =>
-        index &&
-        new Date(x.scheduledAt) < new Date(nodes[index - 1].scheduledAt),
-    )
-  )
-    return ElMessage.warning(
-      t("assessmentScript.scheduleMilestonesInWorkflowOrder"),
-    );
-  saving.value = true;
-  await safe(async () => {
-    await http.put(
-      `/comprehensive-assessments/batches/${scheduleTarget.value.id}/schedule`,
-      {
-        nodes,
-        dimensionLocks: (scheduleTarget.value.dimensionLocks ?? []).map(
-          (x: any) => ({
-            dimensionId: x.comprehensiveAssessmentDimensionId,
-            plannedLockAt:
-              scheduleForm.overallFreezeAt || x.plannedLockAt || null,
-          }),
-        ),
-      },
-    );
-    scheduleDialog.value = false;
-    ElMessage.success(t("assessmentScript.futureMilestonesUpdated"));
-    await load();
-  });
-  saving.value = false;
-}
 function newBatch() {
   Object.assign(batchForm, {
     schemeId:
@@ -817,100 +676,6 @@ async function publish(row: any) {
       ElMessage.error(apiErrorMessage(error));
   }
 }
-async function loadResultPage(row: any, page: number, mode: "live" | "final") {
-  await safe(async () => {
-    if (resultFilterBatchId.value !== row.id) {
-      Object.assign(resultFilters, {
-        grade: "",
-        collegeId: "",
-        majorId: "",
-        classId: "",
-      });
-      resultKeyword.value = "";
-      resultFilterOptions.value = (
-        await http.get(
-          `/comprehensive-assessments/batches/${row.id}/result-filter-options`,
-        )
-      ).data ?? { grades: [], colleges: [], majors: [], classes: [] };
-      resultFilterBatchId.value = row.id;
-    }
-    selectedBatch.value = row;
-    resultMode.value = mode;
-    resultPage.value = page;
-    const path = mode === "live" ? "live-results" : "results";
-    const { data } = await http.get(
-      `/comprehensive-assessments/batches/${row.id}/${path}`,
-      { params: resultRequestParams(page) },
-    );
-    results.value = data.items ?? [];
-    resultTotal.value = data.total ?? 0;
-    activeTab.value = "results";
-  });
-}
-function resultRequestParams(page?: number) {
-  return {
-    page,
-    pageSize: page ? 30 : undefined,
-    keyword: resultKeyword.value || undefined,
-    grade: resultFilters.grade || undefined,
-    collegeId: resultFilters.collegeId || undefined,
-    majorId: resultFilters.majorId || undefined,
-    classId: resultFilters.classId || undefined,
-  };
-}
-function onResultGradeChange() {
-  resultFilters.classId = "";
-}
-function onResultCollegeChange() {
-  resultFilters.majorId = "";
-  resultFilters.classId = "";
-}
-function onResultMajorChange() {
-  resultFilters.classId = "";
-}
-async function resetResultFilters() {
-  Object.assign(resultFilters, {
-    grade: "",
-    collegeId: "",
-    majorId: "",
-    classId: "",
-  });
-  resultKeyword.value = "";
-  await reloadResults(1);
-}
-async function openResults(row: any, page = 1) {
-  await loadResultPage(row, page, "final");
-}
-async function openLiveResults(row: any, page = 1) {
-  await loadResultPage(row, page, "live");
-}
-async function reloadResults(page = 1) {
-  if (selectedBatch.value)
-    await loadResultPage(selectedBatch.value, page, resultMode.value);
-}
-const exportDialog = ref<InstanceType<typeof CustomExportDialog>>();
-const exportPath = ref("");
-const exportFilters = ref<Record<string, unknown>>({});
-async function openExportDialog() {
-  if (!selectedBatch.value) return;
-  await safe(async () => {
-    const path = resultMode.value === "live" ? "live-results/export.xlsx" : "export.xlsx";
-    const suffix = resultMode.value === "live" ? t("assessmentScript.liveAssessmentEstimate") : t("assessmentScript.officialAssessmentResults");
-    const url = `/comprehensive-assessments/batches/${selectedBatch.value.id}/${path}`;
-    const params = resultRequestParams();
-    const { data } = await http.get<string[]>(url, { params: { ...params, columnsOnly: true } });
-    exportPath.value = url;
-    exportFilters.value = params;
-    exportDialog.value?.open(data, `${selectedBatch.value.name}-${suffix}.xlsx`);
-  });
-}
-async function exportResults(columns: number[], filename: string, format: string) {
-  await safe(async () => {
-    await downloadApiFile(exportPath.value, filename, { params: { ...exportFilters.value, columns: columns.join(','), format } }, filename);
-    ElMessage.success(t("assessmentScript.exportedAllRecordsMatchingTheFilters"));
-  });
-}
-
 function openDeclaration(row?: any) {
   declarationAttachments.value = [];
   editingDeclarationId.value = row?.id ?? "";
@@ -1622,7 +1387,7 @@ onUnmounted(() => { if (scheduleClock) clearInterval(scheduleClock); });
               <el-button
                 v-if="canEdit"
                 :icon="Clock"
-                @click="openSchedule(row)"
+                @click="scheduleEditor?.openSchedule(row)"
                 >{{ t("assessmentTemplate.editMilestones") }}</el-button
               >
               <el-tooltip
@@ -1686,13 +1451,13 @@ onUnmounted(() => { if (scheduleClock) clearInterval(scheduleClock); });
               <el-button
                 v-if="row.liveCalculatedAt"
                 :icon="DataAnalysis"
-                @click="openLiveResults(row)"
+                @click="resultPanel?.openLiveResults(row)"
                 >{{ t("assessmentTemplate.viewLiveResults") }}</el-button
               >
               <el-button
                 v-if="row.resultCount"
                 :icon="DataAnalysis"
-                @click="openResults(row)"
+                @click="resultPanel?.openResults(row)"
                 >{{ t("assessmentTemplate.viewFinalResults") }}</el-button
               >
             </div>
@@ -1892,213 +1657,12 @@ onUnmounted(() => { if (scheduleClock) clearInterval(scheduleClock); });
           @current-change="load"
         />
       </section>
-      <section v-if="activeTab === 'results'" class="panel result-review">
-        <div class="title">
-          <div>
-            <h2>
-              {{ selectedBatch?.name || t("batchBusiness.resultReview") }}
-              <el-tag
-                v-if="selectedBatch"
-                :type="resultMode === 'live' ? 'warning' : 'success'"
-                >{{
-                  resultMode === "live"
-                    ? t("assessmentTemplate.liveEstimate")
-                    : t("assessmentTemplate.finalResult")
-                }}</el-tag
-              >
-            </h2>
-            <p>
-              {{
-                resultMode === "live"
-                  ? t(
-                      "assessmentTemplate.forProgressChecksOnlyNoOfficialRankingIsProducedExpandAStudentToInspectEachDimension",
-                    )
-                  : t(
-                      "assessmentTemplate.statisticsAndRankingsCoverTheEntireAuthorizedScopeIndependentOfPagination",
-                    )
-              }}
-            </p>
-          </div>
-          <div class="search">
-            <el-input
-              v-model="resultKeyword"
-              :placeholder="t('batchBusiness.nameStudentNumberOrClass')"
-              clearable
-              @keyup.enter="reloadResults(1)"
-            /><el-button :disabled="!selectedBatch" @click="reloadResults(1)">{{
-              t("businessLabels.search")
-            }}</el-button
-            ><el-button :disabled="!selectedBatch" @click="openExportDialog">{{
-              t("businessLabels.exportFiltered")
-            }}</el-button>
-          </div>
-        </div>
-        <el-empty
-          v-if="!selectedBatch"
-          :description="
-            t(
-              'assessmentTemplate.selectLiveOrFinalResultsFromAnAssessmentBatch',
-            )
-          "
-        />
-        <template v-else>
-          <div class="result-filter-bar">
-            <el-select
-              v-model="resultFilters.grade"
-              clearable
-              :placeholder="t('businessLabels.allGrades')"
-              @change="onResultGradeChange"
-              ><el-option
-                v-for="x in resultFilterOptions.grades"
-                :key="x"
-                :label="t('assessmentTemplate.enrolledYear', { year: x })"
-                :value="x"
-            /></el-select>
-            <el-select
-              v-model="resultFilters.collegeId"
-              clearable
-              :placeholder="t('businessLabels.allColleges')"
-              @change="onResultCollegeChange"
-              ><el-option
-                v-for="x in resultFilterOptions.colleges"
-                :key="x.collegeId"
-                :label="x.name"
-                :value="x.collegeId"
-            /></el-select>
-            <el-select
-              v-model="resultFilters.majorId"
-              clearable
-              :placeholder="t('businessLabels.allMajors')"
-              @change="onResultMajorChange"
-              ><el-option
-                v-for="x in resultMajors"
-                :key="x.id"
-                :label="x.name"
-                :value="x.id"
-            /></el-select>
-            <el-select
-              v-model="resultFilters.classId"
-              clearable
-              :placeholder="t('businessLabels.allClasses')"
-              ><el-option
-                v-for="x in resultClasses"
-                :key="x.id"
-                :label="x.name"
-                :value="x.id"
-            /></el-select>
-            <el-button type="primary" @click="reloadResults(1)">{{
-              t("assessmentTemplate.applyFilters")
-            }}</el-button><el-button @click="resetResultFilters">{{
-              t("businessLabels.reset")
-            }}</el-button>
-          </div>
-          <el-alert
-            v-if="resultMode === 'live'"
-            class="workflow-alert"
-            type="warning"
-            :closable="false"
-            :title="
-              t(
-                'assessmentTemplate.liveCalculationsChangeWithSourceDataDoNotShowRankingsAndDoNotReplaceLockingOrFinalAssessment',
-              )
-            "
-          />
-          <el-table :data="results">
-            <el-table-column
-              v-if="resultMode === 'live'"
-              type="expand"
-              width="48"
-              ><template #default="{ row }"
-                ><div class="live-detail-list">
-                  <div v-for="detail in row.details" :key="detail.id">
-                    <span
-                      ><b>{{ detail.name }}</b
-                      ><small>{{ detail.explanation }}</small></span
-                    ><span
-                      >{{ detail.rawScore ?? "—" }} × {{ detail.weight }}%</span
-                    ><strong>{{ detail.weightedScore }}</strong
-                    ><el-tag
-                      size="small"
-                      :type="detail.isLocked ? 'success' : 'info'"
-                      >{{
-                        detail.isLocked
-                          ? t("assessmentTemplate.lockedVVersion", {
-                              version: detail.lockVersion,
-                            })
-                          : t("assessmentTemplate.live")
-                      }}</el-tag
-                    >
-                  </div>
-                </div></template
-              ></el-table-column
-            >
-            <el-table-column
-              prop="studentNumber"
-              :label="t('businessLabels.studentNumber')"
-            /><el-table-column
-              prop="name"
-              :label="t('businessLabels.name')"
-            /><el-table-column
-              prop="className"
-              :label="t('businessLabels.class')"
-            />
-            <el-table-column
-              :prop="
-                resultMode === 'live' ? 'estimatedTotalScore' : 'totalScore'
-              "
-              :label="
-                resultMode === 'live'
-                  ? t('assessmentTemplate.currentEstimatedScore')
-                  : t('batchBusiness.totalScore')
-              "
-            />
-            <template v-if="resultMode === 'final'"
-              ><el-table-column
-                prop="classRank"
-                :label="
-                  t('academicOverview.columns.classRank')
-                " /><el-table-column
-                prop="majorRank"
-                :label="
-                  t('academicOverview.columns.majorRank')
-                " /><el-table-column
-                prop="collegeRank"
-                :label="t('academicOverview.columns.collegeRank')"
-            /></template>
-            <el-table-column
-              v-else
-              :label="t('batchBusiness.calculationTime')"
-              min-width="135"
-              ><template #default="{ row }">{{
-                formatDate(row.calculatedAt)
-              }}</template></el-table-column
-            >
-            <el-table-column :label="t('batchBusiness.dataStatus')"
-              ><template #default="{ row }"
-                ><el-tag
-                  :type="
-                    row.missingRequiredDimensionCount ? 'warning' : 'success'
-                  "
-                  >{{
-                    row.missingRequiredDimensionCount
-                      ? t("assessmentTemplate.countMissing", {
-                          count: row.missingRequiredDimensionCount,
-                        })
-                      : t("assessmentTemplate.complete")
-                  }}</el-tag
-                ></template
-              ></el-table-column
-            >
-          </el-table>
-          <el-pagination
-            v-model:current-page="resultPage"
-            :page-size="30"
-            :total="resultTotal"
-            layout="prev, pager, next, total"
-            @current-change="reloadResults"
-          />
-        </template>
-      </section>
+      <AssessmentResults
+        ref="resultPanel"
+        :active="activeTab === 'results'"
+        :format-date="formatDate"
+        @loaded="activeTab = 'results'"
+      />
       <section v-if="activeTab === 'appeals'" class="panel">
         <el-alert v-if="targetApprovalId && route.query.tab === 'appeals'" :closable="false" type="info" show-icon>
           {{ t('assessmentTemplate.selectedAppeal') }}
@@ -2448,100 +2012,7 @@ onUnmounted(() => { if (scheduleClock) clearInterval(scheduleClock); });
         }}</el-button></template
       >
     </el-dialog>
-    <el-dialog
-      v-model="scheduleDialog"
-      :title="
-        t('assessmentTemplate.editMilestonesName', {
-          name: scheduleTarget?.name ?? '',
-        })
-      "
-      width="820px"
-    >
-      <el-alert
-        type="info"
-        :closable="false"
-        :title="
-          t(
-            'assessmentTemplate.afterPublicationOnlyFutureMilestonesCanBeChangedCompletedMilestonesAndLockedDimensionsAreNotRewritten',
-          )
-        "
-      />
-      <el-form class="schedule-edit-form" label-width="118px">
-        <div class="schedule-form">
-          <el-form-item :label="t('batchBusiness.planPublicationTime')"
-            ><el-date-picker
-              v-model="scheduleForm.planPublishAt"
-              :disabled="scheduleNodeCompleted(1)"
-              type="datetime"
-              value-format="YYYY-MM-DDTHH:mm:ssZ"
-          /></el-form-item>
-          <el-form-item :label="t('batchBusiness.evidenceSubmissionOpens')"
-            ><el-date-picker
-              v-model="scheduleForm.declarationOpenAt"
-              :disabled="scheduleNodeCompleted(4)"
-              type="datetime"
-              value-format="YYYY-MM-DDTHH:mm:ssZ"
-          /></el-form-item>
-          <el-form-item :label="t('batchBusiness.evidenceSubmissionDeadline')"
-            ><el-date-picker
-              v-model="scheduleForm.declarationCloseAt"
-              :disabled="scheduleNodeCompleted(5)"
-              type="datetime"
-              value-format="YYYY-MM-DDTHH:mm:ssZ"
-          /></el-form-item>
-          <el-form-item :label="t('batchBusiness.counselorInitialReview')"
-            ><el-date-picker
-              v-model="scheduleForm.counselorDeadlineAt"
-              :disabled="scheduleNodeCompleted(6)"
-              type="datetime"
-              value-format="YYYY-MM-DDTHH:mm:ssZ"
-          /></el-form-item>
-          <el-form-item :label="t('batchBusiness.collegeReview')"
-            ><el-date-picker
-              v-model="scheduleForm.collegeDeadlineAt"
-              :disabled="scheduleNodeCompleted(7)"
-              type="datetime"
-              value-format="YYYY-MM-DDTHH:mm:ssZ"
-          /></el-form-item>
-          <el-form-item :label="t('batchBusiness.allDimensionsLocked')"
-            ><el-date-picker
-              v-model="scheduleForm.overallFreezeAt"
-              :disabled="allDimensionsLocked(scheduleTarget)"
-              type="datetime"
-              value-format="YYYY-MM-DDTHH:mm:ssZ"
-          /></el-form-item>
-          <el-form-item :label="t('batchBusiness.publicNoticeBegins')"
-            ><el-date-picker
-              v-model="scheduleForm.publicityStartAt"
-              :disabled="scheduleNodeCompleted(9)"
-              type="datetime"
-              value-format="YYYY-MM-DDTHH:mm:ssZ"
-          /></el-form-item>
-          <el-form-item :label="t('batchBusiness.publicNoticeEnds')"
-            ><el-date-picker
-              v-model="scheduleForm.publicityEndAt"
-              :disabled="scheduleNodeCompleted(10)"
-              type="datetime"
-              value-format="YYYY-MM-DDTHH:mm:ssZ"
-          /></el-form-item>
-          <el-form-item :label="t('batchBusiness.finalPublication')"
-            ><el-date-picker
-              v-model="scheduleForm.finalPublishAt"
-              :disabled="scheduleNodeCompleted(11)"
-              type="datetime"
-              value-format="YYYY-MM-DDTHH:mm:ssZ"
-          /></el-form-item>
-        </div>
-      </el-form>
-      <template #footer
-        ><el-button @click="scheduleDialog = false">{{
-          t("businessLabels.cancel")
-        }}</el-button
-        ><el-button type="primary" :loading="saving" @click="saveSchedule">{{
-          t("assessmentTemplate.saveChanges")
-        }}</el-button></template
-      >
-    </el-dialog>
+    <ScheduleDialog ref="scheduleEditor" @saved="load" />
     <el-dialog
       v-model="declarationDialog"
       :title="
@@ -2642,470 +2113,8 @@ onUnmounted(() => { if (scheduleClock) clearInterval(scheduleClock); });
       ></el-dialog
     >
   </main>
-  <CustomExportDialog ref="exportDialog" @export="exportResults" />
 </template>
 
-<style scoped>
-.assessment-page {
-  padding: 24px;
-  max-width: 1500px;
-  margin: auto;
-  color: #172033;
-}
-.hero-score {
-  flex: none;
-  width: 130px;
-  height: 108px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-feature);
-  background: var(--surface);
-  color: var(--indigo);
-  display: grid;
-  place-items: center;
-}
-.hero-score svg {
-  width: 24px;
-}
-.hero-score b {
-  font-size: 30px;
-  line-height: 1;
-}
-.hero-score small {
-  color: var(--muted);
-}
-.toolbar {
-  display: flex;
-  gap: 10px;
-  margin: 20px 0;
-}
-.panel {
-  background: var(--surface);
-  border: 1px solid #e5eaf0;
-  border-radius: var(--radius-card);
-  padding: 20px;
-  margin-top: 18px;
-  box-shadow: var(--shadow-card);
-}
-.title {
-  display: flex;
-  justify-content: space-between;
-  gap: 20px;
-  align-items: center;
-  margin-bottom: 18px;
-}
-.title h2 {
-  margin: 0 0 5px;
-}
-.title p {
-  margin: 0;
-  color: var(--muted);
-}
-.result-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(460px, 1fr));
-  gap: 18px;
-  margin-top: 20px;
-}
-.result-card,
-.batch-grid article {
-  background: var(--surface);
-  border: 1px solid #e0e8ed;
-  border-radius: var(--radius-card);
-  padding: 20px;
-  box-shadow: var(--shadow-card);
-}
-.result-head,
-.batch-top {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-}
-.result-head h2 {
-  margin: 4px 0;
-}
-.result-head strong {
-  font-size: 40px;
-  color: var(--teal);
-}
-.rank-row {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 8px;
-  margin: 14px 0;
-}
-.rank-row span,
-.metrics span {
-  background: #f1f7f6;
-  padding: 10px;
-  border-radius: var(--radius-control);
-  text-align: center;
-}
-.dimension-row {
-  display: grid;
-  grid-template-columns: 1fr auto 54px auto;
-  align-items: center;
-  gap: 12px;
-  padding: 12px 0;
-  border-top: 1px solid #eef2f4;
-}
-.dimension-row div {
-  display: flex;
-  flex-direction: column;
-}
-.dimension-row small {
-  color: var(--muted);
-  margin-top: 3px;
-}
-.workbench-tabs {
-  margin-top: 20px;
-}
-.batch-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(360px, 1fr));
-  gap: 14px;
-}
-.batch-grid h3 {
-  margin: 13px 0 5px;
-}
-.batch-grid p {
-  color: var(--muted);
-}
-.stage-track {
-  display: grid;
-  grid-template-columns: repeat(5, 1fr);
-  position: relative;
-  margin: 18px 0 12px;
-  color: #82909f;
-  font-size: 12px;
-  text-align: center;
-}
-.stage-track:before,
-.stage-track:after {
-  content: "";
-  position: absolute;
-  top: 5px;
-  left: 10%;
-  right: 10%;
-  height: 2px;
-  background: #dce6e9;
-}
-.stage-track:after {
-  right: auto;
-  background: #168276;
-  width: 0;
-}
-.stage-track[data-stage="2"]:after {
-  width: 20%;
-}
-.stage-track[data-stage="3"]:after {
-  width: 40%;
-}
-.stage-track[data-stage="4"]:after {
-  width: 60%;
-}
-.stage-track[data-stage="5"]:after {
-  width: 80%;
-}
-.stage-track span {
-  position: relative;
-  padding-top: 17px;
-  z-index: 1;
-}
-.stage-track span:before {
-  content: "";
-  position: absolute;
-  top: 0;
-  left: 50%;
-  width: 10px;
-  height: 10px;
-  transform: translateX(-50%);
-  border-radius: 50%;
-  background: #dce6e9;
-  box-shadow: 0 0 0 3px white;
-}
-.stage-track[data-stage="1"] span:nth-child(-n + 1):before,
-.stage-track[data-stage="2"] span:nth-child(-n + 2):before,
-.stage-track[data-stage="3"] span:nth-child(-n + 3):before,
-.stage-track[data-stage="4"] span:nth-child(-n + 4):before,
-.stage-track[data-stage="5"] span:nth-child(-n + 5):before {
-  background: #168276;
-}
-.metrics {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 8px;
-  margin: 14px 0;
-}
-.metrics span {
-  min-width: 0;
-}
-.metrics span.urgent {
-  background: #fff4e6;
-  color: #b54708;
-}
-.metrics b {
-  display: block;
-  font-size: 20px;
-}
-.workflow-alert {
-  margin: 12px 0;
-}
-.actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-.dimension-tag {
-  margin: 2px;
-}
-.search {
-  display: flex;
-  gap: 8px;
-}
-.form-grid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 0 18px;
-}
-.subhead {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-top: 12px;
-}
-.el-pagination {
-  margin-top: 18px;
-  justify-content: flex-end;
-}
-@media (max-width: 760px) {
-  .assessment-page {
-    padding: 12px;
-  }
-  .hero-score {
-    display: none;
-  }
-  .result-grid {
-    grid-template-columns: 1fr;
-  }
-  .dimension-row {
-    grid-template-columns: 1fr auto;
-  }
-  .form-grid {
-    grid-template-columns: 1fr;
-  }
-  .title {
-    align-items: flex-start;
-    flex-direction: column;
-  }
-  .search {
-    width: 100%;
-  }
-  .batch-grid {
-    grid-template-columns: 1fr;
-  }
-  .metrics {
-    grid-template-columns: repeat(2, 1fr);
-  }
-}
-.live-card {
-  border-color: #8fd4ca;
-  background: linear-gradient(180deg, #f4fffc, #fff 30%);
-  box-shadow: 0 14px 35px #087f5b16;
-}
-.eyebrow {
-  font-size: 12px;
-  font-weight: 700;
-  color: #087f5b;
-  letter-spacing: 0.08em;
-}
-.pulse-dot {
-  display: inline-block;
-  width: 8px;
-  height: 8px;
-  margin-right: 7px;
-  border-radius: 50%;
-  background: #15a37d;
-  box-shadow: 0 0 0 5px #15a37d1f;
-}
-.next-node {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  margin: 14px 0;
-  padding: 10px 12px;
-  border-radius: var(--radius-card);
-  background: #eaf8f5;
-  color: #17685f;
-  font-size: 13px;
-}
-.next-node svg {
-  width: 16px;
-}
-.schedule-strip {
-  display: flex;
-  gap: 12px;
-  overflow-x: auto;
-  padding: 12px 2px;
-  border-top: 1px solid #edf2f4;
-  border-bottom: 1px solid #edf2f4;
-}
-.schedule-strip > div {
-  display: grid;
-  grid-template-columns: 8px max-content;
-  column-gap: 6px;
-  min-width: max-content;
-}
-.schedule-strip i {
-  width: 8px;
-  height: 8px;
-  margin-top: 4px;
-  border-radius: 50%;
-  background: #ccd7dc;
-}
-.schedule-strip i.done {
-  background: #168276;
-}
-.schedule-strip i.arrived {
-  box-sizing: border-box;
-  border: 2px solid #168276;
-  background: transparent;
-}
-.schedule-strip span {
-  font-size: 12px;
-  color: var(--text-secondary);
-}
-.schedule-strip b {
-  grid-column: 2;
-  font-size: 11px;
-  font-weight: 500;
-  color: #84919d;
-}
-.schedule-legend {
-  display: block;
-  margin-top: 4px;
-  color: #667780;
-  font-size: 11px;
-}
-.lock-board {
-  margin: 14px 0;
-  border: 1px solid #dce9e7;
-  border-radius: var(--radius-card);
-  overflow: hidden;
-}
-.lock-board-title,
-.lock-row {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 10px 12px;
-}
-.lock-board-title {
-  justify-content: space-between;
-  background: #f1f8f7;
-}
-.lock-board-title span {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  font-weight: 700;
-  color: #175f58;
-}
-.lock-board-title svg {
-  width: 16px;
-}
-.lock-board-title small {
-  color: #617571;
-}
-.lock-row {
-  border-top: 1px solid #e8efee;
-}
-.lock-row > div {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-}
-.lock-row small {
-  margin-top: 2px;
-  color: #7b8794;
-}
-.schedule-form {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 0 12px;
-}
-.schedule-form :deep(.el-date-editor) {
-  width: 100%;
-}
-@media (max-width: 900px) {
-  .schedule-form {
-    grid-template-columns: 1fr 1fr;
-  }
-}
-@media (max-width: 760px) {
-  .schedule-form {
-    grid-template-columns: 1fr;
-  }
-  .lock-row {
-    align-items: flex-start;
-  }
-  .schedule-strip {
-    margin-inline: -4px;
-  }
-}
-.live-detail-list {
-  padding: 8px 18px 14px 48px;
-}
-.live-detail-list > div {
-  display: grid;
-  grid-template-columns: minmax(220px, 1fr) auto 70px 100px;
-  align-items: center;
-  gap: 16px;
-  padding: 11px 0;
-  border-bottom: 1px solid #edf1f3;
-}
-.live-detail-list > div > span:first-child {
-  display: flex;
-  flex-direction: column;
-}
-.live-detail-list small {
-  margin-top: 3px;
-  color: var(--muted);
-}
-.live-detail-list strong {
-  color: #087f5b;
-}
-@media (max-width: 760px) {
-  .live-detail-list {
-    padding-left: 12px;
-  }
-  .live-detail-list > div {
-    grid-template-columns: 1fr auto;
-  }
-  .live-detail-list > div > span:first-child {
-    grid-column: 1/-1;
-  }
-}
-.result-filter-bar {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(150px, 1fr)) auto auto;
-  gap: 10px;
-  margin: 0 0 16px;
-  padding: 14px;
-  border: 1px solid #e3ebe9;
-  border-radius: var(--radius-xl);
-  background: #f7faf9;
-}
-@media (max-width: 1100px) {
-  .result-filter-bar {
-    grid-template-columns: repeat(2, 1fr) auto auto;
-  }
-}
-@media (max-width: 760px) {
-  .result-filter-bar {
-    grid-template-columns: 1fr 1fr;
-  }
-  .result-filter-bar .el-button {
-    margin-left: 0;
-  }
-}
-</style>
+<style scoped src="../panel.css"></style>
+<style scoped src="../schedule.css"></style>
+<style scoped src="./assessments.css"></style>
