@@ -508,112 +508,6 @@
   display: grid;
   gap: 13px;
 }
-.grouped-task-picker {
-  display: grid;
-  gap: 10px;
-  max-height: 310px;
-  overflow: auto;
-  padding: 10px;
-  border: 1px solid #d8e3e8;
-  background: var(--surface);
-}
-.task-option-filters {
-  display: grid;
-  grid-template-columns: minmax(150px, 1fr) minmax(180px, 1.2fr) auto;
-  gap: 8px;
-}
-.task-picker-course {
-  overflow: hidden;
-  border: 1px solid #e0e8eb;
-}
-.task-picker-course header {
-  display: flex;
-  align-items: baseline;
-  gap: 8px;
-  padding: 8px 10px;
-  background: #f3f7f8;
-}
-.task-picker-course header span {
-  color: #738994;
-  font:
-    700 10px/1 Consolas,
-    monospace;
-}
-.task-picker-course header b {
-  color: #314f60;
-  font-size: 12px;
-}
-.task-picker-course > div {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
-  gap: 2px 12px;
-  padding: 8px 10px;
-}
-.task-picker-course :deep(.el-checkbox) {
-  height: auto;
-  margin-right: 0;
-  white-space: normal;
-}
-.task-picker-course :deep(.el-checkbox__label) {
-  display: inline-flex;
-  gap: 6px;
-  min-width: 0;
-  color: #536b78;
-  font-size: 12px;
-}
-.task-picker-course :deep(.el-checkbox__label b) {
-  flex: 0 0 auto;
-  color: #284757;
-}
-.form-help {
-  display: block;
-  margin-top: 7px;
-  color: var(--muted);
-  line-height: 1.5;
-}
-.form-section {
-  padding: 14px 15px 1px;
-  border: 1px solid var(--line);
-  background: var(--surface-muted);
-}
-.form-section > header {
-  display: flex;
-  align-items: baseline;
-  gap: 9px;
-  margin-bottom: 13px;
-}
-.form-section > header span {
-  color: var(--lab-teal);
-  font:
-    700 10px/1 Consolas,
-    monospace;
-  letter-spacing: 0.08em;
-}
-.form-section > header b {
-  color: var(--lab-ink);
-  font-size: 14px;
-}
-.mode-choice {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  margin-bottom: 16px;
-}
-.mode-choice :deep(.el-radio-button__inner) {
-  display: grid;
-  gap: 5px;
-  width: 100%;
-  padding: 13px;
-}
-.mode-choice b {
-  font-size: 13px;
-}
-.mode-choice small {
-  font-size: 10px;
-  font-weight: 400;
-}
-.mobile-project-cards {
-  display: none;
-}
 @media (prefers-reduced-motion: reduce) {
   .session-ticket {
     transition: none;
@@ -661,9 +555,6 @@
     padding-inline: 14px;
   }
   .student-project-detail {
-    grid-template-columns: 1fr;
-  }
-  .mode-choice {
     grid-template-columns: 1fr;
   }
   .intro-actions {

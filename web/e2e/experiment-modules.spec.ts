@@ -65,3 +65,25 @@ test('proxy booking posts the selected student and reloads participants', async 
   await expect(page.getByRole('dialog')).toContainText('测试学生')
   expect(bookings).toEqual([{ studentIds: ['student'] }])
 })
+
+test('published project correction sends only editable content', async ({ page }) => {
+  const project = { id: 'live', status: 'Published', teachingTaskStatus: 'Published',
+    code: 'L1', name: '实验二', arrangementMode: 'SelfScheduled', classNames: [], teacherNames: [],
+    startDate: '2030-01-01', endDate: '2030-05-01', selectionStartsAt: '2029-12-01T08:00:00',
+    selectionEndsAt: '2029-12-31T08:00:00', sessions: [] }
+  const writes: unknown[] = []
+  await page.route('**/api/experiments/management*', route =>
+    route.fulfill({ json: { items: [project], total: 1 } }))
+  await page.route('**/api/experiments/live/published-details', route => {
+    writes.push(route.request().postDataJSON())
+    return route.fulfill({ status: 204 })
+  })
+  await page.goto('/experiments')
+  await page.getByRole('button', { name: '修正内容' }).click()
+  const dialog = page.getByRole('dialog')
+  await expect(dialog.locator('.el-date-editor input').last()).toBeDisabled()
+  await dialog.getByPlaceholder('如 数据库事务与并发实验').fill('实验二修订')
+  await dialog.getByRole('button', { name: '保存修正' }).click()
+  await expect(dialog).toBeHidden()
+  expect(writes).toEqual([{ name: '实验二修订', description: null, requirements: null }])
+})
