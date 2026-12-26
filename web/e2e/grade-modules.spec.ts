@@ -45,3 +45,29 @@ test('creating a grade sheet posts only the selected task and valid weights', as
   await expect(dialog).toBeHidden()
   expect(requests).toEqual([{ teachingTaskId: 'task', regularWeight: 30, finalWeight: 70, items: [] }])
 })
+
+test('review and confirmed publication refresh the sheet permissions', async ({ page }) => {
+  await moduleSession(page, 'SuperAdmin')
+  const writes: string[] = []
+  const task = { id: 'task', courseName: '审核课程', classNames: [], teacherNames: [],
+    sheet: { id: 'sheet', status: 'Submitted' } }
+  await page.route('**/api/grades/sheets*', route => route.fulfill({ json: { items: [task], total: 1 } }))
+  await page.route('**/api/grades/sheets/sheet?*', route => route.fulfill({ json: {
+    canReview: task.sheet.status === 'Submitted', canPublish: task.sheet.status === 'Approved',
+    sheet: { ...task, ...task.sheet, records: [], items: [], evaluationMethod: 'Percentage' },
+  } }))
+  await page.route('**/api/grades/sheets/sheet/*', route => {
+    const action = new URL(route.request().url()).pathname.split('/').pop()
+    writes.push(route.request().method() + ' ' + action)
+    task.sheet.status = action === 'approve' ? 'Approved' : 'Published'
+    return route.fulfill({ status: 204 })
+  })
+  await page.goto('/grades')
+  await page.getByRole('button', { name: /审核课程/ }).click()
+  await page.getByRole('button', { name: '审核通过', exact: true }).click()
+  const publish = page.getByRole('button', { name: '发布成绩', exact: true })
+  await publish.click()
+  await page.getByRole('button', { name: '确认发布' }).click()
+  await expect(publish).toHaveCount(0)
+  expect(writes).toEqual(['POST approve', 'POST publish'])
+})

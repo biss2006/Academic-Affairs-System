@@ -1,12 +1,13 @@
 <script setup lang="ts">
 import { supportedLocales } from "../../../i18n";
 import { useI18n } from "vue-i18n";
-import { isAxiosError } from "axios";
+import { useGradeRegister } from "../composables/useGradeRegister";
+import { useGradeReview } from "../composables/useGradeReview";
 const { t } = useI18n();
 import ArchiveDialog from "../../../components/ArchiveDialog.vue";
 import CustomExportDialog from "../../../components/CustomExportDialog.vue";
 import GradeAppealPanel from "../../../components/GradeAppealPanel.vue";
-import { computed, onMounted, onUnmounted, reactive, ref, watch } from "vue";
+import { computed, onMounted, reactive, ref, watch } from "vue";
 import {
   Check,
   DocumentChecked,
@@ -21,11 +22,7 @@ import {
 import http, { apiErrorMessage } from "../../../api/http";
 
 import { useAuthStore } from "../../../stores/auth";
-import {
-  onBeforeRouteLeave,
-  onBeforeRouteUpdate,
-  useRoute,
-} from "vue-router";
+import { useRoute } from "vue-router";
 import {
   academicTermLabel,
   academicTermOptionClass,
@@ -59,8 +56,6 @@ const createSheetDialog = ref<InstanceType<typeof CreateGradeSheetDialog>>();
 const loading = ref(false);
 const detailLoading = ref(false);
 const evaluationToolDialog = ref(false);
-const partialSubmitDialog = ref(false);
-const returnDialog = ref(false);
 const termId = ref<string | undefined>();
 const status = ref<string | undefined>();
 const archiveDialog = ref<InstanceType<typeof ArchiveDialog>>();
@@ -87,7 +82,14 @@ const recordPage = ref(1);
 const recordPageSize = 50;
 const missingRequiredOnly = ref(false);
 const experimentGradeItemId = ref("");
-const selectedGradeRecords = ref<any[]>([]);
+const { autoSaveState, registerBusy, resetSnapshot, withGradeRegister, saveRecords } =
+  useGradeRegister(detail, loadDetail);
+const {
+  selectedGradeRecords, handleGradeSelectionChange, partialSubmitDialog, partialSubmitForm,
+  openPartialSubmit, submitPartialGrades, submitSelectedStudentsForReview, submitSheet,
+  approveSubmissionBatch, openReturnBatch, publishSubmissionBatch,
+  returnDialog, returnComment, returnBatchId, approveSheet, openReturn, returnSheet, publishSheet,
+} = useGradeReview(() => detail.value.id, recordPage, missingRequiredOnly, loadDetail, refreshTasks);
 const evaluationToolForm = reactive({
   passScore: 60,
   aMinimum: 90,
@@ -95,19 +97,6 @@ const evaluationToolForm = reactive({
   cMinimum: 70,
   dMinimum: 60,
 });
-const partialSubmitForm = reactive({
-  regularScore: true,
-  finalScore: false,
-  gradeItemIds: [] as string[],
-  finalEvaluation: false,
-});
-const returnComment = ref("");
-const returnBatchId = ref<string | null>(null);
-const autoSaveState = ref<"idle" | "saving" | "saved" | "error">("idle");
-const registerBusy = ref(false);
-let autoSaveTimer: ReturnType<typeof setTimeout> | undefined;
-let savedRecords = new Map<string, string>();
-let pendingSave: Promise<void> | undefined;
 
 const targetSheetId = computed(() => {
   const value = route.query.sheetId;
@@ -307,10 +296,7 @@ async function loadDetail(
     recordPage.value = response.sheet.recordPage ?? page;
     missingRequiredOnly.value = missingOnly;
     recordKeyword.value = keyword;
-    savedRecords = new Map(
-      gradeRecordPayload().map((record) => [record.id, JSON.stringify(record)]),
-    );
-    autoSaveState.value = "idle";
+    resetSnapshot();
     if (
       !detail.value.items?.some(
         (item: any) => item.id === experimentGradeItemId.value,
@@ -363,24 +349,6 @@ function toggleMissingRequired() {
   return withGradeRegister(() => loadDetail(1, !missingRequiredOnly.value));
 }
 
-function gradeRecordPayload() {
-  const records: any[] = detail.value?.records ?? [];
-  return records
-    .filter((record) => record.examStatus !== "Disqualified")
-    .map((record) => ({
-      id: record.id,
-      regularScore: record.regularScore,
-      finalScore: record.finalScore,
-      itemScores: record.itemScores?.map((itemScore: any) => ({
-        gradeItemId: itemScore.gradeItemId,
-        score: itemScore.score,
-      })),
-      examStatus: record.examStatus,
-      result: record.result,
-      notes: record.notes,
-    }));
-}
-
 function isSubmitted(
   record: any,
   componentType: string,
@@ -397,10 +365,6 @@ function hasSubmittedComponent(record: any) {
   return Boolean(record.scoreSubmissions?.length);
 }
 
-function handleGradeSelectionChange(rows: any[]) {
-  selectedGradeRecords.value = rows;
-}
-
 function canSelectGradeRecord(record: any) {
   return (
     !record.publishedAt &&
@@ -408,117 +372,6 @@ function canSelectGradeRecord(record: any) {
       (submission: any) => submission.gradeSubmissionBatchId,
     )
   );
-}
-
-function openPartialSubmit() {
-  if (!selectedGradeRecords.value.length) {
-    ElMessage.warning(t("gradesScript.selectStudentsForBatchSubmission"));
-    return;
-  }
-  partialSubmitForm.regularScore = true;
-  partialSubmitForm.finalScore = false;
-  partialSubmitForm.gradeItemIds = [];
-  partialSubmitForm.finalEvaluation = false;
-  partialSubmitDialog.value = true;
-}
-
-async function submitPartialGrades() {
-  const hasComponent =
-    partialSubmitForm.regularScore ||
-    partialSubmitForm.finalScore ||
-    partialSubmitForm.gradeItemIds.length > 0 ||
-    partialSubmitForm.finalEvaluation;
-  if (!hasComponent) {
-    ElMessage.warning(t("gradesScript.selectAtLeastOneGradeItem"));
-    return;
-  }
-  try {
-    const result = (
-      await http.post(`/grades/sheets/${detail.value.id}/partial-submit`, {
-        recordIds: selectedGradeRecords.value.map((record) => record.id),
-        regularScore: partialSubmitForm.regularScore,
-        finalScore: partialSubmitForm.finalScore,
-        gradeItemIds: partialSubmitForm.gradeItemIds,
-        finalEvaluation: partialSubmitForm.finalEvaluation,
-      })
-    ).data;
-    partialSubmitDialog.value = false;
-    ElMessage.success(
-      t("gradesScript.locked", {
-        students: result.submittedRecordCount,
-        components: result.submittedComponentCount,
-      }),
-    );
-    await loadDetail();
-  } catch (error) {
-    ElMessage.error(apiErrorMessage(error));
-  }
-}
-
-async function submitSelectedStudentsForReview() {
-  if (!selectedGradeRecords.value.length) {
-    ElMessage.warning(t("gradesScript.selectStudentsForEarlyGradePublication"));
-    return;
-  }
-  try {
-    await ElMessageBox.confirm(
-      t("gradesScript.submitBatch", {
-        count: selectedGradeRecords.value.length,
-      }),
-      t("gradesScript.submitSelectedStudentGradesForReview"),
-      {
-        type: "warning",
-        confirmButtonText: t("gradesScript.confirmSubmission"),
-        cancelButtonText: t("gradesScript.cancel"),
-      },
-    );
-    await http.post(`/grades/sheets/${detail.value.id}/submit-records`, {
-      recordIds: selectedGradeRecords.value.map((record) => record.id),
-    });
-    ElMessage.success(
-      t("gradesScript.selectedGradesSubmittedForCollegeReview"),
-    );
-    await loadDetail();
-  } catch (error: any) {
-    if (error !== "cancel" && error !== "close")
-      ElMessage.error(apiErrorMessage(error));
-  }
-}
-
-async function approveSubmissionBatch(batch: any) {
-  try {
-    await http.post(`/grades/submission-batches/${batch.id}/approve`);
-    ElMessage.success(t("gradesScript.thisBatchPassedCollegeReview"));
-    await loadDetail();
-  } catch (error) {
-    ElMessage.error(apiErrorMessage(error));
-  }
-}
-
-function openReturnBatch(batch: any) {
-  returnBatchId.value = batch.id;
-  returnComment.value = "";
-  returnDialog.value = true;
-}
-
-async function publishSubmissionBatch(batch: any) {
-  try {
-    await ElMessageBox.confirm(
-      t("gradesScript.publishBatch", { count: batch.studentCount }),
-      t("gradesScript.publishSelectedStudentGrades"),
-      {
-        type: "warning",
-        confirmButtonText: t("gradesScript.confirmPublication"),
-        cancelButtonText: t("gradesScript.cancel"),
-      },
-    );
-    await http.post(`/grades/submission-batches/${batch.id}/publish`);
-    ElMessage.success(t("gradesScript.thisBatchOfGradesHasBeenPublished"));
-    await loadDetail();
-  } catch (error: any) {
-    if (error !== "cancel" && error !== "close")
-      ElMessage.error(apiErrorMessage(error));
-  }
 }
 
 async function applyEvaluationTool() {
@@ -539,93 +392,6 @@ async function applyEvaluationTool() {
   }
 }
 
-function changedGradeRecords() {
-  return gradeRecordPayload().filter(
-    (record) => savedRecords.get(record.id) !== JSON.stringify(record),
-  );
-}
-
-function scheduleAutoSave() {
-  clearTimeout(autoSaveTimer);
-  if (
-    registerBusy.value ||
-    !detail.value?.canEdit ||
-    (!pendingSave && !changedGradeRecords().length)
-  )
-    return;
-  if (!pendingSave) autoSaveState.value = "idle";
-  autoSaveTimer = setTimeout(() => {
-    void flushGradeEdits().catch(() => {
-      // The status remains visible until the next edit or manual retry.
-    });
-  }, 60_000);
-}
-
-async function flushGradeEdits(): Promise<void> {
-  clearTimeout(autoSaveTimer);
-  if (pendingSave) {
-    await pendingSave;
-    return flushGradeEdits();
-  }
-  if (!detail.value?.canEdit) return;
-  const records = changedGradeRecords();
-  if (!records.length) return;
-  const snapshots = records.map(
-    (record) => [record.id, JSON.stringify(record)] as const,
-  );
-  autoSaveState.value = "saving";
-  pendingSave = http.put(`/grades/sheets/${detail.value.id}/records`, { records })
-    .then(() => {
-      for (const [id, snapshot] of snapshots) savedRecords.set(id, snapshot);
-      autoSaveState.value = changedGradeRecords().length ? "idle" : "saved";
-    })
-    .catch((error: unknown) => {
-      autoSaveState.value = "error";
-      throw error;
-    })
-    .finally(() => {
-      pendingSave = undefined;
-    });
-  await pendingSave;
-}
-
-async function withGradeRegister(action?: () => Promise<void>) {
-  if (registerBusy.value) return false;
-  registerBusy.value = true;
-  try {
-    await flushGradeEdits();
-    await action?.();
-    return true;
-  } catch (error) {
-    ElMessage.error(apiErrorMessage(error));
-    return false;
-  } finally {
-    registerBusy.value = false;
-  }
-}
-
-function saveRecords() {
-  return withGradeRegister(async () => {
-    await loadDetail();
-    autoSaveState.value = "saved";
-    ElMessage.success(t("gradesScript.gradesSavedAndFinalScoresRecalculated"));
-  });
-}
-
-onBeforeRouteLeave(() => withGradeRegister());
-onBeforeRouteUpdate((to, from) =>
-  (to.query.sheetId === from.query.sheetId && to.query.taskId === from.query.taskId) ||
-  withGradeRegister(),
-);
-
-function warnUnsavedGrades(event: BeforeUnloadEvent) {
-  if (!detail.value?.canEdit || (!pendingSave && !changedGradeRecords().length))
-    return;
-  event.preventDefault();
-  event.returnValue = "";
-}
-
-watch(() => detail.value?.records, scheduleAutoSave, { deep: true });
 watch([targetSheetId, targetTaskId], async () => {
   if (!isStudent.value) await load(true);
 });
@@ -667,105 +433,8 @@ async function importExperimentScores() {
   }
 }
 
-async function submitSheet() {
-  try {
-    await ElMessageBox.confirm(
-      t(
-        "gradesScript.submissionLocksGradesAndSendsThemForCollegeReviewHaveAllGradesBeenChecked",
-      ),
-      t("gradesScript.submitGrades"),
-      {
-        type: "warning",
-        confirmButtonText: t("gradesScript.confirmSubmission2"),
-        cancelButtonText: t("gradesScript.continueChecking"),
-      },
-    );
-    await http.post(`/grades/sheets/${detail.value.id}/submit`);
-    if (missingRequiredOnly.value) {
-      missingRequiredOnly.value = false;
-      recordPage.value = 1;
-    }
-    ElMessage.success(t("gradesScript.gradeSheetSubmittedForReview"));
-    await refreshTasks();
-  } catch (error) {
-    if (error === "cancel" || error === "close") return;
-    ElMessage.error(apiErrorMessage(error));
-    if (
-      isAxiosError(error) &&
-      error.response?.data?.code === "grades.required_entries_missing"
-    ) {
-      await loadDetail(1, true, "");
-    }
-  }
-}
-
 const { downloadTemplate, openGradeExport, exportGrades, chooseImportFile, handleImport } =
   useGradeFiles(() => detail.value, withGradeRegister, loadDetail);
-async function approveSheet() {
-  try {
-    await http.post(`/grades/sheets/${detail.value.id}/approve`);
-    ElMessage.success(t("gradesScript.gradeSheetApproved"));
-    await refreshTasks();
-  } catch (error) {
-    ElMessage.error(apiErrorMessage(error));
-  }
-}
-
-function openReturn() {
-  returnBatchId.value = null;
-  returnComment.value = "";
-  returnDialog.value = true;
-}
-
-async function returnSheet() {
-  if (!returnComment.value.trim()) {
-    ElMessage.warning(
-      t("gradesScript.describeWhatTheInstructorNeedsToCorrect"),
-    );
-    return;
-  }
-  try {
-    const url = returnBatchId.value
-      ? `/grades/submission-batches/${returnBatchId.value}/return`
-      : `/grades/sheets/${detail.value.id}/return`;
-    await http.post(url, {
-      comment: returnComment.value,
-    });
-    returnDialog.value = false;
-    ElMessage.success(
-      returnBatchId.value
-        ? t("gradesScript.thisBatchWasReturnedToTheInstructor")
-        : t("gradesScript.gradeSheetReturnedToTheInstructor"),
-    );
-    if (returnBatchId.value) await loadDetail();
-    else await refreshTasks();
-  } catch (error) {
-    ElMessage.error(apiErrorMessage(error));
-  }
-}
-
-async function publishSheet() {
-  try {
-    await ElMessageBox.confirm(
-      t(
-        "gradesScript.studentsCanSeeGradesAfterPublicationAndThisVersionWillBeLockedPublish",
-      ),
-      t("gradesScript.publishGrades"),
-      {
-        type: "warning",
-        confirmButtonText: t("gradesScript.confirmPublication"),
-        cancelButtonText: t("gradesScript.cancel"),
-      },
-    );
-    await http.post(`/grades/sheets/${detail.value.id}/publish`);
-    ElMessage.success(t("gradesScript.gradesPublishedToStudents"));
-    await refreshTasks();
-  } catch (error: any) {
-    if (error !== "cancel" && error !== "close")
-      ElMessage.error(apiErrorMessage(error));
-  }
-}
-
 function isFailingScore(score: number | string | null | undefined) {
   return score != null && score !== "" && Number(score) < 60;
 }
@@ -837,7 +506,6 @@ function calcPreviewTotal(record: any): number | null {
 }
 
 onMounted(async () => {
-  window.addEventListener("beforeunload", warnUnsavedGrades);
   try {
     terms.value = (await http.get("/base-data/terms")).data;
     termId.value = defaultAcademicTermId(terms.value);
@@ -847,10 +515,6 @@ onMounted(async () => {
   }
 });
 
-onUnmounted(() => {
-  clearTimeout(autoSaveTimer);
-  window.removeEventListener("beforeunload", warnUnsavedGrades);
-});
 </script>
 
 <template>
