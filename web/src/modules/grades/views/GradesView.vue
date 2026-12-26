@@ -28,17 +28,16 @@ import {
   academicTermOptionClass,
   defaultAcademicTermId,
 } from "../../../utils/academicTerms";
-import { useScoreGridNavigation } from "../../../utils/scoreGridNavigation";
+import GradeEntryTable from "../components/GradeEntryTable.vue";
 import StudentTranscript from "../components/StudentTranscript.vue";
 import CreateGradeSheetDialog from "../components/CreateGradeSheetDialog.vue";
 import { useGradeFiles } from "../composables/useGradeFiles";
 import { loadTranscript } from "../api/sheets";
 import type { Transcript } from "../types/grades";
-import { scoreClass } from "../score";
+import GradeStatistics from "../components/GradeStatistics.vue";
 
 const auth = useAuthStore();
 const route = useRoute();
-const { handleScoreGridKeydown } = useScoreGridNavigation("course-grade-entry");
 const canExportGrades = computed(() =>
   auth.user?.roles.some((role) =>
     ["SuperAdmin", "AcademicAdmin", "CollegeAdmin", "Teacher"].includes(role),
@@ -164,35 +163,6 @@ const gradeResultLabels = computed<Record<string, string>>(() => ({
   D: "D",
   E: "E",
 }));
-const gradeResultOptions = computed(() =>
-  detail.value?.evaluationMethod === "PassFail"
-    ? ["Pass", "Fail"]
-    : ["A", "B", "C", "D", "E"],
-);
-const completedCount = computed(
-  () => selectedTask.value?.sheet?.completedCount ?? 0,
-);
-const averageScore = computed(() => {
-  const scores = (detail.value?.records ?? [])
-    .map((record: any) =>
-      detail.value.canEdit && ["Normal", "Deferred"].includes(record.examStatus)
-        ? calcPreviewTotal(record)
-        : record.totalScore,
-    )
-    .filter((value: number | string | null | undefined) => value != null && value !== "")
-    .map(Number)
-    .filter((value: number) => Number.isFinite(value));
-  if (!scores.length) return "—";
-  return (
-    scores.reduce((sum: number, value: number) => sum + value, 0) /
-    scores.length
-  ).toFixed(1);
-});
-const passRate = computed(() => {
-  const completed = Number(selectedTask.value?.sheet?.completedCount ?? 0);
-  if (!completed) return "—";
-  return `${Math.round((Number(selectedTask.value?.sheet?.passedCount ?? 0) / completed) * 100)}%`;
-});
 function load(resetPage = false) {
   return withGradeRegister(() => refreshTasks(resetPage));
 }
@@ -349,31 +319,6 @@ function toggleMissingRequired() {
   return withGradeRegister(() => loadDetail(1, !missingRequiredOnly.value));
 }
 
-function isSubmitted(
-  record: any,
-  componentType: string,
-  gradeItemId = "00000000-0000-0000-0000-000000000000",
-) {
-  return record.scoreSubmissions?.some(
-    (submission: any) =>
-      submission.componentType === componentType &&
-      submission.gradeItemId === gradeItemId,
-  );
-}
-
-function hasSubmittedComponent(record: any) {
-  return Boolean(record.scoreSubmissions?.length);
-}
-
-function canSelectGradeRecord(record: any) {
-  return (
-    !record.publishedAt &&
-    !record.scoreSubmissions?.some(
-      (submission: any) => submission.gradeSubmissionBatchId,
-    )
-  );
-}
-
 async function applyEvaluationTool() {
   try {
     const response = (
@@ -435,76 +380,6 @@ async function importExperimentScores() {
 
 const { downloadTemplate, openGradeExport, exportGrades, chooseImportFile, handleImport } =
   useGradeFiles(() => detail.value, withGradeRegister, loadDetail);
-function isFailingScore(score: number | string | null | undefined) {
-  return score != null && score !== "" && Number(score) < 60;
-}
-
-function itemScore(record: any, gradeItemId: string) {
-  return record.itemScores?.find(
-    (itemScore: any) => itemScore.gradeItemId === gradeItemId,
-  );
-}
-
-function missingRequiredLabel(record: any) {
-  if (record.examStatus !== "Normal") return "";
-  if (detail.value.evaluationMethod !== "Percentage") {
-    return gradeResultOptions.value.includes(record.result)
-      ? ""
-      : t("gradesTemplate.requiredEntriesMissing", {
-          entries: t("workflowBatch.finalEvaluation"),
-        });
-  }
-  const entries: string[] = [];
-  if (detail.value.regularWeight > 0 && record.regularScore == null)
-    entries.push(t("gradesScript.coursework"));
-  for (const item of detail.value.items) {
-    const score = itemScore(record, item.id);
-    if (item.weight > 0 && score && score.score == null) entries.push(item.name);
-  }
-  if (detail.value.finalWeight > 0 && record.finalScore == null)
-    entries.push(t("gradesScript.finalExam"));
-  return entries.length
-    ? t("gradesTemplate.requiredEntriesMissing", {
-        entries: entries.join(t("academicPlanning.separator")),
-      })
-    : "";
-}
-
-/** Client-side preview calculation — mirrors backend GradeCalculator.CalculateTotal */
-function calcPreviewTotal(record: any): number | null {
-  if (!detail.value) return null;
-  if (!["Normal", "Deferred"].includes(record.examStatus)) return null;
-
-  const { regularWeight, finalWeight, items } = detail.value;
-  const itemWeightById: Record<string, number> = {};
-  for (const item of items ?? []) itemWeightById[item.id] = item.weight;
-
-  // Check required scores are present
-  if (
-    regularWeight > 0 &&
-    (record.regularScore == null || record.regularScore === "")
-  )
-    return null;
-  if (
-    finalWeight > 0 &&
-    (record.finalScore == null || record.finalScore === "")
-  )
-    return null;
-  for (const itemScore of record.itemScores ?? []) {
-    const weight = itemWeightById[itemScore.gradeItemId];
-    if (weight > 0 && (itemScore.score == null || itemScore.score === ""))
-      return null;
-  }
-
-  let total = ((Number(record.regularScore) || 0) * regularWeight) / 100;
-  for (const itemScore of record.itemScores ?? []) {
-    const weight = itemWeightById[itemScore.gradeItemId] || 0;
-    total += ((Number(itemScore.score) || 0) * weight) / 100;
-  }
-  total += ((Number(record.finalScore) || 0) * finalWeight) / 100;
-  return Math.round(total * 10) / 10;
-}
-
 onMounted(async () => {
   try {
     terms.value = (await http.get("/base-data/terms")).data;
@@ -831,42 +706,11 @@ onMounted(async () => {
               </div>
             </header>
 
-            <section class="grade-register-ruler">
-              <div>
-                <span>{{ t("eventAnalytics.students") }}</span
-                ><b>{{ detail.rosterTotal ?? detail.recordTotal }}</b>
-              </div>
-              <div>
-                <span>{{ t("graduationClearance.statuses.Completed") }}</span
-                ><b>{{ completedCount }}</b>
-              </div>
-              <div>
-                <span>{{ t("workflowBatch.pageAverage") }}</span
-                ><b>{{ averageScore }}</b>
-              </div>
-              <div>
-                <span>{{ t("workflowBatch.passRate") }}</span
-                ><b>{{ passRate }}</b>
-              </div>
-              <p>
-                {{ evaluationMethodLabels[detail.evaluationMethod] }} ·
-                {{
-                  t("gradesTemplate.courseworkWeight", {
-                    weight: detail.regularWeight,
-                  })
-                }}
-                <template v-if="detail.items?.length">{{
-                  detail.items
-                    .map((item: any) => ` · ${item.name} ${item.weight}%`)
-                    .join("")
-                }}</template>
-                {{
-                  t("gradesTemplate.finalExamWeight", {
-                    weight: detail.finalWeight,
-                  })
-                }}
-              </p>
-            </section>
+            <GradeStatistics
+              :detail="detail"
+              :sheet="selectedTask?.sheet"
+              :evaluation-method-labels="evaluationMethodLabels"
+            />
 
             <el-alert
               v-if="detail.status === 'Returned'"
@@ -1032,274 +876,13 @@ onMounted(async () => {
               }}</span>
             </section>
 
-            <div class="grade-table-scroll">
-              <el-table
-                :data="detail.records"
-                :empty-text="t(missingRequiredOnly ? 'gradesTemplate.noMissingRequired' : 'gradesTemplate.noMatchingRecords')"
-                class="data-table grade-entry-table"
-                @selection-change="handleGradeSelectionChange"
-              >
-                <el-table-column
-                  v-if="detail.canEdit"
-                  type="selection"
-                  fixed
-                  width="44"
-                  :selectable="canSelectGradeRecord"
-                />
-                <el-table-column
-                  :label="t('batchBusiness.student')"
-                  fixed
-                  min-width="165"
-                >
-                  <template #default="{ row }">
-                    <div class="record-name">
-                      <b>{{ row.name }}</b>
-                      <span>{{ row.studentNumber }} · {{ row.className }}</span>
-                      <small v-if="row.publishedAt" class="published-record">{{
-                        t("workflowBatch.publishedEarly")
-                      }}</small>
-                      <small v-if="detail.canEdit" class="record-missing">{{ missingRequiredLabel(row) }}</small>
-                    </div>
-                  </template>
-                </el-table-column>
-                <el-table-column
-                  :label="
-                    t('gradesTemplate.courseworkWeight', {
-                      weight: detail.regularWeight,
-                    })
-                  "
-                  width="110"
-                >
-                  <template #default="{ row }">
-                    <div
-                      class="score-cell"
-                      :class="{ 'is-failed': isFailingScore(row.regularScore) }"
-                      data-score-grid="course-grade-entry"
-                      :data-score-row="detail.records.indexOf(row)"
-                      data-score-column="0"
-                      @keydown="handleScoreGridKeydown"
-                    >
-                      <el-input-number
-                        v-if="
-                          detail.canEdit &&
-                          !isSubmitted(row, 'RegularScore') &&
-                          ['Normal', 'Deferred'].includes(row.examStatus)
-                        "
-                        v-model="row.regularScore"
-                        :min="0"
-                        :max="100"
-                        :controls="false"
-                        size="small"
-                      />
-                      <span v-else class="item-score-readonly">
-                        {{ row.regularScore ?? "—" }}
-                        <small v-if="isSubmitted(row, 'RegularScore')">{{
-                          t("workflowBatch.submitted")
-                        }}</small>
-                      </span>
-                    </div>
-                  </template>
-                </el-table-column>
-                <el-table-column
-                  v-for="item in detail.items"
-                  :key="item.id"
-                  :label="`${item.name} ${item.weight}%${item.sourceType === 'ExperimentSummary' ? t('gradesTemplate.labSnapshot') : ''}`"
-                  :width="item.sourceType === 'ExperimentSummary' ? 150 : 110"
-                >
-                  <template #default="{ row }">
-                    <div
-                      class="score-cell"
-                      :class="{
-                        'is-failed': isFailingScore(
-                          itemScore(row, item.id)?.score,
-                        ),
-                      }"
-                      data-score-grid="course-grade-entry"
-                      :data-score-row="detail.records.indexOf(row)"
-                      :data-score-column="detail.items.indexOf(item) + 1"
-                      @keydown="handleScoreGridKeydown"
-                    >
-                      <el-input-number
-                        v-if="
-                          detail.canEdit &&
-                          !isSubmitted(row, 'GradeItemScore', item.id) &&
-                          ['Normal', 'Deferred'].includes(row.examStatus) &&
-                          item.sourceType !== 'ExperimentSummary'
-                        "
-                        :model-value="itemScore(row, item.id)?.score"
-                        @update:model-value="
-                          (val: number | undefined) => {
-                            const found = itemScore(row, item.id);
-                            if (found) found.score = val;
-                          }
-                        "
-                        :min="0"
-                        :max="100"
-                        :controls="false"
-                        size="small"
-                      />
-                      <span v-else class="item-score-readonly">
-                        {{ itemScore(row, item.id)?.score ?? "—" }}
-                        <small
-                          v-if="isSubmitted(row, 'GradeItemScore', item.id)"
-                          >{{ t("workflowBatch.submitted") }}</small
-                        >
-                        <small
-                          v-else-if="item.sourceType === 'ExperimentSummary'"
-                          >{{ t("workflowBatch.locked") }}</small
-                        >
-                      </span>
-                    </div>
-                  </template>
-                </el-table-column>
-                <el-table-column
-                  :label="
-                    t('gradesTemplate.finalExamWeight2', {
-                      weight: detail.finalWeight,
-                    })
-                  "
-                  width="110"
-                >
-                  <template #default="{ row }">
-                    <div
-                      class="score-cell"
-                      :class="{ 'is-failed': isFailingScore(row.finalScore) }"
-                      data-score-grid="course-grade-entry"
-                      :data-score-row="detail.records.indexOf(row)"
-                      :data-score-column="detail.items.length + 1"
-                      @keydown="handleScoreGridKeydown"
-                    >
-                      <el-input-number
-                        v-if="
-                          detail.canEdit &&
-                          !isSubmitted(row, 'FinalScore') &&
-                          row.examStatus === 'Normal'
-                        "
-                        v-model="row.finalScore"
-                        :min="0"
-                        :max="100"
-                        :controls="false"
-                        size="small"
-                      />
-                      <span v-else class="item-score-readonly">
-                        {{ row.finalScore ?? "—" }}
-                        <small v-if="isSubmitted(row, 'FinalScore')">{{
-                          t("workflowBatch.submitted")
-                        }}</small>
-                      </span>
-                    </div>
-                  </template>
-                </el-table-column>
-                <el-table-column
-                  :label="t('gradesTemplate.finalScore')"
-                  width="90"
-                >
-                  <template #default="{ row }">
-                    <div
-                      class="score-cell"
-                      :class="{
-                        'is-failed': isFailingScore(
-                          detail.canEdit &&
-                            ['Normal', 'Deferred'].includes(row.examStatus)
-                            ? calcPreviewTotal(row)
-                            : row.totalScore,
-                        ),
-                      }"
-                    >
-                      <template
-                        v-if="
-                          detail.canEdit &&
-                          ['Normal', 'Deferred'].includes(row.examStatus)
-                        "
-                      >
-                        <b
-                          class="total-score preview"
-                          :class="scoreClass(calcPreviewTotal(row))"
-                        >
-                          {{ calcPreviewTotal(row) ?? "—" }}
-                        </b>
-                      </template>
-                      <b
-                        v-else
-                        class="total-score"
-                        :class="scoreClass(row.totalScore)"
-                        >{{ row.totalScore ?? "—" }}</b
-                      >
-                    </div>
-                  </template>
-                </el-table-column>
-                <el-table-column
-                  v-if="detail.evaluationMethod !== 'Percentage'"
-                  :label="t('workflowBatch.finalEvaluation')"
-                  width="125"
-                >
-                  <template #default="{ row }">
-                    <el-select
-                      v-if="
-                        detail.canEdit &&
-                        !isSubmitted(row, 'FinalEvaluation') &&
-                        ['Normal', 'Deferred', 'Makeup'].includes(
-                          row.examStatus,
-                        )
-                      "
-                      v-model="row.result"
-                      clearable
-                      size="small"
-                    >
-                      <el-option
-                        v-for="value in gradeResultOptions"
-                        :key="value"
-                        :label="gradeResultLabels[value]"
-                        :value="value"
-                      />
-                    </el-select>
-                    <span v-else class="item-score-readonly">
-                      <b :class="{ 'is-failed': row.isPassed === false }">{{
-                        gradeResultLabels[row.result] ?? "—"
-                      }}</b>
-                      <small v-if="isSubmitted(row, 'FinalEvaluation')">{{
-                        t("workflowBatch.submitted")
-                      }}</small>
-                    </span>
-                  </template>
-                </el-table-column>
-                <el-table-column
-                  :label="t('workflowBatch.examStatus')"
-                  width="115"
-                >
-                  <template #default="{ row }">
-                    <el-select
-                      v-if="detail.canEdit && !hasSubmittedComponent(row) && row.examStatus !== 'Disqualified'"
-                      v-model="row.examStatus"
-                      size="small"
-                    >
-                      <el-option
-                        v-for="(label, value) in examStatusLabels"
-                        :key="value"
-                        :label="label"
-                        :value="value"
-                        :disabled="value === 'Disqualified'"
-                      />
-                    </el-select>
-                    <span v-else>{{ examStatusLabels[row.examStatus] }}</span>
-                  </template>
-                </el-table-column>
-                <el-table-column
-                  :label="t('businessLabels.notes')"
-                  min-width="140"
-                >
-                  <template #default="{ row }">
-                    <el-input
-                      v-if="detail.canEdit && row.examStatus !== 'Disqualified'"
-                      v-model="row.notes"
-                      maxlength="300"
-                      size="small"
-                    />
-                    <span v-else>{{ row.notes || "—" }}</span>
-                  </template>
-                </el-table-column>
-              </el-table>
-            </div>
+            <GradeEntryTable
+              :detail="detail"
+              :missing-required-only="missingRequiredOnly"
+              :exam-status-labels="examStatusLabels"
+              :grade-result-labels="gradeResultLabels"
+              @selection-change="handleGradeSelectionChange"
+            />
             <el-pagination
               v-if="detail.recordTotal > recordPageSize"
               class="grade-record-pagination"
@@ -1722,41 +1305,6 @@ onMounted(async () => {
   gap: 6px;
   flex-shrink: 0;
 }
-.record-name .published-record {
-  color: #2d8975;
-  font-size: 10px;
-  font-weight: 700;
-}
-
-.score-cell {
-  min-height: 30px;
-  margin: -5px;
-  padding: 5px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border: 1px solid transparent;
-  border-radius: var(--radius-xs);
-}
-.score-cell.is-failed {
-  color: #b42318;
-  background: #fdecec;
-  border-color: #f4b8b2;
-  font-weight: 700;
-}
-.score-cell.is-failed :deep(input) {
-  color: #b42318;
-  font-weight: 700;
-}
-
-/* Preview total score */
-.total-score.preview {
-  text-decoration: underline dashed;
-  text-underline-offset: 3px;
-  text-decoration-color: var(--muted);
-  cursor: help;
-}
-
 /* College review */
 .college-meta {
   color: var(--muted);
@@ -1815,18 +1363,6 @@ onMounted(async () => {
 .experiment-import .el-select {
   width: 165px;
 }
-.item-score-readonly {
-  display: inline-flex;
-  flex-direction: column;
-  align-items: center;
-  line-height: 1.1;
-}
-.item-score-readonly small {
-  margin-top: 3px;
-  color: #2d8975;
-  font-size: 10px;
-  font-weight: 650;
-}
 .grade-toolbar {
   flex-wrap: wrap;
 }
@@ -1854,13 +1390,6 @@ onMounted(async () => {
   margin-left: auto;
   color: var(--muted);
   font-size: 11px;
-}
-.record-missing {
-  color: var(--el-color-warning-dark-2);
-  overflow-wrap: anywhere;
-}
-.record-missing:empty {
-  display: none;
 }
 .grade-record-pagination {
   justify-content: flex-end;

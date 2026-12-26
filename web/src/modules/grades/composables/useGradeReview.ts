@@ -26,10 +26,8 @@ export function useGradeReview(
   const returnComment = ref("");
   const returnBatchId = ref<string | null>(null);
 
-  function handleGradeSelectionChange(rows: Record<string, unknown>[]) {
-    selectedGradeRecords.value = rows.filter(
-      (row): row is { id: string } => typeof row.id === "string",
-    );
+  function handleGradeSelectionChange(rows: { id: string }[]) {
+    selectedGradeRecords.value = rows;
   }
 
   function openPartialSubmit() {

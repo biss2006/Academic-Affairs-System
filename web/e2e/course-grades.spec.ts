@@ -10,7 +10,7 @@ test('preserves grade edits, finds missing entries, and exports the submitted sh
   const task = {
     id: 'task', courseCode: 'CS101', courseName: '程序设计', taskNumber: 'CS101-01',
     teacherNames: [user.displayName], classNames: ['测试班'],
-    sheet: { id: 'sheet', status: 'Draft' },
+    sheet: { id: 'sheet', status: 'Draft', completedCount: 40, passedCount: 30 },
   }
   const records = [
     { id: 'first', studentNumber: '001', name: '第一页学生', regularScore: 70 },
@@ -92,8 +92,11 @@ test('preserves grade edits, finds missing entries, and exports the submitted sh
   await page.getByRole('button', { name: /CS101-01.*程序设计/ }).click()
   const regularScore = page.locator('[data-score-column="0"]').getByRole('spinbutton')
   const secondPage = page.locator('.grade-record-pagination').getByText('2', { exact: true })
+  const stats = page.locator('.grade-register-ruler b')
+  await expect(stats).toHaveText(['51', '40', '77.0', '75%'])
   await regularScore.fill('89')
   await regularScore.press('Tab')
+  await expect(stats).toHaveText(['51', '40', '82.7', '75%'])
   await secondPage.click()
   await expect(page.getByText('测试保存失败')).toBeVisible()
   await expect(regularScore).toHaveValue('89')
@@ -101,6 +104,7 @@ test('preserves grade edits, finds missing entries, and exports the submitted sh
 
   await secondPage.click()
   await expect(regularScore).toHaveValue('75')
+  await expect(stats).toHaveText(['51', '40', '78.5', '75%'])
   expect(requests.slice(-2)).toEqual(['save:first:89', 'page:2'])
 
   await regularScore.fill('91')
