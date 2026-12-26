@@ -182,7 +182,7 @@ settings:
   excludeLinksFromLockfile: false
 
 overrides:
-  typescript: npm:typescript-native-bridge@6.0.3-bridge.23.tsgo.7.0.2
+  typescript: npm:typescript-native-bridge@6.0.3-tsgo.7.1.2.bridge.2
   lodash-es: 4.18.1
   glob: 14.0.7
   xcode>uuid: 11.1.1
@@ -194,50 +194,50 @@ importers:
   .:
     dependencies:
       '@capacitor/android':
-        specifier: ^9.2.0
-        version: 9.2.0(@capacitor/core@9.2.0)
+        specifier: ^9.2.1
+        version: 9.2.1(@capacitor/core@9.2.1)
       '@capacitor/app':
-        specifier: ^9.0.2
-        version: 9.0.2(@capacitor/core@9.2.0)
+        specifier: ^9.0.3
+        version: 9.0.3(@capacitor/core@9.2.1)
       '@capacitor/barcode-scanner':
-        specifier: ^4.0.1
-        version: 4.0.1(@capacitor/core@9.2.0)
+        specifier: ^4.1.0
+        version: 4.1.0(@capacitor/core@9.2.1)
       '@capacitor/browser':
-        specifier: ^9.0.2
-        version: 9.0.2(@capacitor/core@9.2.0)
+        specifier: ^9.0.3
+        version: 9.0.3(@capacitor/core@9.2.1)
       '@capacitor/core':
-        specifier: ^9.2.0
-        version: 9.2.0
+        specifier: ^9.2.1
+        version: 9.2.1
       '@capacitor/geolocation':
-        specifier: ^9.0.0
-        version: 9.0.0(@capacitor/core@9.2.0)
+        specifier: ^9.0.1
+        version: 9.0.1(@capacitor/core@9.2.1)
       '@capacitor/ios':
-        specifier: ^9.2.0
-        version: 9.2.0(@capacitor/core@9.2.0)
+        specifier: ^9.2.1
+        version: 9.2.1(@capacitor/core@9.2.1)
       '@capgo/capacitor-updater':
-        specifier: ^9.1.2
-        version: 9.1.2(@capacitor/core@9.2.0)
+        specifier: ^9.1.9
+        version: 9.1.9(@capacitor/core@9.2.1)
       '@ckeditor/ckeditor5-vue':
         specifier: ^9.0.1
-        version: 9.0.1(ckeditor5@49.2.1)(vue@3.5.47(typescript-native-bridge@6.0.3-bridge.23.tsgo.7.0.2))
+        version: 9.0.1(ckeditor5@49.3.2)(vue@3.5.48(typescript-native-bridge@6.0.3-tsgo.7.1.2.bridge.2))
       '@element-plus/icons-vue':
         specifier: ^2.3.2
-        version: 2.3.2(vue@3.5.47(typescript-native-bridge@6.0.3-bridge.23.tsgo.7.0.2))
+        version: 2.3.2(vue@3.5.48(typescript-native-bridge@6.0.3-tsgo.7.1.2.bridge.2))
       axios:
-        specifier: ^1.22.0
-        version: 1.22.0(debug@4.4.3)
+        specifier: ^1.23.0
+        version: 1.23.0(debug@4.4.3)
       ckeditor5:
-        specifier: ^49.2.1
-        version: 49.2.1
+        specifier: ^49.3.2
+        version: 49.3.2
       dompurify:
-        specifier: ^3.5.1
-        version: 3.5.1
+        specifier: ^3.5.2
+        version: 3.5.2
       echarts:
         specifier: ^6.1.0
         version: 6.1.0
       element-plus:
-        specifier: ^2.14.9
-        version: 2.14.9(vue@3.5.47(typescript-native-bridge@6.0.3-bridge.23.tsgo.7.0.2))
+        specifier: ^2.14.10
+        version: 2.14.10(vue@3.5.48(typescript-native-bridge@6.0.3-tsgo.7.1.2.bridge.2))
       html2canvas:
         specifier: ^1.4.1
         version: 1.4.1
@@ -245,27 +245,27 @@ importers:
         specifier: ^4.2.1
         version: 4.2.1
       pinia:
-        specifier: ^4.1.0
-        version: 4.1.0(@vue/devtools-api@8.2.1)(typescript-native-bridge@6.0.3-bridge.23.tsgo.7.0.2)(vue@3.5.47(typescript-native-bridge@6.0.3-bridge.23.tsgo.7.0.2))
+        specifier: ^4.1.1
+        version: 4.1.1(@vue/devtools-api@8.2.1)(typescript-native-bridge@6.0.3-tsgo.7.1.2.bridge.2)(vue@3.5.48(typescript-native-bridge@6.0.3-tsgo.7.1.2.bridge.2))
       qrcode:
         specifier: 1.5.4
         version: 1.5.4
       vue:
-        specifier: ^3.5.47
-        version: 3.5.47(typescript-native-bridge@6.0.3-bridge.23.tsgo.7.0.2)
+        specifier: ^3.5.48
+        version: 3.5.48(typescript-native-bridge@6.0.3-tsgo.7.1.2.bridge.2)
       vue-i18n:
-        specifier: ^11.5.0
-        version: 11.5.0(vue@3.5.47(typescript-native-bridge@6.0.3-bridge.23.tsgo.7.0.2))
+        specifier: ^11.6.0
+        version: 11.6.0(vue@3.5.48(typescript-native-bridge@6.0.3-tsgo.7.1.2.bridge.2))
       vue-router:
-        specifier: ^5.7.1
-        version: 5.7.1(@vue/compiler-sfc@3.5.47)(pinia@4.1.0(@vue/devtools-api@8.2.1)(typescript-native-bridge@6.0.3-bridge.23.tsgo.7.0.2)(vue@3.5.47(typescript-native-bridge@6.0.3-bridge.23.tsgo.7.0.2)))(rolldown@1.4.0)(rollup@4.71.0)(vite@8.4.3(@types/node@26.6.12)(terser@5.51.4))(vue@3.5.47(typescript-native-bridge@6.0.3-bridge.23.tsgo.7.0.2))
+        specifier: ^5.7.7
+        version: 5.7.7(@vue/compiler-sfc@3.5.48)(pinia@4.1.1(@vue/devtools-api@8.2.1)(typescript-native-bridge@6.0.3-tsgo.7.1.2.bridge.2)(vue@3.5.48(typescript-native-bridge@6.0.3-tsgo.7.1.2.bridge.2)))(rolldown@1.6.0)(rollup@4.71.0)(vite@8.4.6(@types/node@26.6.12)(terser@5.51.4))(vue@3.5.48(typescript-native-bridge@6.0.3-tsgo.7.1.2.bridge.2))
     devDependencies:
       '@capacitor/cli':
-        specifier: ^9.2.0
-        version: 9.2.0
+        specifier: ^9.2.1
+        version: 9.2.1
       '@playwright/test':
-        specifier: ^1.66.0
-        version: 1.66.0
+        specifier: ^1.66.1
+        version: 1.66.1
       '@types/node':
         specifier: ^26.6.12
         version: 26.6.12
@@ -273,38 +273,38 @@ importers:
         specifier: 1.5.6
         version: 1.5.6
       '@vitejs/plugin-vue':
-        specifier: ^6.1.1
-        version: 6.1.1(vite@8.4.3(@types/node@26.6.12)(terser@5.51.4))(vue@3.5.47(typescript-native-bridge@6.0.3-bridge.23.tsgo.7.0.2))
+        specifier: ^6.1.2
+        version: 6.1.2(vite@8.4.6(@types/node@26.6.12)(terser@5.51.4))(vue@3.5.48(typescript-native-bridge@6.0.3-tsgo.7.1.2.bridge.2))
       '@vue/compiler-dom':
-        specifier: 3.5.47
-        version: 3.5.47
+        specifier: 3.5.48
+        version: 3.5.48
       '@vue/compiler-sfc':
-        specifier: 3.5.47
-        version: 3.5.47
+        specifier: 3.5.48
+        version: 3.5.48
       '@vue/tsconfig':
         specifier: ^0.9.1
-        version: 0.9.1(typescript-native-bridge@6.0.3-bridge.23.tsgo.7.0.2)(vue@3.5.47(typescript-native-bridge@6.0.3-bridge.23.tsgo.7.0.2))
+        version: 0.9.1(typescript-native-bridge@6.0.3-tsgo.7.1.2.bridge.2)(vue@3.5.48(typescript-native-bridge@6.0.3-tsgo.7.1.2.bridge.2))
       archiver:
         specifier: ^8.0.0
         version: 8.0.0(bare-buffer@3.7.4)
       typescript:
-        specifier: npm:typescript-native-bridge@6.0.3-bridge.23.tsgo.7.0.2
-        version: typescript-native-bridge@6.0.3-bridge.23.tsgo.7.0.2
+        specifier: npm:typescript-native-bridge@6.0.3-tsgo.7.1.2.bridge.2
+        version: typescript-native-bridge@6.0.3-tsgo.7.1.2.bridge.2
       unplugin-auto-import:
         specifier: ^21.1.0
-        version: 21.1.0(@vueuse/core@15.0.0(vue@3.5.47(typescript-native-bridge@6.0.3-bridge.23.tsgo.7.0.2)))(rolldown@1.4.0)(rollup@4.71.0)(vite@8.4.3(@types/node@26.6.12)(terser@5.51.4))
+        version: 21.1.0(@vueuse/core@15.0.0(vue@3.5.48(typescript-native-bridge@6.0.3-tsgo.7.1.2.bridge.2)))(rolldown@1.6.0)(rollup@4.71.0)(vite@8.4.6(@types/node@26.6.12)(terser@5.51.4))
       unplugin-vue-components:
         specifier: ^32.1.0
-        version: 32.1.0(rolldown@1.4.0)(rollup@4.71.0)(vite@8.4.3(@types/node@26.6.12)(terser@5.51.4))(vue@3.5.47(typescript-native-bridge@6.0.3-bridge.23.tsgo.7.0.2))
+        version: 32.1.0(rolldown@1.6.0)(rollup@4.71.0)(vite@8.4.6(@types/node@26.6.12)(terser@5.51.4))(vue@3.5.48(typescript-native-bridge@6.0.3-tsgo.7.1.2.bridge.2))
       vite:
-        specifier: ^8.4.3
-        version: 8.4.3(@types/node@26.6.12)(terser@5.51.4)
+        specifier: ^8.4.6
+        version: 8.4.6(@types/node@26.6.12)(terser@5.51.4)
       vite-plugin-pwa:
         specifier: ^2.0.0
-        version: 2.0.0(vite@8.4.3(@types/node@26.6.12)(terser@5.51.4))(workbox-build@7.4.1)(workbox-window@7.4.1)
+        version: 2.0.0(vite@8.4.6(@types/node@26.6.12)(terser@5.51.4))(workbox-build@7.4.1)(workbox-window@7.4.1)
       vue-tsc:
-        specifier: ^3.4.1
-        version: 3.4.1(typescript-native-bridge@6.0.3-bridge.23.tsgo.7.0.2)
+        specifier: ^3.4.4
+        version: 3.4.4(typescript-native-bridge@6.0.3-tsgo.7.1.2.bridge.2)
 
 packages:
 
@@ -401,17 +401,9 @@ packages:
     resolution: {integrity: sha512-iY5lvqFhfgMXp4o4zWads4NvQZXizBxzCoADPOgFMcMwk1XefAdBJbc9i1y94aflY57lokjOjRTa3AOOW9R7BQ==}
     engines: {node: '>=6.9.0'}
 
-  '@babel/helper-string-parser@8.1.5':
-    resolution: {integrity: sha512-Bum324sUteUXxK0d5sAEyeuXxevfBamn+SmZL6PCD9dn7qq7kjItMBIPl4Eh2lrg/Geuzncz/VSb4gAh5EmDVA==}
-    engines: {node: ^22.18.0 || >=24.11.0}
-
   '@babel/helper-validator-identifier@7.29.17':
     resolution: {integrity: sha512-AG+olLB+teKhkQ2WYJeaZqJwNLjtWTz1waQIP/tEYITzVzpdHLP7IXx2c/bH2JTsNCgvWlkqdCv91xcb8lul8Q==}
     engines: {node: '>=6.9.0'}
-
-  '@babel/helper-validator-identifier@8.1.5':
-    resolution: {integrity: sha512-NRlPW1cWEuh3BRjDsro0vFFjKyqRKP4Xkan1CDcYu5igr4mXgnQ3xjWRTBl7gXyEX3UUvZl1MBbPPdqsTvPflg==}
-    engines: {node: ^22.18.0 || >=24.11.0}
 
   '@babel/helper-validator-option@7.29.17':
     resolution: {integrity: sha512-Pr+bjfbd4TYVax16KyHVyElTnid5nbWQWQvA/dPlESoKVZ8B4eTAUhoqug/mtD9hWAEgIQIOyvjUBMI9HjdrGw==}
@@ -428,11 +420,6 @@ packages:
   '@babel/parser@7.29.19':
     resolution: {integrity: sha512-zLFoY8ICIT25yZLAN+y6TwE6B2tCqS0N68EKlsIIaF+7l2uYt10aytozcrz8rd3NIyYSJmDPw1cGmsHj0ePprg==}
     engines: {node: '>=6.0.0'}
-    hasBin: true
-
-  '@babel/parser@8.1.7':
-    resolution: {integrity: sha512-IeoTsDpexObyay4A7bgKja/7NjfJ1rJiDylxwudtKuNwDB9LTjZfe+KCzqIGVL4hIr6QGAdpPWtiJwZdaivP/Q==}
-    engines: {node: ^22.18.0 || >=24.11.0}
     hasBin: true
 
   '@babel/plugin-bugfix-firefox-class-in-computed-class-key@7.29.17':
@@ -828,231 +815,227 @@ packages:
     resolution: {integrity: sha512-mE7CnaDw8d6YZeACu9N6OVAI/XJ0G4QmWGBfQ0jC+1UOvZheAwPeygLhDZ1sCce9lR4q/NuCfa4r6Jqs86Mgcg==}
     engines: {node: '>=6.9.0'}
 
-  '@babel/types@8.1.6':
-    resolution: {integrity: sha512-lEAb30uuZWs3Ws32qKeh6nWBFz5j9z+Ek8U64bNGkK1VDfd262tjPEFd6c11N9nHFvFGEnAEDTgYcM5VV+AQdA==}
-    engines: {node: ^22.18.0 || >=24.11.0}
-
-  '@capacitor/android@9.2.0':
-    resolution: {integrity: sha512-vhBUIK8FPp2fMJdCUMoaEKw6Rc775360Jvyn8rUaY8HlB+sEdToPu1WHThWjivF4Xne7MkQigsMoQU+cZD+53w==}
+  '@capacitor/android@9.2.1':
+    resolution: {integrity: sha512-6U/jg0N04i8FUIYlUOOp6020K4jQm5d57Vv+cq45bdNlMtQ9EbtXBJ2Jt3N+FKMnujU85z1zvo5OReLCApoXmQ==}
     peerDependencies:
       '@capacitor/core': ^9.2.0
 
-  '@capacitor/app@9.0.2':
-    resolution: {integrity: sha512-uTlqFQC+bEBcTyH04CuxlObCEpM4vckKTsydJmt7jZViKv/+j1unhqIRI85EPB7DBnEDq+mfJBKksvdEEfJMqA==}
+  '@capacitor/app@9.0.3':
+    resolution: {integrity: sha512-Ln9rf8k3gjJFNeSy7jReeytLGnZFM6OGvnl5Vh2UMV6o9pg/8ypHz6/yO5Mo6gfFpAZNhpgT5V+d0YthzJLW8w==}
     peerDependencies:
       '@capacitor/core': '>=9.0.0'
 
-  '@capacitor/barcode-scanner@4.0.1':
-    resolution: {integrity: sha512-vTnH1ZmyvQiPXOfvLAEJcVJoL8uSAiPOiClO5e/MhYfKKymE5ZAz/dubS+jaUwOLRi6zdUz+QixEAf+ei0itlw==}
+  '@capacitor/barcode-scanner@4.1.0':
+    resolution: {integrity: sha512-x6yE5w3P07DcNdxy3Ff6T04GRHNUAZTqx0kHG+YwmE2ObTLvwboiJGkE6ee2gDhvogCYmN6jFouAep8qxfGlKQ==}
     peerDependencies:
       '@capacitor/core': '>=9.0.0'
 
-  '@capacitor/browser@9.0.2':
-    resolution: {integrity: sha512-de2tcCwO1f9ITlTJ1oK8kO4zdyMHuvR39g4gMXC3jTeuazg4ckUnU3k8CgPnGAUsZSrkIA4LYmdIECQggilDvQ==}
+  '@capacitor/browser@9.0.3':
+    resolution: {integrity: sha512-qc58WrfYhTaAVZB9e8EO+QkzNoIJo2XexbOnTTkr8q/cI+qGwS5sYwfwB/SdnjBqmRCUn9uthKkxFWTEeKghUg==}
     peerDependencies:
       '@capacitor/core': '>=9.0.0'
 
-  '@capacitor/cli@9.2.0':
-    resolution: {integrity: sha512-/TOfn66hinspi23kd/7+aVCDsW2R/SJ/J4Dm+sdhLPHx7GFEYePxwf3/BWsDHmIYlKNPbbke7AaZiQDaV5uzag==}
+  '@capacitor/cli@9.2.1':
+    resolution: {integrity: sha512-A/8/TcO5Syp3YIwsAat1/dpyokXT15We46xcNvgSaiEQzAFdkwh/kMIRAIsn2NfKUyDYlXcG+jjyOpKBJQI5hw==}
     engines: {node: '>=24.0.0'}
     hasBin: true
 
-  '@capacitor/core@9.2.0':
-    resolution: {integrity: sha512-9vQsUqeDrHHhfZPcqbgcg2X/0QEy3rzIlt6UxL2ozgSnET3ELJBDxJedMl9bHyfeCrOnEmdYBLDyuGPgEVUiWA==}
+  '@capacitor/core@9.2.1':
+    resolution: {integrity: sha512-yckk7ImcP0zO3Ic9bK1SMx32YN8l86Hkfd69a5jBYtwPjfjjsEWrk37vukJLw/15jrUyKkbSvEZ5IHxbXPO8+w==}
 
-  '@capacitor/geolocation@9.0.0':
-    resolution: {integrity: sha512-ii1GpUdW6FwmBjyHWhHmOm/lrt4F0k697WC0bcC1yAwM2V7uvvWhAHQfxHSDYxcs1xG7oreb2A8eGlJhtmbRHg==}
+  '@capacitor/geolocation@9.0.1':
+    resolution: {integrity: sha512-x9fbPSl3VxjW0iyRcJydcpJPMzRYItnm9Cgwfd4a0v/NCm81uc7RRWGBes/qkJE/OKG0FNe39eRc5Bi/SUg/EA==}
     peerDependencies:
       '@capacitor/core': '>=9.0.0'
 
-  '@capacitor/ios@9.2.0':
-    resolution: {integrity: sha512-sX3RhBCYgggdPcHUkj/hmR23u47spBHZBOCUWDVKtJiFtLMvFye4aOBqx9rraeRcobfzn35Sr98QobsHA1aHqw==}
+  '@capacitor/ios@9.2.1':
+    resolution: {integrity: sha512-+BuxY5Q/N85J4MRp94SoUx8F9hjwgWWMLatb+x4Bk9ElEAOGTqsYrWTj8NI8nX5MzAYAbBK66+c4Hhce7p7pGg==}
     peerDependencies:
       '@capacitor/core': ^9.2.0
 
   '@capacitor/synapse@1.0.4':
     resolution: {integrity: sha512-/C1FUo8/OkKuAT4nCIu/34ny9siNHr9qtFezu4kxm6GY1wNFxrCFWjfYx5C1tUhVGz3fxBABegupkpjXvjCHrw==}
 
-  '@capgo/capacitor-updater@9.1.2':
-    resolution: {integrity: sha512-eNf+GmRl39g3U9n1PTZ4F2ienwVtuOhQWMMOngBIf+k48D8RujYig1Lfqrl+XzcErEFmD8IczE3PxCUTp3ctCA==}
+  '@capgo/capacitor-updater@9.1.9':
+    resolution: {integrity: sha512-40txlI17sk3CFZf66Wgsg1O9gIbgWOZC6zgkhepYEjkHB71039AyHoayC8sqY3SDUKNufumhzl1P8GUPWl9Bng==}
     peerDependencies:
       '@capacitor/core': ^9.0.0
 
-  '@ckeditor/ckeditor5-adapter-ckfinder@49.2.1':
-    resolution: {integrity: sha512-CuRcpFV9aAQwoxq6jYvpGGObdDskackonjX7LAgfrVuxIBIaxlYPdD5h0APIdzLGClNrWXwezynyYb+xdwwqRg==}
+  '@ckeditor/ckeditor5-adapter-ckfinder@49.3.2':
+    resolution: {integrity: sha512-2OZvE3bzuGl7sPoxBELMU/SRkD8bpC/OkVXfT1JjsaIj14+QYzakndwG/6Rw5RDgjEEYLi3F39jSIP583jB7Yw==}
 
-  '@ckeditor/ckeditor5-alignment@49.2.1':
-    resolution: {integrity: sha512-SChJtmfT9XozhkwWOzGgHUiUyFAPpRKM2Jw/1CDvk41WnKW/y0GdX71zvosK/T5fYHgphloasDLjDS2lmBA25g==}
+  '@ckeditor/ckeditor5-alignment@49.3.2':
+    resolution: {integrity: sha512-G/RHzhGAPdw567AOOVhe2Ey12n/WKopKG/GCAeEYtihnHy0e7g5tn5noPPGDP5/eXwwm3PhioGBBrT726moFmg==}
 
-  '@ckeditor/ckeditor5-autoformat@49.2.1':
-    resolution: {integrity: sha512-3aCY0R5WbDg9exHD2FcG5BYcYhZ0OweQ3jcbjMVvEGzDIY6nBjlJFjCuwNSNr3ob2zEGsHBKoR+Uci6ZKRIZkg==}
+  '@ckeditor/ckeditor5-autoformat@49.3.2':
+    resolution: {integrity: sha512-Ru18fJN0iwQCkHu1BEUiGkGb7SY+k6ZFv50fF2jLKUu8mM3BgCYBv7Wn1LtJJwQE7Kv5ffbq1RdI5ocaN09H2A==}
 
-  '@ckeditor/ckeditor5-autosave@49.2.1':
-    resolution: {integrity: sha512-5NGE4R+qn6DNajGOhSbKM9V6ZR4sAV3/qZ8K0QFadz+pcrXtRYTqaxSFA/vKwej+GxNDoXMj20t4/NdgZyISkA==}
+  '@ckeditor/ckeditor5-autosave@49.3.2':
+    resolution: {integrity: sha512-jCpN7iVMzCHifzNg3Itf4XUn/B62qykzE5EUK+/lk/azwI1r64sI6XPN/k3eycAeNgZMJRv8GVEEoPITF6c2og==}
 
-  '@ckeditor/ckeditor5-basic-styles@49.2.1':
-    resolution: {integrity: sha512-FvaRdWYct2aZ9Z2TZFT5KGUdJdtrCf116gWvtAVqf5vaV0rwOjICTYW/tZSgzUuAl1sB+m4fNyU7aP7q5PagJA==}
+  '@ckeditor/ckeditor5-basic-styles@49.3.2':
+    resolution: {integrity: sha512-moRZfIGBnYxMp03pTJaRAcQNjkvILHM7aU6VQaeDwA2kpf5j4zJ74mFbZD/6dg4kWjxh9uk84hsT65quf8kjhw==}
 
-  '@ckeditor/ckeditor5-block-quote@49.2.1':
-    resolution: {integrity: sha512-LkYJnDJd0ZpfyrXmJpg/U0BZcdQNC9sqW2WzLCg8DT3l00aFrg4CBFhLf8FDJ/JEq898L/a4tp+u07CC2WGEuw==}
+  '@ckeditor/ckeditor5-block-quote@49.3.2':
+    resolution: {integrity: sha512-/WLpcsdBvx6cNGtznce5tMmotzWQoDEKxp65dkRnNf237fzUVnKX1gBMQdd64mLu+EAvEvsls4asit2+OjrYOg==}
 
-  '@ckeditor/ckeditor5-bookmark@49.2.1':
-    resolution: {integrity: sha512-Ha2FjbVhPVl0LRkwVRvM/bGMvLxumGwDi51xh0uZOfTFMpSvTcBO7VvSP44nBFMj/QiVMjfSZYw5SYrwn324Qw==}
+  '@ckeditor/ckeditor5-bookmark@49.3.2':
+    resolution: {integrity: sha512-s8gJqOL+H7JtrdLJAlIh1s33WaGA4NRWxaHox/8DWcarzhpPvSsgDA2ljg0E9MUkqEyLcg8hO9Whqd5NprEDow==}
 
-  '@ckeditor/ckeditor5-ckbox@49.2.1':
-    resolution: {integrity: sha512-bqxMfb0UdrsUjPK2sN30IDOqYhjE4cDIYKJYSNVLyeckRPOqWm2oBWkYB+tZYdLDEjnF6X7ZW2SIBluYqGie9A==}
+  '@ckeditor/ckeditor5-ckbox@49.3.2':
+    resolution: {integrity: sha512-SPoUrNwgFtro9aV6UfE0+7MVKJNITGMDz9GCBKcZGj7HoHRTyWZo9We6v4oa/YjcfubVgGGROpCHcvV/P4Pssg==}
 
-  '@ckeditor/ckeditor5-ckfinder@49.2.1':
-    resolution: {integrity: sha512-hVpvES2t3wpyQNe0sR25mjPzses8S8HNbA10en+oNhFBnTP6OEcTbP2FTUaXgLi55GpvLmwIwqc29b6MH3TGMQ==}
+  '@ckeditor/ckeditor5-ckfinder@49.3.2':
+    resolution: {integrity: sha512-5xqrGqWnMuxuQ2yFV1WOSQ419crpGEEy47IHQy0QLPfuJKWKgg5yrOsc1qMbHE/n/DAUCjrO016Z428UU9KpAQ==}
 
-  '@ckeditor/ckeditor5-clipboard@49.2.1':
-    resolution: {integrity: sha512-CAxhGfz3bobM2koZmCGVB/b3k4WqKefQrHiVdoSknVg6Q+QC1uzIcX8yjnDFxxfZXbXw+5gFnqetIaS0fW7kqA==}
+  '@ckeditor/ckeditor5-clipboard@49.3.2':
+    resolution: {integrity: sha512-DFmULwPXMwsud0T3puW2/upuzTFBQbn5ytjS4ZtXCNOydPOoSkM+39CGfCpffLvwvh95TFXpfOykEvBElhanRA==}
 
-  '@ckeditor/ckeditor5-cloud-services@49.2.1':
-    resolution: {integrity: sha512-79+7sVOgFDXzxK8t6hb1zW4EzgSAurKW2rzInkSGMoA0HdYSFhZU/08+buZ8AEgB4r5UDZ1AjyGIQNslP1xeTg==}
+  '@ckeditor/ckeditor5-cloud-services@49.3.2':
+    resolution: {integrity: sha512-/onrbGIjHwC8E7B4xDItDCrrxRUwx2xwhpC1OQ93qSeIOeNsBpNGuGhMtL6BiDRlxgxqyg82Y+OVR/JFXk1FgQ==}
 
-  '@ckeditor/ckeditor5-code-block@49.2.1':
-    resolution: {integrity: sha512-5nbos1bhKYuAckomX3vLpSNZvRgF7YWMgOQFT0UfHci04zXPZu4kX8Ud7eqrAgDLf6/c/UuNOWy+txNVWa4Ttg==}
+  '@ckeditor/ckeditor5-code-block@49.3.2':
+    resolution: {integrity: sha512-IpjORzwLsrezSbeJZJdul6XdnTx3qit9Ov2H5VdqiZcQ4RtsS2w5bJLI+eHIYfJ9Nj63U9krTpmgGjYJ4A4vVg==}
 
-  '@ckeditor/ckeditor5-core@49.2.1':
-    resolution: {integrity: sha512-LHCSbczgcaISfgHEeru7SPivZTriz1OMvQhFuBFmLdl7rvJTIeoKBwNlVbuUq0WTPgsbDsOQINXFdKLEkWzHYQ==}
+  '@ckeditor/ckeditor5-core@49.3.2':
+    resolution: {integrity: sha512-ioqq1HbIFL2yOTr6yKaGauYxE/yDLDp3NIXHKm3Uo/NWEmJDDLwN/+gh4/AwTVZfuzPmWYT85qmK1FinHWetlg==}
 
-  '@ckeditor/ckeditor5-easy-image@49.2.1':
-    resolution: {integrity: sha512-u015VIDfRsanD980pvRoWOvvr2b1VWRroLQBqD/5JJD9A6+DEcIY4XcLSO3ixwTZQVkmyExFxOc34sPIT+LM3A==}
+  '@ckeditor/ckeditor5-easy-image@49.3.2':
+    resolution: {integrity: sha512-lVbizLuQNgKiXXP1P/ZmAqo2OXm7X/o5iQ6oyw/RGna7RLRMJRCwv9lEJNgIhqtjph9dX69n2aMwOahlc3liWg==}
 
-  '@ckeditor/ckeditor5-editor-balloon@49.2.1':
-    resolution: {integrity: sha512-k+X9pIcvoqiW4D0OicUrU8yKgoKhUfEpbRpmuacFfS+fjehOTscYEjx84COUcFgS+sUZ89CJn/exBtbny1yxdw==}
+  '@ckeditor/ckeditor5-editor-balloon@49.3.2':
+    resolution: {integrity: sha512-Qckh2L+hK9rFbkStQgGvgReYxbwk/I4vPDjVezh9nCxMh9TZYF9HSJaFCM6LnrPHpBz7X9EeEFRM5ncxuK9R1A==}
 
-  '@ckeditor/ckeditor5-editor-classic@49.2.1':
-    resolution: {integrity: sha512-HRQqiIUgLQofjsgKut5hOAQzYe3xh3lUE55DOO2o8ENsilR799bnQqCpqSSyDecUZj/DWWNiBvhq7/4AbR689Q==}
+  '@ckeditor/ckeditor5-editor-classic@49.3.2':
+    resolution: {integrity: sha512-fLobk/XLzrWrCt0fh/O6ubVIWqkIH9TmBIasrTpqahyLiatzL4lRJSmYTSKpxjOv61qji+cZLajYLr3POQJxrQ==}
 
-  '@ckeditor/ckeditor5-editor-decoupled@49.2.1':
-    resolution: {integrity: sha512-UY6CAwOTiIwz4z90fk7fuqgj2eq05a5sksjga+QIYCmeUZEkEEs2XFiZDlNBpUHDsD4NJ+P7fglvdEGZWUT4SA==}
+  '@ckeditor/ckeditor5-editor-decoupled@49.3.2':
+    resolution: {integrity: sha512-wA2ONqDpDIXXiab5SpwWJrzW6U++R2j3KhOJGswce0b+95iP0n307/njQIHiEZ1WZymqKJZYjMWO+yw+chi8Mw==}
 
-  '@ckeditor/ckeditor5-editor-inline@49.2.1':
-    resolution: {integrity: sha512-+rVa9rvkz2Ozwp5k6dvirllG6FxldopAUWVwbcDuhwQXcXyNIlJjif1nncPkSHvqbsT1IEzq60WMhm3R1rHWsQ==}
+  '@ckeditor/ckeditor5-editor-inline@49.3.2':
+    resolution: {integrity: sha512-bVhq413rxxPYBm5IuNKUhMzEZTqe2nTsnQmOa+mvnKHvk+/qYivozynW03FFdiiriLZyXdtyN77QfA5dtKgZMQ==}
 
-  '@ckeditor/ckeditor5-editor-multi-root@49.2.1':
-    resolution: {integrity: sha512-d9EK+t2m9eU5+8VWnigqh+ij74eypy+jnFgEp3wk6AS+eAH4waoIklI+gb2LLpttCGeD2cYIJXkZKqZvq1Hc9Q==}
+  '@ckeditor/ckeditor5-editor-multi-root@49.3.2':
+    resolution: {integrity: sha512-wfmt+Zzq1YJHAnXUW6ILCCGfqn8rtQyNmA/iNjHi9o2nx4y1hucsdwbYq/YYiYranRtg5zU63Dn053xsVOBoiw==}
 
-  '@ckeditor/ckeditor5-emoji@49.2.1':
-    resolution: {integrity: sha512-I50qSwow1clykpdaJ5pk1r+Wg3HaG7F/U/sZ1RWHEByXZXfyfflox3gANE6fsF4UTy5ITM7tghHg2WnpcRK2vw==}
+  '@ckeditor/ckeditor5-emoji@49.3.2':
+    resolution: {integrity: sha512-46+NiWhp3BTSh5kKen7FtdyhM1G24t9nP7QLieasB4ndRclAY8hGwtYVFgSOFS4jsWLxaYUItXydEuOCqOnuQA==}
 
-  '@ckeditor/ckeditor5-engine@49.2.1':
-    resolution: {integrity: sha512-nDaXHcy2CuYj4znn4WhgEcfGZeDCZ/yvs/jkDJ2D8DUzsW8KkchX4tv6+KcxzYWFQHviQ1xuNEY1utr2f3c2lA==}
+  '@ckeditor/ckeditor5-engine@49.3.2':
+    resolution: {integrity: sha512-hF+UhVN5Db0J5oztbQf+cXs/J3VSK0hMdWnLdaECAuEuzruSZa04gHCfEgU0qHW7gMiR26edNWXtUkJ3N+dhfw==}
 
-  '@ckeditor/ckeditor5-enter@49.2.1':
-    resolution: {integrity: sha512-7sUabxdCieWMyaCxf7tSebALUQGA5MlwIw4bi0sqF7pPvB8D702QAmx95lhszrKwq6Saos1q2ywf4Xf6MvgiDQ==}
+  '@ckeditor/ckeditor5-enter@49.3.2':
+    resolution: {integrity: sha512-EutS/N29rUC6+eVhJjXYYZ0vNgZrm//ueoR+IH8/xBeUy5xstWgGnln09RFnosaNe6w7qWopVdWWSmNhfU62kA==}
 
-  '@ckeditor/ckeditor5-essentials@49.2.1':
-    resolution: {integrity: sha512-kWXAzYUkV7dz2LMn15w3wcHnjciszj6Mprw1HCjTq3Ob86+TXVR+uN33VAlZZv81uNjkQAphNzw4ivFFN80iFg==}
+  '@ckeditor/ckeditor5-essentials@49.3.2':
+    resolution: {integrity: sha512-ltIGCJiI3hlpFgtmgK+SH3q8RIV5cZnYqoo+UTdafKs7Y5UmbQ5nyQLqwGBqH4xewAU+N69+yKjL83gcjVuJng==}
 
-  '@ckeditor/ckeditor5-find-and-replace@49.2.1':
-    resolution: {integrity: sha512-N6ilCf//OrztgF8viS3B4qZIuAt0lZ+Wq48BOVynUvTH5eInv/vzWdhiqF079SrMfVp4T97XubhHjffisxr4oQ==}
+  '@ckeditor/ckeditor5-find-and-replace@49.3.2':
+    resolution: {integrity: sha512-CHPhQk6mZ5RZZQ3eUQY6Q/+rhm/IjCYPDRKG/0xdq2p5Wfv3bOVa6yt/MAMZJTeAbDYMAsRZl7sPBwqysxJHKA==}
 
-  '@ckeditor/ckeditor5-font@49.2.1':
-    resolution: {integrity: sha512-nR7cJsk1+QgJ/UutBYwkt9N1GxMW3DxcYfLlhjCQocRKVOAtXybmHoGCGw6yonNxEE+aw5EA4KEarCyILTYaWw==}
+  '@ckeditor/ckeditor5-font@49.3.2':
+    resolution: {integrity: sha512-y8bC8YgronS+HflM6YZcjHXu2Su9KwHBOv0TzFXgh7crHjwXU06JZNl3bVav2SLIWouo8px0bxhYnkg+zb+Dkg==}
 
-  '@ckeditor/ckeditor5-fullscreen@49.2.1':
-    resolution: {integrity: sha512-raCoBHgVHE9pkwnWkxGWBe2vnfYukdSKudly6vab48DznWioZkiVkfElzkA8IlrAQVKHCMu4nMQ4jBBIkvOzug==}
+  '@ckeditor/ckeditor5-fullscreen@49.3.2':
+    resolution: {integrity: sha512-xQWSDzXSeIYbX1wXmuOwodQIhwJzRqkvvRQI4xQiZy3VuQgmmrGesx6dPzBQFsCMgtW21TVbbht/jIokLKBWWQ==}
 
-  '@ckeditor/ckeditor5-heading@49.2.1':
-    resolution: {integrity: sha512-pst4i48PUZg13F1CXpuVgAAA3oiunTGOINpzTE4cM+MCIB+OsbNUuuMQ17e8ImFhkTPSpboOSaJ0mqG2pi0XvQ==}
+  '@ckeditor/ckeditor5-heading@49.3.2':
+    resolution: {integrity: sha512-kbOLcSO+Bm1wKFUs2fp+jGCpUfLAiNvQkgwanffyErPHHiE+N4FNWPsW6afHcTd5rSOtkq9G67xyuKGqrn3jwA==}
 
-  '@ckeditor/ckeditor5-highlight@49.2.1':
-    resolution: {integrity: sha512-azH3bq3lOTfGBZRyPp0mBZRLB3BEs9SGzIFBFZ9aea89zuDms8tU5sCA9Gp98HZIHKESE6gYkEHgX154js7z7Q==}
+  '@ckeditor/ckeditor5-highlight@49.3.2':
+    resolution: {integrity: sha512-S4rPGMZYxiR/Y2/9nYy1dx3bVnKDmhwjT91kFdG43ULj1Lwovu9Ny+3Vk9PZEpmhhWRWhMdE8ODcJ5FbBk9/ug==}
 
-  '@ckeditor/ckeditor5-horizontal-line@49.2.1':
-    resolution: {integrity: sha512-XZavZM3twkryyxOrZ50uS9RWPhI45+OMk6M8fYzuwXptguDjUEmF6zWB8EGujckT+/5WAPzPgmnVITS0tGGzkA==}
+  '@ckeditor/ckeditor5-horizontal-line@49.3.2':
+    resolution: {integrity: sha512-eV7BKOn9QHUTGFYPjuyrrj72x/1v8Eo3SKsK3s37xxG9wdHql2Xu7EOYsHM4LNb8KZk5a3fUce3paSXVH4ugWw==}
 
-  '@ckeditor/ckeditor5-html-embed@49.2.1':
-    resolution: {integrity: sha512-oCZM9otAQP80CFKTiW6B6m7J9tYX6Bj8B2qauaS+b0zcX3qO7+0UT99JprbTagrht7quifSj76/wDtjcl46jzw==}
+  '@ckeditor/ckeditor5-html-embed@49.3.2':
+    resolution: {integrity: sha512-KbS/yXGe5cKcR9VgHgq2vdRanYur34o8OplPuTrqoAp9/HTWmoeMSVmuxJSYCnDhrBEi+i3z+PZfEA36Xwl1gg==}
 
-  '@ckeditor/ckeditor5-html-support@49.2.1':
-    resolution: {integrity: sha512-uk87hdRC7xvFErEVYIdxALsPBPNFOj1WKVULT/RQw2BYz/bmc/GOcv2Uteo5nVs6dLqtg1kGVwN/9eoMH3l4rQ==}
+  '@ckeditor/ckeditor5-html-support@49.3.2':
+    resolution: {integrity: sha512-uFO89zbLoxJFL+Qjsfm2bw2ZAxUtBZmbkjS5QKWAbzH9OKQd/nv0osnbmGb7YjecJLZZ9Is6Noa8ksNsgFTzZQ==}
 
-  '@ckeditor/ckeditor5-icons@49.2.1':
-    resolution: {integrity: sha512-zTln9C4YAkkrJQpKtPfzFJZnYQBQVTR2EFy8GvgdjvGUY6Ab4aMPd0vjC/b1Gv7A/apWUPG42djewbp0SBDZGQ==}
+  '@ckeditor/ckeditor5-icons@49.3.2':
+    resolution: {integrity: sha512-wE+0Ghc0v6w5ImToUT65KMuOd4qLV4KiQbl8RADYC7KFdiG1zdLeCMEGuIGFj5dmxIfwXKRiJHCqL6z/Ux4V8g==}
 
-  '@ckeditor/ckeditor5-image@49.2.1':
-    resolution: {integrity: sha512-X2YomKhoR3nsobLyjwzuZb1joSetUDdIwadTjB8zCkhwT6E9fRvRZJ8ijcdv475gpiZ6IxNtY1OpS9encxmeAQ==}
+  '@ckeditor/ckeditor5-image@49.3.2':
+    resolution: {integrity: sha512-g2B7dQC5ZW/dPefklvhwIA9nNAY3GJdxUMomctjopqbwYsvsxYzWOSNoOV8IZpoqKqZrfvLdocy6b4FmN9GDgA==}
 
-  '@ckeditor/ckeditor5-indent@49.2.1':
-    resolution: {integrity: sha512-DxvNXlw5YwHt9nQJ9GAXcgRGo7JFScrtHKI/pUNknkCc6N5gky1pNEZdTNHfm0Ayw7Y3D4xrysdlOzElJKuOkA==}
+  '@ckeditor/ckeditor5-indent@49.3.2':
+    resolution: {integrity: sha512-LpWg8n4BXRFwbCa8FBwxnhUqTEqgNd4pWsMyx0drxJDSoeMMm5j8s4IHhKJ5irGanTtXUWO9Zdxv3AIOb3ntWg==}
 
   '@ckeditor/ckeditor5-integrations-common@3.2.1':
     resolution: {integrity: sha512-EBNsBqUDkv6jupA5tTb4x0S0/FHyV7Hpibc3acPDpMAGRFi1L1I/SXtCEAesvSvmLNV2dB1GR6CJJC/WvUi0hQ==}
     peerDependencies:
       ckeditor5: '>=42.0.0 || ^0.0.0-nightly'
 
-  '@ckeditor/ckeditor5-language@49.2.1':
-    resolution: {integrity: sha512-iFe3/+t8iAoNXtfrXib9Vg5NNeY4ZSjv89zGJa/sAubYU+JgKuPGK95pQoPVsRv7KOF50doUGFi9ReigengFOg==}
+  '@ckeditor/ckeditor5-language@49.3.2':
+    resolution: {integrity: sha512-ilDwPnUJt+h0cioeE0XpVLebovn1RHaBybGKpNOTxyWLAhA2SwRmgjVKKQnOU42wh7UWu7K4W9KEywFOqgejew==}
 
-  '@ckeditor/ckeditor5-link@49.2.1':
-    resolution: {integrity: sha512-RSDScqvBsZd8rZAqRqWfNYgKQ9darT7Bat2+9mpFn4bl3DNOZ4IfnCKzPYocNnVgxZ6/EtQF1546C0XJR7/egw==}
+  '@ckeditor/ckeditor5-link@49.3.2':
+    resolution: {integrity: sha512-Ym0jlRe3BfdPKQsmZmts/wjpZ8LgwEpZuPk8mjBm8hsHY4sHDICzGJ8gwFXilpcf/uGD4zuejyUCTHEQ+ENb9Q==}
 
-  '@ckeditor/ckeditor5-list@49.2.1':
-    resolution: {integrity: sha512-y9l2JyKfm45+Dj/M1JnCveDcg8ix2eDht8tIKTV7hhfdkfzhLTy9/jBHOMZB3YY2vZCj2Ps3vvESijfnF8BgkA==}
+  '@ckeditor/ckeditor5-list@49.3.2':
+    resolution: {integrity: sha512-91T2BnsfG9ywe3cwx0mWelfUfXhlc5OB6cyKMm4izPESoMRIZujlM5sXDOqAaMsxfEn0HypC1MHcknni3T2w/Q==}
 
-  '@ckeditor/ckeditor5-markdown-gfm@49.2.1':
-    resolution: {integrity: sha512-LorRDxcZRszT66gcknh6lX6r+paW9HYxwVBhQdv3kIhcGHWxX0LLQ75vhF+tZFsVFHTxfrUuAz+fVJ1FGecBkw==}
+  '@ckeditor/ckeditor5-markdown-gfm@49.3.2':
+    resolution: {integrity: sha512-RIdppNjQPkC5s+kqs88GfwVuM0/IlmmyAGQF327ayDkmrzS5EZPPJ0j6IWTvWXo7iA5E99hDpfrz1QAgMteyeA==}
 
-  '@ckeditor/ckeditor5-media-embed@49.2.1':
-    resolution: {integrity: sha512-U2F5/0/iELYDOwwL3PV2PdNQ0DVd+MJVV5DduBBkWi5LPQN4g/FEL3BiZtpPcLOJya/XpTpHR05n/bxLjfzh7w==}
+  '@ckeditor/ckeditor5-media-embed@49.3.2':
+    resolution: {integrity: sha512-y11X2LAR2Eb7jOa1+gIG6FMSpHsY2g3v2HLGc4iF1uml5rnsXF7w1m65ZlrdwIJ9hSCeMfVwWsf74DjltRVZpQ==}
 
-  '@ckeditor/ckeditor5-mention@49.2.1':
-    resolution: {integrity: sha512-5uBFgZsnU4zJNOID8TPlkTg8909VC9RXmgmSQMK5onu0ulMnCE+qLvaorQ4AZIfOtDrdFpBtPduw+t4kGLjBwQ==}
+  '@ckeditor/ckeditor5-mention@49.3.2':
+    resolution: {integrity: sha512-97k1t4IAfyBZsOrpjwQM/+Idt2ueM7Ku49XhNOmNp1BV3jR/5Q9/DczOtgsSAFN5zvl4LS5jMBnLWs7EJuOIWw==}
 
-  '@ckeditor/ckeditor5-minimap@49.2.1':
-    resolution: {integrity: sha512-OA7TvMrsdWGVzf48yBijiyK3rMzAyomjXPZD6luUGZnB7JlJdKJqttCOwnNrB1UBGxaMncBacfrecSmuMJENHw==}
+  '@ckeditor/ckeditor5-minimap@49.3.2':
+    resolution: {integrity: sha512-UmN26kvuTY68ntgZVswQPPodfO2pLd2WB7shssbztZPU5YJKesb4t7pm3ozOLGMppjOCpNlZRqVI6mqb7egCpA==}
 
-  '@ckeditor/ckeditor5-page-break@49.2.1':
-    resolution: {integrity: sha512-KYgz7uPlCHIaEqMNWauAuwyb96FZb9sqCG6IcwxdIEKhnnWpx9ahSklUNhBIonfjphzy1Z3lmMPE7mtMtNtx1Q==}
+  '@ckeditor/ckeditor5-page-break@49.3.2':
+    resolution: {integrity: sha512-iq7NAQo/ZQA2OKI6BwUXofoIBelpQ7J3XrXwXNUEhKEmPcAuISiTN5DyXCTB3l8uwnMdWghRx2nAt9tv/CCfVA==}
 
-  '@ckeditor/ckeditor5-paragraph@49.2.1':
-    resolution: {integrity: sha512-mdN03g0J95WidW6egmT9CvbXeEBNevJSZbc0fAzeSoPqPB12Uj4MGnPd+XnjHWayvwVFULnU8dr2hRiu/QrH9Q==}
+  '@ckeditor/ckeditor5-paragraph@49.3.2':
+    resolution: {integrity: sha512-ydDA1mwLkkSrxCf720XyMNXwB8ndtlVx+iz6YY3phLoKx5wOxKox+2xIlzrDjH7DORd3xvvkshXx6DR+Vsh3Zw==}
 
-  '@ckeditor/ckeditor5-paste-from-office@49.2.1':
-    resolution: {integrity: sha512-qZQVs5fkw74fXpGoDm5eIj27alZq4VZWeWz7ntQzSE+E+zrgjhUAPgYVBYCSOKSDasipsHWDfNLHJOfs4hmrJQ==}
+  '@ckeditor/ckeditor5-paste-from-office@49.3.2':
+    resolution: {integrity: sha512-c+d8UPASqJWTUE7wOC2ajqs+NBgBE+pt2VepBVyp3+iUOlh7D8mkJXi0c44hoSQXpCnAScrqQhJag2WCbqJKxQ==}
 
-  '@ckeditor/ckeditor5-remove-format@49.2.1':
-    resolution: {integrity: sha512-Yw6pUdG56+luCC3fN8r/6P9uiyVAX3+fD8i2drseOYyCxbY6s7quDx+Vh+QRC70QcFppbPtgRuqulJ1aHoWxew==}
+  '@ckeditor/ckeditor5-remove-format@49.3.2':
+    resolution: {integrity: sha512-Wzs+RgZO+bBLosj3aQXzpGikkYAcT9aQuYKBA/otdPBZR++weP+4yR826ZH1lH8kWn1XkXXbW7o0J2TYgX4VJw==}
 
-  '@ckeditor/ckeditor5-restricted-editing@49.2.1':
-    resolution: {integrity: sha512-sSieTvqWZvRKPsxv5AZJJg6aYFeVaeOm1GgBpkwbU0wkirzbw/yvFSvP8Yvl1UQjK22BUcZ68DWYidbScQm8mQ==}
+  '@ckeditor/ckeditor5-restricted-editing@49.3.2':
+    resolution: {integrity: sha512-zNnrvmi8eifcTmPxg7yKQLdrvBofosgNBmdFBAqgKQ/eA7+Dd6QdDnBs+6pRmElH7neTqtbRcmuT58YD8bN6tg==}
 
-  '@ckeditor/ckeditor5-select-all@49.2.1':
-    resolution: {integrity: sha512-MLOnuZ0ZZ61FP7CH2Q1POuDurImVEfieM6zbLeDeV0/8IV11C3fIziVaiPSbH2ZTugyJY2eeFi43x2QKx68MrQ==}
+  '@ckeditor/ckeditor5-select-all@49.3.2':
+    resolution: {integrity: sha512-mwdRxTGgSrWJkvqhIlPkPVu9b3PHNUmG1zjHP4pq1spw3nbkvbmOoaTWoJigzSywDzIGRQlhiJj45+baWNk0Gg==}
 
-  '@ckeditor/ckeditor5-show-blocks@49.2.1':
-    resolution: {integrity: sha512-qsm41Bwbn2Ivad8PF+Br/kLFA1ugxQ+HxsOwbHx+u1VHk3hi+luvXG+ECCvsz+qBW0GWgKZ38ADd+8eY9/iT/w==}
+  '@ckeditor/ckeditor5-show-blocks@49.3.2':
+    resolution: {integrity: sha512-yu2JSfiNwFxU+4wjngRIgxne30vvZgB2JP1d5YxFfDs0VM85yNtqmYpHc1VVbhtJKfKma7buvm8KUu+GNSrH0Q==}
 
-  '@ckeditor/ckeditor5-source-editing@49.2.1':
-    resolution: {integrity: sha512-iD0ouBitTHefOcdqi83q8eyHXhSjTceh82aCy2WH7KMyRmMM/UJj1L7fwZz2R6e7opxtWBb6picU39d+3uowjg==}
+  '@ckeditor/ckeditor5-source-editing@49.3.2':
+    resolution: {integrity: sha512-qk5XD/6ozhEI2BLFeUNTiYMI2OBOYuvWfUs5nBMqmlfMutKmtIyObMGSOOd63YlEyD+HhyshLgL403izhWqMDg==}
 
-  '@ckeditor/ckeditor5-special-characters@49.2.1':
-    resolution: {integrity: sha512-Rz/Thbp+HmRGtOlL/aAIHAADEQdHbbb4Sq0jj0WYypff8DFKf3o0l7u5GXKYR5dxXia7HAM9VQkbENtvF/YD9Q==}
+  '@ckeditor/ckeditor5-special-characters@49.3.2':
+    resolution: {integrity: sha512-7sqyQPlEJm1lrSnnvFfvq7EVdYraXoNDClZJQfrXdxbi4KvfXgrphOTaHhE7zWhVrIT4MziEA98k821g4aGZUw==}
 
-  '@ckeditor/ckeditor5-style@49.2.1':
-    resolution: {integrity: sha512-SAxqWyLPKqcaC0J8tIsSyhNQXtvCMZ12dCGaxkZmXUMmH2vd4zq9iOSC9whqvGPCD7yDITxFqVrn9CnPHWVIYw==}
+  '@ckeditor/ckeditor5-style@49.3.2':
+    resolution: {integrity: sha512-SxWTWC1pwCKAs8RLIMvFHT2oY9C7fej11aNU8iRIZ2Nxn/ZjMh0uJcgH1Momq190QKJykDIPycb6PEtzF2c/2Q==}
 
-  '@ckeditor/ckeditor5-table@49.2.1':
-    resolution: {integrity: sha512-QnpXlphtIoqdlkV04O7aIjQhVTvWKyaG1Vd3HxTh5tQ6LCGZ9FhhfwdsHY5HdhvOGzhAdCH5d3FddXSfA8ADyw==}
+  '@ckeditor/ckeditor5-table@49.3.2':
+    resolution: {integrity: sha512-eRBzEEeocLoAkyr4jasXAvbIMRtPsVx+0YnfI6kYIRB5We9BVaH2t473ZSVUwMGpOKYatgpaDafis8qBdAAyXQ==}
 
-  '@ckeditor/ckeditor5-typing@49.2.1':
-    resolution: {integrity: sha512-bxE8kIwWvC4nR55T+NLu5OygkWsj2x740XTIPUGtoQ8qQFyzhPIy14KAhAy18eL2Eu3GQxNuKPj61Z2CepauLw==}
+  '@ckeditor/ckeditor5-typing@49.3.2':
+    resolution: {integrity: sha512-Czn7EtnHyhR/imbfpGRDcTpqUTApJYU5C8ewLveUiSRVuVAdrA/LeO6SnWGwzH2thcsTAalsNREHejpz/xzTyg==}
 
-  '@ckeditor/ckeditor5-ui@49.2.1':
-    resolution: {integrity: sha512-AA4iWnkzSn9YOLV2+trNEQLnoj7N/ksD72dUu1whLKbCpLqAyJOMXfGeF7gTiQfmcSvKoogCuC25jd6+NMp0kg==}
+  '@ckeditor/ckeditor5-ui@49.3.2':
+    resolution: {integrity: sha512-1qUzRmt20UZKQfW/PqeKy6zrxnHiykl6Q6YiTkkJ1Iu+3sn9tIY+T6ihoizofwWPwsfmEO9HLNGDMxYo6ApmzA==}
 
-  '@ckeditor/ckeditor5-undo@49.2.1':
-    resolution: {integrity: sha512-Nr+fHLdB2C522uTHXcwACY44JDvbyB2KW4flbXxdTUuC8frjIGg0xcIBWZvpMFsMrRJWqbD8P4OQkAt34eZrOA==}
+  '@ckeditor/ckeditor5-undo@49.3.2':
+    resolution: {integrity: sha512-qgdskS8fkhYr4nYj9Cj4afnnm8rLx3Y03n8spItYsYMwZo4ziAQEgUeM9CvILPKgEqbHopibXiVk7SK+71QFmQ==}
 
-  '@ckeditor/ckeditor5-upload@49.2.1':
-    resolution: {integrity: sha512-+SPnwLbk+Qo+JQHn16CBm32VS5STvKhbw82ZDNaBUX5x3ndbxKM8GH+QU3KhKAcywgunmnSKypCr3bWnOVoM+A==}
+  '@ckeditor/ckeditor5-upload@49.3.2':
+    resolution: {integrity: sha512-+y1+nNWlGZ5cIQfi8PwRVCWSoZPK1EzfAjlwfdQR5Q/L1Frdq+j/EjeeVVJ/VfM3f68H+wfxFJZSQ8bZWxNURw==}
 
-  '@ckeditor/ckeditor5-utils@49.2.1':
-    resolution: {integrity: sha512-flRiY4aFQugwsyYz/J7ubPsCCFUXU9a2YP62oAzGwh4e3lJcXEBEln6YPwp6DKGRJcj+JBqNDqRA/n3pvUUtIA==}
+  '@ckeditor/ckeditor5-utils@49.3.2':
+    resolution: {integrity: sha512-Bnp8ARwTt014SRe4U5V1g8i2pUIBwU+rwMop/7+dJtj1wrVJKTzXsuTYNeuK7a0rorEl8GElQF4+JiWQERtpKA==}
 
   '@ckeditor/ckeditor5-vue@9.0.1':
     resolution: {integrity: sha512-mjujJXLr9TupxYT9yvxZlod5N4tNpvmsnZZdifz4mq8E1ctONDKxMrxo8ry1NxT4V6+cgK5Bji+tlcVWoodBgg==}
@@ -1060,11 +1043,11 @@ packages:
       ckeditor5: '>=49.0.0 || ^0.0.0-nightly || ^0.0.0-internal'
       vue: ^3.4.0
 
-  '@ckeditor/ckeditor5-widget@49.2.1':
-    resolution: {integrity: sha512-9fkM23w3zkqZuaet/zefmVE9zO0SvJLGFKrq3Myi8IhU9Jr29GRAPwIV4e/0GmM35p8cyYAM5Y/9BSOIKOCIIA==}
+  '@ckeditor/ckeditor5-widget@49.3.2':
+    resolution: {integrity: sha512-Rg0q92vdFurcsCIokEmNXKXAutUQtjVjIddVuXrEYqX+17frWtpOxOexnm8GeV/L5Q0fYHmUznCaQJHJrKKZRw==}
 
-  '@ckeditor/ckeditor5-word-count@49.2.1':
-    resolution: {integrity: sha512-M0OM5cJ8+ppgu5Q4IY7GNxydaAPLhwsQV7RevwaxayeUEccADi/BMPVXzwXFZpPAsyWJxUezFfqKcdckI/7r2g==}
+  '@ckeditor/ckeditor5-word-count@49.3.2':
+    resolution: {integrity: sha512-wqyRjR0bToxzhwJ52cTZZMTVH6t/wAWSowgU8Brq2iRWxWVN1w/dpYbLIxvB/6FrBvziYDVTNNSfBQCOz9JHwA==}
 
   '@ctrl/tinycolor@4.3.2':
     resolution: {integrity: sha512-2UDbkHfMvSXVPLkj7VEwS9NMtu/miOOwkHGn7loA8zxUROlwpJF1UYqXfaIHIaHD4o5a80ouir6QyXbimLk9fg==}
@@ -1084,20 +1067,20 @@ packages:
   '@floating-ui/utils@0.2.12':
     resolution: {integrity: sha512-HpCo8tmWzLVad5s2d19EhAz5zqrrQ6s69qd6moPMQvkOuSwDT1YgRfWSVuc4ennqrgv3OHppiOGMQ7oC13yIww==}
 
-  '@intlify/core-base@11.5.0':
-    resolution: {integrity: sha512-c1Z4BVkS1Hd8rmm0TQxpzJ5gn/h4ast1OUD4Va2VRFxsZuqbmoTWu4wpDPO9lTlu0FB2HZj8S3jLiBFXJdbSfw==}
+  '@intlify/core-base@11.6.0':
+    resolution: {integrity: sha512-5v+i88tHejLpY1ERiuqZbWzh/qbOB0KsswoynRJ/TXsWOyiWTB5UM9iis3FKcAX5LEMz+BVSeRTDhl122Sm+6g==}
     engines: {node: '>= 22'}
 
-  '@intlify/devtools-types@11.5.0':
-    resolution: {integrity: sha512-cgT3Q3wTxdy0beSVHYRhjxuTmDpeIK4/Ze97gjrO/jnuCf4Nug6s+O3uSaRmK3H9wyiT0H/4dB7lvLT4+hH8iQ==}
+  '@intlify/devtools-types@11.6.0':
+    resolution: {integrity: sha512-LAAiDxPEXJaC96JYJ4Ig3zNijMjwdp0crPnoV57FybjYSzUSemgaueSw4B1IvwMKy+v6Tuuc24fFtkOYFE82IQ==}
     engines: {node: '>= 22'}
 
-  '@intlify/message-compiler@11.5.0':
-    resolution: {integrity: sha512-4twRorzQKNewUHJr22yi7vLtCjkZbvor1b0IWUMySXSKoBC6Ias6bpOOQi+O47xJb/r6ttkTwRLOGNXsFXUhZQ==}
+  '@intlify/message-compiler@11.6.0':
+    resolution: {integrity: sha512-5NEVUXqEmCDhg/uqp07V8POOon/98gXOYpMp4cP5yGsEufcBRRDVvosh+3wPj5vc2a0FnB8KYL7WxvdROW8hrg==}
     engines: {node: '>= 22'}
 
-  '@intlify/shared@11.5.0':
-    resolution: {integrity: sha512-06XVVVifoDrIN6lm8UEkQTOp6sxnK017MDi93co/YYaYKsbslFtecNtc22nYNbtV+t6nAgcOtQ831SB1RL7vrQ==}
+  '@intlify/shared@11.6.0':
+    resolution: {integrity: sha512-Qy11Iz3r+Ku0KmbdXUz+yRLvcoZL36mRQpMCkZRhPFSkwW8Q/wtpuHlm8Y9PpAEoYLGqLEEUDvAQG5Rn1APcZw==}
     engines: {node: '>= 22'}
 
   '@ionic/cli-framework-output@2.2.8':
@@ -1154,111 +1137,111 @@ packages:
   '@jridgewell/trace-mapping@0.3.31':
     resolution: {integrity: sha512-zzNR+SdQSDJzc8joaeP8QQoCQr8NuYx2dIIytl1QeBEZHJ9uW6hebsrYgbz8hJwUQao3TWCMtmfV8Nu1twOLAw==}
 
-  '@oxc-project/types@0.161.0':
-    resolution: {integrity: sha512-9vJdwWhmlmA/bqykS4fdREI7aDvCjoYucXAB8ARsIZWFLx/1NeNXhTPgQab6ZuDp99exJXBlY1mY/oJf7rXYqg==}
+  '@oxc-project/types@0.164.0':
+    resolution: {integrity: sha512-1JjEcP70HexWwqyVcprAljkmeuPuX455ayiUrqnbXEt3NeN/N0+qxCkln3Gywccyd625TfmrqY3nwoLyKO6r6g==}
 
-  '@playwright/test@1.66.0':
-    resolution: {integrity: sha512-P+EWb/ZNUIcVi5ohPAEZaNk1udV7Q+aW+AuQ4P2QKKOrU90AGjBL4TV0zZKNTON7KkEX6i7OQJisgwIqfozbAw==}
+  '@playwright/test@1.66.1':
+    resolution: {integrity: sha512-JDVkFvGJAOGyod8pCw6ts/Xz/IWaL0zo9VFLMRwZhrHocq2jEohmLJo1urZBTISHj2OGodaJX9y+O5Jpi85TgA==}
     engines: {node: '>=20'}
     hasBin: true
 
-  '@rolldown/binding-android-arm-eabi@1.4.0':
-    resolution: {integrity: sha512-XvouOmCwiV6erLhn4u3gtzT3RE/tXmtG+0HS4r7t1sbUmSLzK4ZUsi8/dexfb/jGEgmjdh+9vWjsOz6pjpHw0Q==}
+  '@rolldown/binding-android-arm-eabi@1.6.0':
+    resolution: {integrity: sha512-YMjMgmqf/nk+tzo2uKPmggduG4Ep9PU55Q9neFpo1b22ptLEl0+Ojww4pPh9uFaI7En7ylfX/RUh9WU6RBGq6w==}
     engines: {node: ^20.19.0 || >=22.12.0}
     cpu: [arm]
     os: [android]
 
-  '@rolldown/binding-android-arm64@1.4.0':
-    resolution: {integrity: sha512-Yp+iVZ3jPyljcLjH+0uJvcWZ4Gn92+hSoWyEJ76YL7LlPT1D5jxIdhi7tFdAJcszVVHn0bE3XnjWtoeMrQnGjA==}
+  '@rolldown/binding-android-arm64@1.6.0':
+    resolution: {integrity: sha512-Arp/Q73KCgnKzor/mYxJe7+Ev3d6aO+hdkK18DdILNRANJ+13MuE5GW6b1msPa56Glselr+WIIMIgvWswbGuMg==}
     engines: {node: ^20.19.0 || >=22.12.0}
     cpu: [arm64]
     os: [android]
 
-  '@rolldown/binding-darwin-arm64@1.4.0':
-    resolution: {integrity: sha512-vROGxLbehwpEJznzoVmAt6unArrRCBVTXAaBnldxHCASDhenMULoPjqZzkWwnQ3/20C/pERj/adTTr9PQynl6w==}
+  '@rolldown/binding-darwin-arm64@1.6.0':
+    resolution: {integrity: sha512-kUcrlr6013TFzjkM4tcZfPFRERTn2RsGgrOjdxCCPrp1Qnx1DXN3fwAQDAtfO7i2KzpzcnVc90YSeI3/8KHGhQ==}
     engines: {node: ^20.19.0 || >=22.12.0}
     cpu: [arm64]
     os: [darwin]
 
-  '@rolldown/binding-darwin-x64@1.4.0':
-    resolution: {integrity: sha512-A12NhHpNYUBQn6zyQ3Di58VvGdcJID2Knd0+fjOiEA9AnOYl/A4D61skc/J/2DNU4XUB6v59ALhuJQwPUFxXXw==}
+  '@rolldown/binding-darwin-x64@1.6.0':
+    resolution: {integrity: sha512-3yNPT2FTwiEBdkevHdXKtP8a0Q6voIUrSQFPEoljKSPJYEUZybGKkWM1sOxbkpC7MxGKEfx7QjIZN0Fjd1KQWA==}
     engines: {node: ^20.19.0 || >=22.12.0}
     cpu: [x64]
     os: [darwin]
 
-  '@rolldown/binding-freebsd-x64@1.4.0':
-    resolution: {integrity: sha512-JQEGbCIyh3JiOZwWd4R4AJUSo0g6f4jdsJIkgFizVqw/57rc8j4a3VAw8gJUehSXTH0ZDPSUJWTvuexqZj63lQ==}
+  '@rolldown/binding-freebsd-x64@1.6.0':
+    resolution: {integrity: sha512-76kz89+iJAc5BsCB9/l1+uD0/OcTAEs2sfYD5chqZzYI8Ndpt8omRYrh5PkXfx7ZGtdLj/0QAPOSvMEKiTnVYA==}
     engines: {node: ^20.19.0 || >=22.12.0}
     cpu: [x64]
     os: [freebsd]
 
-  '@rolldown/binding-linux-arm-gnueabihf@1.4.0':
-    resolution: {integrity: sha512-uIqIOaVL+fXepn9456vCfc6kd1Vej9juCiQHP55tifjtKOvl6k4zVTeEUNcJUHXCSSmDgcTuvMtQU8o9SaDQrQ==}
+  '@rolldown/binding-linux-arm-gnueabihf@1.6.0':
+    resolution: {integrity: sha512-8cKhSRoBx+lZlsSC2wLmxFYRZTdhFL9i2nbmX7X87yV3q0684LJuV/BGLXfegeLq5UDY4I4aaEiMkx3hRaZhlw==}
     engines: {node: ^20.19.0 || >=22.12.0}
     cpu: [arm]
     os: [linux]
 
-  '@rolldown/binding-linux-arm64-gnu@1.4.0':
-    resolution: {integrity: sha512-OLLIjbthXdV25tvt0t/Jg1lOQb3BIIBRd3FwBpIR8w5pLJW5RkWwEEU6izcmh8kTBFOz79MKukqNrt5BNuYLCw==}
+  '@rolldown/binding-linux-arm64-gnu@1.6.0':
+    resolution: {integrity: sha512-UqQU5+Sb1Pz69Owl0aOWPFy0d1n3HAKM5aVATw2nH3IpoZkfMi96p5vJRtjJxEPfPRaA3v5Kdku1ExbeM7lG0A==}
     engines: {node: ^20.19.0 || >=22.12.0}
     cpu: [arm64]
     os: [linux]
     libc: [glibc]
 
-  '@rolldown/binding-linux-arm64-musl@1.4.0':
-    resolution: {integrity: sha512-m82cq/8eVjEwNHiqY50PWlMUH7H41PJVuj4B5i6oHjRLvst5uelqfE4ssd+pOcRW0bFn4cyzZ50gXimZghlwSg==}
+  '@rolldown/binding-linux-arm64-musl@1.6.0':
+    resolution: {integrity: sha512-i1FzHA/zY03Ri01exOVOjfDEGn2agbJFWcVjUdr13dGHfoLk6L4O/sN/3eyBBhtFJkPamKYols5Z2fIFk7GonA==}
     engines: {node: ^20.19.0 || >=22.12.0}
     cpu: [arm64]
     os: [linux]
     libc: [musl]
 
-  '@rolldown/binding-linux-ppc64-gnu@1.4.0':
-    resolution: {integrity: sha512-PE0c4F0YSFEu8Ce0QnCoI63gtFQqT2WrJM2PGN3lcR0iXL6CNLMx9h2NrGf4nOWurIvjKBUx8SJ0ol11jNvj+Q==}
+  '@rolldown/binding-linux-ppc64-gnu@1.6.0':
+    resolution: {integrity: sha512-2Yj9aJhXZUXjg832eLgdqx1MFqsLWLC0285bJOPDk8xywNaDMqUo+hDhglwDA0/sj25U0RzB7wGZBxbHGWKxug==}
     engines: {node: ^20.19.0 || >=22.12.0}
     cpu: [ppc64]
     os: [linux]
     libc: [glibc]
 
-  '@rolldown/binding-linux-s390x-gnu@1.4.0':
-    resolution: {integrity: sha512-dZdyz6Jopus+HPoGUnFu+y2zJoBdueWw+WV1B3nOaKi//sUnxp6gjLNYlb/srfPnFR/aSX4n3JbdhclzZgDRDA==}
+  '@rolldown/binding-linux-s390x-gnu@1.6.0':
+    resolution: {integrity: sha512-t3ULUwmiMOnCY/g7FlqGJMbjiNZ0L0JcwD9LKQfo+UOVgC2EYStbptS7E0CkyquNAv1RuVISfLgjkLyNo9KIlw==}
     engines: {node: ^20.19.0 || >=22.12.0}
     cpu: [s390x]
     os: [linux]
     libc: [glibc]
 
-  '@rolldown/binding-linux-x64-gnu@1.4.0':
-    resolution: {integrity: sha512-ORhO42q6+vHmpu9jns2WB3WoBYGLJLJYqtFJLRow0J+WqdGls0W6WTfYIPS6U0/j4JRzkcdH/KEAi1Pa83mcjQ==}
+  '@rolldown/binding-linux-x64-gnu@1.6.0':
+    resolution: {integrity: sha512-Y9Re7e4aVfA/lfgVMbbMb9+D2d4kZzqnIz1EpfM38anIuz2fE1TkJt+143oXY7qvOk+lyVBxljBXWaWRdUZlCg==}
     engines: {node: ^20.19.0 || >=22.12.0}
     cpu: [x64]
     os: [linux]
     libc: [glibc]
 
-  '@rolldown/binding-linux-x64-musl@1.4.0':
-    resolution: {integrity: sha512-7vfFdVAExGFf2Kh9RDJKtID/M/p/BDohXjWXHonANmFu+cPgYqpTFjsm7KgBkKnBo1LYcz4yTn1QISl+W9GGzw==}
+  '@rolldown/binding-linux-x64-musl@1.6.0':
+    resolution: {integrity: sha512-OxehJv+vK1JmD950aDJ60SdunzRWgXs3CEu0L7TSObEN9KLfK6ivszN2t7U+Yyd5oFK7ltkkfd3IAdio5triJw==}
     engines: {node: ^20.19.0 || >=22.12.0}
     cpu: [x64]
     os: [linux]
     libc: [musl]
 
-  '@rolldown/binding-openharmony-arm64@1.4.0':
-    resolution: {integrity: sha512-xR9cPk5OrPYlvVfbnI9VdomeeGweeuVAlcZ+KepplkhRkmG3+ySWW7tAvdPCfH0qXprZUSYUrK5zeGH8/YsyEw==}
+  '@rolldown/binding-openharmony-arm64@1.6.0':
+    resolution: {integrity: sha512-RaxEZO6i52uiwpySyPtHtt+5piyxCGuK+3wKiR79rYpEa8S0/4ckQ4589m8yhRZuRWuZo8JsmfhT/LDF8GbLCA==}
     engines: {node: ^20.19.0 || >=22.12.0}
     cpu: [arm64]
     os: [openharmony]
 
-  '@rolldown/binding-wasm32-wasi@1.4.0':
-    resolution: {integrity: sha512-Bi7qc/VJz4duyeXTJ1nI0HO/D+maonNcInrCFx3llXWWVJvZWRWpWUPNnGcdmf9X+cZtX0vJaFWC7dVUKFGpvw==}
+  '@rolldown/binding-wasm32-wasi@1.6.0':
+    resolution: {integrity: sha512-YNbCfRtylAMEQkflmrQoUXmkmJ1lURu/Fm7SWHw3Pb3ZRhnFiOc4Ma+57/qHGF2tiQfOW/3J7gUk6xHpzw1Maw==}
     engines: {node: ^20.19.0 || ^22.13.0 || >=23.5.0}
     cpu: [wasm32]
 
-  '@rolldown/binding-win32-arm64-msvc@1.4.0':
-    resolution: {integrity: sha512-/MMbq8Mi+juPmbS28EBuGF9ehP3iN2ExyxuZFae8msWHV0bOsxGD4/9GS/awOTy351CakTPUMBWRHFXdKYjFgw==}
+  '@rolldown/binding-win32-arm64-msvc@1.6.0':
+    resolution: {integrity: sha512-8sFFBSzh/1HOH31mK2lvjVKsWB/nWS8SpxV/WmaJEsvhr2xQ4umPknatY2vDVPlq/L8om65dGZyRDlnz5gwD1Q==}
     engines: {node: ^20.19.0 || >=22.12.0}
     cpu: [arm64]
     os: [win32]
 
-  '@rolldown/binding-win32-x64-msvc@1.4.0':
-    resolution: {integrity: sha512-5o9rlhYacTJjg6lmW/FxDNzVUhXja0OIsEZ0eexT5aauCaFlWu4bv5zCt2ZcXq3Wq2C6RWSEHjBemldmwIOj4A==}
+  '@rolldown/binding-win32-x64-msvc@1.6.0':
+    resolution: {integrity: sha512-LQWydeQypYkdXkFeOVqhzvqajAsiVGaUdwOSa4lojwYv17SNCpelIPhLeTiZt3suqe8SEk1toilbAw77g3pRAw==}
     engines: {node: ^20.19.0 || >=22.12.0}
     cpu: [x64]
     os: [win32]
@@ -1522,93 +1505,84 @@ packages:
   '@types/web-bluetooth@0.0.21':
     resolution: {integrity: sha512-oIQLCGWtcFZy2JW77j9k8nHzAOpqMHLQejDA48XXMWH6tjCQHz5RCFz1bzsmROyL6PUm+LLnUiI4BCn221inxA==}
 
-  '@typescript-native-bridge/darwin-arm64@6.0.3-bridge.23.tsgo.7.0.2':
-    resolution: {integrity: sha512-pmYRq7oQ4NY2yQ7tNViQ+Ke74mwFfrNW62BULpveCT9eFea+hrQcpPjUsrNyG1OGVligwxEAG/x339wTHblcUw==}
+  '@typescript-native-bridge/darwin-arm64@6.0.3-tsgo.7.1.2.bridge.2':
+    resolution: {integrity: sha512-T/dlJRnEklyF/6Em9r9RmS0rrlU3GWvPwb1zCoJwLy3mZysNdCqPwPXlQokGzNP1vvcLRlTDCBtAgEmEWR5qmw==}
     cpu: [arm64]
     os: [darwin]
 
-  '@typescript-native-bridge/darwin-x64@6.0.3-bridge.23.tsgo.7.0.2':
-    resolution: {integrity: sha512-ranZ6K3gwrJzXcsCQq3Qfy18AyQ4bxANjef1QMcVD+Zl2OZiIN7sWRa1UTjhLmq6MzCtSqliKm9xpQByyF/9Cw==}
+  '@typescript-native-bridge/darwin-x64@6.0.3-tsgo.7.1.2.bridge.2':
+    resolution: {integrity: sha512-LPOdqqj4X3V479Pefz+HBmpV26lcIjJP7N4O+WRaFVcTmlyQtJGtTJ6H3UpHKQRt7UhBzmSu0OLWs3r+unvpIg==}
     cpu: [x64]
     os: [darwin]
 
-  '@typescript-native-bridge/linux-arm64@6.0.3-bridge.23.tsgo.7.0.2':
-    resolution: {integrity: sha512-jMkYNFHLeuO66dp4u0ZESeQDdvF+cfvitQdM9bW9+tE74GGASB6j3Mwwvc+BZEbe7x3gRfFBBMTCafMi6kJABQ==}
+  '@typescript-native-bridge/linux-arm64@6.0.3-tsgo.7.1.2.bridge.2':
+    resolution: {integrity: sha512-xH1sKqRxXJTliOuogRskh0YtC6oHmuXmkqVaxQ9RqBcYt4yjH3GdYu5XfeOmGnCvM4uHtWhBPqzU5nuB2lu9Dw==}
     cpu: [arm64]
     os: [linux]
 
-  '@typescript-native-bridge/linux-arm@6.0.3-bridge.23.tsgo.7.0.2':
-    resolution: {integrity: sha512-LceKUS4bfpbw4/mdyikt2W74J6H5CpXO7CW40NMVBl1umLFCA2E4F0rKSLoJVZp7KwAEkjQ+nzv3K5oCzeIMbA==}
+  '@typescript-native-bridge/linux-arm@6.0.3-tsgo.7.1.2.bridge.2':
+    resolution: {integrity: sha512-GwLAuz7XX2I1kgApdi0hxKnIS4jO6oHxhunzymo249bxDQGf6ADJcdlVmXSgjH2SipmPvQamDZb/gacbxSmltg==}
     cpu: [arm]
     os: [linux]
 
-  '@typescript-native-bridge/linux-x64@6.0.3-bridge.23.tsgo.7.0.2':
-    resolution: {integrity: sha512-c+/BQdjx3LtBk5mmWgPsJNfxk8fiMOIdpxMkvBHP3AoQgAMEjNc0P/YaEAeW0XDVmOu3TucHrDJAj2gUrqgHOw==}
+  '@typescript-native-bridge/linux-x64@6.0.3-tsgo.7.1.2.bridge.2':
+    resolution: {integrity: sha512-KhaseL6wTU5mT1PjCVYR5q9OcfOBr6MYVMK1eCbuqhfvQUNCeoOyFNUdp8zTr7KeerTdddH2R6OcZTJlPpb7Hg==}
     cpu: [x64]
     os: [linux]
 
-  '@typescript-native-bridge/win32-arm64@6.0.3-bridge.23.tsgo.7.0.2':
-    resolution: {integrity: sha512-HjemxES84e98c6k/dEtaG1Yxj1BhvosmAWQz6E+uyHxrCuNDZzLr3Lo8THsZXX+vHylTe004Ij7qt0ogcDhFMQ==}
+  '@typescript-native-bridge/win32-arm64@6.0.3-tsgo.7.1.2.bridge.2':
+    resolution: {integrity: sha512-D8GLuPrwHViJUCjpLZ42221CNDSabSwpmzp17sFc15vOrQjSMIzYSyYsax0oTS9zWZzLWB8lHRykY/Ojo5PV8g==}
     cpu: [arm64]
     os: [win32]
 
-  '@typescript-native-bridge/win32-x64@6.0.3-bridge.23.tsgo.7.0.2':
-    resolution: {integrity: sha512-nJA1jviOyUk05IZYKav62wURKUXOWd241DJ9OF2KZZS5ZVj0YOWwF2NULO8HFkVT0N2TTHQHlewbjXCa0NfuGA==}
+  '@typescript-native-bridge/win32-x64@6.0.3-tsgo.7.1.2.bridge.2':
+    resolution: {integrity: sha512-2nc/jDfJcdAECxl57FR4nV27K8/rDqRYfdlcK1fitZQbgsXq5OjMXcKfN35Y0MjTq4NmUgCRSm1hMrq0eECnJw==}
     cpu: [x64]
     os: [win32]
 
   '@ungap/structured-clone@1.4.0':
     resolution: {integrity: sha512-1mEZtMKPM09vDmQt5y7YvmN2+DFTP7Tg0EWXdic8/C6VRnpb33e4ghisCIE3WZjsE2N8mf+QV1Zqh7ZFYLWInQ==}
 
-  '@vitejs/plugin-vue@6.1.1':
-    resolution: {integrity: sha512-ESHe2nVa454xILK3YHLF0NCbtk6CMib3VdxAcGuyis1P6amD5WtTxkPXrQc6s6NtGzqz/Nf9aNA22wJJA8rK7g==}
+  '@vitejs/plugin-vue@6.1.2':
+    resolution: {integrity: sha512-y8jggAgWIHNKA9/L15iEosqYrxIev4pj2akrYMfJ2VSLpLjRSJOakEj36g/QF1pxwN+I68B1PfayJ6kPREBdAA==}
     engines: {node: ^20.19.0 || >=22.12.0}
     peerDependencies:
       vite: ^5.0.0 || ^6.0.0 || ^7.0.0 || ^8.0.0
       vue: ^3.2.25 || ^3.6.0-rc.15
 
-  '@volar/language-core@2.4.33':
-    resolution: {integrity: sha512-L9ca3VBXO/2kmch+W9DZScEPbtRgHMG1bI+ok9an6bRrV3faaLZMO6pv+H65VHkO2DGWXeRMu+06kl6TYrm7DA==}
+  '@volar/language-core@2.4.35':
+    resolution: {integrity: sha512-mhwxnhBiDawIGKqb6jV2fuE51LdkzqKzfztXKhjpN8KmE1foHa7zi5yRGK/lpFXiXXKgIcUdKC/Jp8ze1g9qZw==}
 
-  '@volar/language-service@2.4.33':
-    resolution: {integrity: sha512-efPlcF4VtcrPtj7XhhnNSF0eXfdowo2Kw/vLMD9Hn71dQzaWi/hNsLQ9vChZyMV7dK74jnL2jU9vtD/vkDslBw==}
+  '@volar/language-service@2.4.35':
+    resolution: {integrity: sha512-1fX84XlyaS0FJIf38/Q8MLnaFk3Xcn2EYjwRJvTHpEtRsfY51zJRbmMLbcZARaY3ggsrkBeOJthuOvdylJspwQ==}
     peerDependencies:
       typescript: <7
     peerDependenciesMeta:
       typescript:
         optional: true
 
-  '@volar/source-map@2.4.33':
-    resolution: {integrity: sha512-wyixlrG2LrwZ3SdQSMn5MZV4++j5BjD7Q0gxaHW1I3XBjXfMN5Dvs7vQvaJJu5n6+xFi0ruGyZK5sprlcYzCsw==}
+  '@volar/source-map@2.4.35':
+    resolution: {integrity: sha512-nu5HHN/pgQQfYAi7pKanGHva9Tp/k/uKSsHF5iMM1Z2NZLd6jUrZvqbYqoph7EHn4Tp/IENDDB++gGicyPxXiA==}
 
-  '@volar/typescript@2.4.33':
-    resolution: {integrity: sha512-SIcmP2yg3JHT5E+D1CfXVbC1yZM0l+Hg+KJKPg11Otlh8rjVwZbB3jqCY38l9hA/HacFkdt/6txLGfnewC+dNw==}
+  '@volar/typescript@2.4.35':
+    resolution: {integrity: sha512-vwGTiK/ZEh72+VryIUj7MWJKFmktfsscRGJmLAT9OgymS3v5GSmsv8EkKwypRENed1KVY6VblhiQhSixm2sV1Q==}
     peerDependencies:
       typescript: <7
     peerDependenciesMeta:
       typescript:
         optional: true
 
-  '@vue-macros/common@3.1.4':
-    resolution: {integrity: sha512-/5Fv+6DgIcM9ajY05ZmKBv+LMX1M9A0X+IUwDRVdt67ciw8OV9bvG2r34p3RiEadlsQybjhKPRKNXDC8Bp23cw==}
-    engines: {node: '>=20.19.0'}
-    peerDependencies:
-      vue: ^2.7.0 || ^3.2.25
-    peerDependenciesMeta:
-      vue:
-        optional: true
+  '@vue/compiler-core@3.5.48':
+    resolution: {integrity: sha512-CmXQCSb3UJMwFzkKU1fHj6q/Ab36BsNwfSmeHF1L1DRNVGwkzOhVoIFtNb3oro0E24OoZWKp2mAe/LYi3wPFjg==}
 
-  '@vue/compiler-core@3.5.47':
-    resolution: {integrity: sha512-xbUKXtPx9xM48gdpGatozxMydqwwCxwa3N3HRH2bsDwlwgwVPPAY5Of7Zjn9tRuf1bQi9IrNEUvfriA7xYALhA==}
+  '@vue/compiler-dom@3.5.48':
+    resolution: {integrity: sha512-KDOIgoJuUh6kyFpNLG7My2dqSZqlPetdjT7sFXa5WjVgWK07DlBDK17gqhb7uct/OEaxDJ9+CbQKVFbmDZiGEQ==}
 
-  '@vue/compiler-dom@3.5.47':
-    resolution: {integrity: sha512-FSRyMXkIo+qfYNAUFpPipSvXzsbH7uQ2cIcNIk4/kpcSwoy2osIIrVyuPNG1vW6Anvf6kU8Oib+iYs2hBRoikA==}
+  '@vue/compiler-sfc@3.5.48':
+    resolution: {integrity: sha512-rrjRGfB2DJ46s65ZY7dXjsxaG44inSUEemPYp06WibTFQib8+7lm/eRWuvg5eOT/8+xK/24CFKHg3nihJLvxFQ==}
 
-  '@vue/compiler-sfc@3.5.47':
-    resolution: {integrity: sha512-T2DRi7JtfgcHcrs8Anx3nR04DXmNvyQ63H6zAWCgKSybqZJFlH+U1A6tMwapFrxJLZC7fklLDP8C9BxIuLnHLQ==}
-
-  '@vue/compiler-ssr@3.5.47':
-    resolution: {integrity: sha512-7Ck+2eIkftCCw/07GaGJhPoH5UB2GLmP4XQz5BjyVyuL0CEKw0WQvLVb0iTdhMsSdcvcWfKTC+/Tf/NJGOa27w==}
+  '@vue/compiler-ssr@3.5.48':
+    resolution: {integrity: sha512-rxudMgbXZf8jf0/mUsCtEZd8i/M12aaShdDArimKTMq52saExdGsCR33yt7ylSJHwDFVF3WZp/IGnfRCAMFN1Q==}
 
   '@vue/devtools-api@6.6.4':
     resolution: {integrity: sha512-sGhTPMuXqZ1rVOk32RylztWkfXTRhuS7vgAKv0zjqk8gbsHkJ7xfFf+jbySxt7tWObEJwyKaHMikV/WGDiQm8g==}
@@ -1622,23 +1596,26 @@ packages:
   '@vue/devtools-shared@8.2.1':
     resolution: {integrity: sha512-Fkac7lUdGReh6pVOi3AYPRGe82LQqRmAfThW7RRligOAP0ZA/Z1z9XLHDM9dv34pV2HRc79DK8uKPeG2fLnA/g==}
 
-  '@vue/language-core@3.4.1':
-    resolution: {integrity: sha512-xY85jN20QD7ixRF0vKxm2LsQrD6zNHkP9uQe056lA1hm8JS92prpABJkeBI7NVm28FqlKv+xtvq6zrTMKsVcqw==}
+  '@vue/language-core@3.4.4':
+    resolution: {integrity: sha512-FOsM2fR/K2twyC29ZfMvAf2ldW7w5N+GX7pL7n4oyi9bJDvMC7HKLSBUq8CdKUPtcBnqlS4jC9dD1MPa0oGB2Q==}
 
-  '@vue/reactivity@3.5.47':
-    resolution: {integrity: sha512-6iuspHOyn9yenqhwELQiOeBa+JX3bpLVadwg8cwNkslqcOJZHuSUsbF7EUw92nV4ifKjZzF78EQnLThHwOnfAA==}
+  '@vue/reactivity@3.5.48':
+    resolution: {integrity: sha512-WRxdFLPq8nEx7/jMx69G36OE42K5eTqTYu/2j0Bq+CnaCnMWluWRrFTLCKzu5hVC/tTBwVvAElhR2weLnViY/g==}
 
-  '@vue/runtime-core@3.5.47':
-    resolution: {integrity: sha512-hd5oji/0YlB14d4kLvma8nj9q0ltYuWLS9Oi7IBNdqhNTPNxzmMRi4iRfI6X7I6uf6a7GtD7PZYdGZb/9fvixw==}
+  '@vue/runtime-core@3.5.48':
+    resolution: {integrity: sha512-aYR0CwrCpmObCzv/zAVmXTHGYmwANgobZohLw7AHP8Ixctcm3pIv62P8FgYgn0SiZfqFQeXURYQckf0sBbIyWg==}
 
-  '@vue/runtime-dom@3.5.47':
-    resolution: {integrity: sha512-uESQlsglAWF40lkSuO9Ymto+NCagWP1DbLpZpMvXNCV+AADqxuH5aaxJruy//Yuy0Vt2th/25PYcEawPl3YnBw==}
+  '@vue/runtime-dom@3.5.48':
+    resolution: {integrity: sha512-vypjP3sRZAfzfIjLjeFp2u7qwtQpuQFaML1fuXt6lRuYl5L5ssuJESHLO/nO9i5L5vBr3brf0Cd+7gqImeYu+A==}
 
-  '@vue/server-renderer@3.5.47':
-    resolution: {integrity: sha512-WoHtOIi0msvWk85150TcCEWdKfeEcPO2wo8yQ0lWi1UWiNjiVWi+5ZKYhO4gHe4D5Nb0uBVBzZJOtJfS+JAstA==}
+  '@vue/server-renderer@3.5.48':
+    resolution: {integrity: sha512-8g8cj+B4v4FpusFq9GUSfK4MVEelMAo+0KW1Qb9T4MghAAfl1HL7QkvdsQWHoxcSwpSQrwXiniqJiuifSb9rKg==}
 
   '@vue/shared@3.5.47':
     resolution: {integrity: sha512-MrIBiAoWPEs9NBg2ZElTghaUMDfpVL+Zbogw31saY9vmHXShBncOAUzuYkAVASRWB3AsDhgCcn8L9LDG7Lez2Q==}
+
+  '@vue/shared@3.5.48':
+    resolution: {integrity: sha512-ikUHOOKXU+tw2kbPWqEh++rIOXac/ruO7RCEn+iQV0QrtwZUTdBrfmx+i54QyNXLMx5FKxtXcX8jJolwA1WVgw==}
 
   '@vue/tsconfig@0.9.1':
     resolution: {integrity: sha512-buvjm+9NzLCJL29KY1j1991YYJ5e6275OiK+G4jtmfIb+z4POywbdm0wXusT9adVWqe0xqg70TbI7+mRx4uU9w==}
@@ -1715,18 +1692,6 @@ packages:
     resolution: {integrity: sha512-BNoCY6SXXPQ7gF2opIP4GBE+Xw7U+pHMYKuzjgCN3GwiaIR09UUeKfheyIry77QtrCBlC0KK0q5/TER/tYh3PQ==}
     engines: {node: '>= 0.4'}
 
-  ast-kit@2.2.0:
-    resolution: {integrity: sha512-m1Q/RaVOnTp9JxPX+F+Zn7IcLYMzM8kZofDImfsKZd8MbR+ikdOzTeztStWqfrqIxZnYWryyI9ePm3NGjnZgGw==}
-    engines: {node: '>=20.19.0'}
-
-  ast-kit@3.0.1:
-    resolution: {integrity: sha512-fCGiQvmHghhf858e/SVGh2aUo/FsbtB5qB8bifo6ygHK5OMcGna56FUvS0IrYvo+unYwIi1nCklEh/KUaOKVmg==}
-    engines: {node: ^22.18.0 || >=24.11.0}
-
-  ast-walker-scope@0.10.0:
-    resolution: {integrity: sha512-KzvoxDfXNz2Gm8KYLh47K3qcY3Zza3WKOuh2xoqa7LBu6MDKWAZLovJtU9DuAd/Er+rhQHCRn619lHS5U+qmhw==}
-    engines: {node: ^22.18.0 || >=24.11.0}
-
   astral-regex@2.0.0:
     resolution: {integrity: sha512-Z7tMw1ytTXt5jqMcOP+OQteU1VuNK9Y02uuJtKQ1Sv69jXQKKg5cibLwGJow8yzZP+eAc18EmLGPal0bp36rvQ==}
     engines: {node: '>=8'}
@@ -1752,8 +1717,8 @@ packages:
     resolution: {integrity: sha512-wvUjBtSGN7+7SjNpq/9M2Tg350UZD3q62IFZLbRAR1bSMlCo1ZaeW+BJ+D090e4hIIZLBcTDWe4Mh4jvUDajzQ==}
     engines: {node: '>= 0.4'}
 
-  axios@1.22.0:
-    resolution: {integrity: sha512-lVasoE0YvI6ep7jo1dAsukB7lV6VO7uqQZv03ylIc4g7Y2Vamnl0Fim+EBPgp24gUPgqbDXRAMvynAW4KK119g==}
+  axios@1.23.0:
+    resolution: {integrity: sha512-S/cGPf+AbgUwF3JU0/oGMEcYCKIcO7srHhHN+Y72g1cP/3pk/S0a7jF8plEXjc+d4QxmTshmK3m7tvSYnEYuCQ==}
 
   b4a@1.9.1:
     resolution: {integrity: sha512-wQ4kgHP47WD4hWCOU8O5F+uqRpalCJLHxWmuY8KSjg2TttSIe7UP/MRvXHQi7jiV5B6N0aVWnMEZed0rDYtGdg==}
@@ -1926,12 +1891,8 @@ packages:
     resolution: {integrity: sha512-TQMmc3w+5AxjpL8iIiwebF73dRDF4fBIieAqGn9RGCWaEVwQ6Fb2cGe31Yns0RRIzii5goJ1Y7xbMwo1TxMplw==}
     engines: {node: '>= 20.19.0'}
 
-  chokidar@6.0.1:
-    resolution: {integrity: sha512-DdCUGv60+pqzfkIoaZhg1n+tbyRB7BpSoBgcTX0d+rIVjrOqOC0VjBjkqMN207DzuCyzSpKOS4rqNCTS7VMCpA==}
-    engines: {node: '>= 20.19.0'}
-
-  ckeditor5@49.2.1:
-    resolution: {integrity: sha512-KuB9NwuEbFmGBqy60Hc0Sos+p9uRcybvbWkYM98mNfwGCHOWPBTSvNiPzTc+mAR9dlpJHyzCbwDN72xRpDCgSQ==}
+  ckeditor5@49.3.2:
+    resolution: {integrity: sha512-Qe/4JBacJzGbkZzpbdfDSvjmMH93jmWjzojYxfKTB6LE3BdiEtZ/ROqc8TWHO0zCNqgs16ylB2/VCHZEa5Q9kw==}
 
   cliui@6.0.0:
     resolution: {integrity: sha512-t6wbgtoCXvAzst7QgXxJYqPt0usEfbgQdftEPbLL/cvv6HPE5VgvqCuAIDR0NgU52ds6rFwqrgakNLrHEjCbrQ==}
@@ -2086,8 +2047,8 @@ packages:
   dijkstrajs@1.0.3:
     resolution: {integrity: sha512-qiSlmBq9+BCdCA/L46dw8Uy93mloxsPSbwnm5yrKn2vMPiy8KyAskTF6zuV/j5BMsmOGZDPs7KjU+mjb670kfA==}
 
-  dompurify@3.5.1:
-    resolution: {integrity: sha512-9fRTM0QJhaSDzR2y4Ym59AW3J3wvNIsQrFQmDilCsExEA/Daks2t5UXh75tE38PB7v8S2/3+JP1UT89Zo9YvEg==}
+  dompurify@3.5.2:
+    resolution: {integrity: sha512-RvrJuC66vrhoj+qX7KJCM8b4831WYkav0NakRZhnAT283CIBYTfl87wAkqO6r9OPKJDoaNcMexNQRIDW94azOg==}
 
   dunder-proto@1.0.1:
     resolution: {integrity: sha512-KIN/nDJBQRcXw0MLVhZE9iQHmG68qAVIBg9CqmUYjmQIhgij9U5MFvrqkUL5FbtyyzZuOeOt0zdeRe4UY7ct+A==}
@@ -2104,8 +2065,8 @@ packages:
   electron-to-chromium@1.5.507:
     resolution: {integrity: sha512-uR9fQz2A5gviIOJueAb53QLIG6TnKByiRDREx3qSw1lNNt1shbwkMd6Is4VvZiJMvSadFtIq4GjmvDpp5HaNbw==}
 
-  element-plus@2.14.9:
-    resolution: {integrity: sha512-ugBD9sxCQNLNhqzQLB2xdtkqGAE395pJ/p8ck8wzKS490lAf6OfANOuZN3+n97fFA7DfTgn/8W+p74e9IIMUYQ==}
+  element-plus@2.14.10:
+    resolution: {integrity: sha512-L1a9UR+xlIWt0jnybHZhRAwT3aH8CXl3bl4GjIB0N4UmjZ6oTiQg65XkdnH2TRNAbjShK+gyoQAVqW4/oRikHA==}
     peerDependencies:
       vue: ^3.3.7
 
@@ -2152,8 +2113,8 @@ packages:
     resolution: {integrity: sha512-yPDz7wqpg1/mmHLmS3tcfTfbw5f1eryXvyghYBffGdERwe+mV7ZcWzTR8LR17Kvqt3qfPurjlonmnq3MKXIOXw==}
     engines: {node: '>= 0.4'}
 
-  es-toolkit@1.52.0:
-    resolution: {integrity: sha512-XTNEJQh1tY1ZJVcf6ayP/2n4ZPyaHlW2FWs7xvw5ddPuhUVjLD3olQVQS7kf58JbAB48iL0uL/jerTrjtV3lDA==}
+  es-toolkit@1.54.0:
+    resolution: {integrity: sha512-FJGi3boRWj37yPXkjLxSJnz0NZoDrBZbmWFz1EBu4bi57oeiOubUrucPwm4TEF4z5G4RIfD28utqMrXa/evTNQ==}
 
   escalade@3.2.0:
     resolution: {integrity: sha512-WUj2qlxaQtO4g6Pq5c29GTcWGDyd8itL8zTlipgECz3JesAiiOKotd8JU6otB3PACgG6xkJUyVhboMS+bje/jA==}
@@ -2683,10 +2644,6 @@ packages:
     resolution: {integrity: sha512-++gUqRDEvcnN6Zhqrr+y/CkVEHhlrR96vZn3nZZPYzMcBUyBtTKzB9NadClFIsIVSsu+3i9tfk/erqy9kAmt7Q==}
     engines: {node: '>=14'}
 
-  local-pkg@2.0.0:
-    resolution: {integrity: sha512-xvTNwM27EpU+fkLSpo33Pq/nm8m5zNf0aU/hF4W4ZM9RHQjVZa5KTmmXIzEzVsdI09NOUqj0djHhTv96sUowSQ==}
-    engines: {node: '>=20.19.0'}
-
   locate-path@5.0.0:
     resolution: {integrity: sha512-t7hw9pI+WvuwNJXwk5zVHpyhIqzg2qTlklJOf0mVxGSbe3Fp2VieZcduNYjaLDoy6p9uGpQEGWG87WpMKlNq8g==}
     engines: {node: '>=8'}
@@ -2716,10 +2673,6 @@ packages:
 
   lru-cache@5.1.1:
     resolution: {integrity: sha512-KpNARQA3Iwv+jTA0utUVVbrh+Jlrr1Fv0e56GGzAFOXN7dk/FviaDW8LHmK52DlcH4WP2n6gI8vN1aesBFgo9w==}
-
-  magic-string-ast@1.0.3:
-    resolution: {integrity: sha512-CvkkH1i81zl7mmb94DsRiFeG9V2fR2JeuK8yDgS8oiZSFa++wWLEgZ5ufEOyLHbvSbD1gTRKv9NdX69Rnvr9JA==}
-    engines: {node: '>=20.19.0'}
 
   magic-string@0.30.21:
     resolution: {integrity: sha512-vd2F4YUyEXKGcLHoq+TEyCjxueSeHnFxyyjNp80yg0XV4vUhnDer/lvvlqM/arB5bXQN5K2/3oinyCRyx8T2CQ==}
@@ -2892,10 +2845,6 @@ packages:
   muggle-string@0.4.1:
     resolution: {integrity: sha512-VNTrAak/KhO2i8dqqnqnAHOa3cYBwXEZe9h+D5h/1ZqFSTEFHdM65lR7RoIqq3tBBYavsOXV84NoHXZ0AkPyqQ==}
 
-  muggle-string@1.0.6:
-    resolution: {integrity: sha512-kB/+YLCZXJP3ippQ1c3NG376og/Qz+pfojyYHKFQYf+2b43HJwGDy9tEY3HQfeAcrwqiuYg/Oe1ICQeNSviDTw==}
-    engines: {node: '>=12'}
-
   nanoid@3.3.20:
     resolution: {integrity: sha512-uKdg2G3GNCKQn9byYOpxbGqrT2fGO5KRt5J/8b3pok8rT6qxGWF6hxMyJiEYtAf+FVyYuD9hRaDqX5uPFYJ4ZQ==}
     engines: {node: ^10 || ^12 || ^13.7 || ^14 || >=15.0.1}
@@ -3005,8 +2954,8 @@ packages:
     resolution: {integrity: sha512-qcJu88Q2IWqJsDD529JKMdwGm/dvInW4HvQnRwiH9JtihJvzGOscDtHE3x1pBKeUOTysQ8kVmLnJ2kJu7yhcGA==}
     engines: {node: '>=12'}
 
-  pinia@4.1.0:
-    resolution: {integrity: sha512-+5/HMuVjYQfKlCD5xQ7zfXn1xUzYFEa7pd0DQK5SaMfZCaFRTHlaH/c02N1FoGOdlzSiwf5EOPgJx//1QDw6gw==}
+  pinia@4.1.1:
+    resolution: {integrity: sha512-ChgJwWN8iY/HDE2RISf+DXwmmjGhi9D6r6H5hcoesQmqoQQO34ufiwUN0kNT6NGM0DlQMlPdVWo+wnbTQG+Z/A==}
     peerDependencies:
       '@vue/devtools-api': ^8.2.1
       typescript: '>=5.6.0'
@@ -3021,13 +2970,13 @@ packages:
   pkg-types@2.4.0:
     resolution: {integrity: sha512-07Fys7iVx0X6TcviMOgogM1Lk33ZyqOezMnU79S+kffWqwolG/5W9V8EgQSeYCIfFTYVgssRbnH630Oa2+soBA==}
 
-  playwright-core@1.66.0:
-    resolution: {integrity: sha512-VjAtmvoI0E5oNYeas7l4sVNybr2Q0fW67YLQGdXQgYvG4YV2DivtSDRaKnVuJuRYhqE6lBs/Mbq7B0FELupSjA==}
+  playwright-core@1.66.1:
+    resolution: {integrity: sha512-lP5efAl+gYWinAxY57w9Nmrx84KG5xTxwNkMp+wygEFVXHLLjSIoVqRqW0DgJlLcTdr4qOKjyiyMb3tLHxJBAg==}
     engines: {node: '>=20'}
     hasBin: true
 
-  playwright@1.66.0:
-    resolution: {integrity: sha512-GG19jftmeefQi14e+ovv4xQP+ZSZubqV7ZMcszvP27vE9Ke2SX/RlwmToHvq+IWCTZnidHuEWgdG3j8tqgwTfg==}
+  playwright@1.66.1:
+    resolution: {integrity: sha512-dc9JMi1mUPTn0lNKkxLZQBFbFV3pU2xJjjCKx6mNi20ipII36WjWGsf+Yh/J7HrL5dxl4QtR3G892K/FLabMPw==}
     engines: {node: '>=20'}
     hasBin: true
 
@@ -3076,9 +3025,6 @@ packages:
 
   quansync@0.2.11:
     resolution: {integrity: sha512-AifT7QEbW9Nri4tAwR5M/uzpBuqfZf+zwaEM/QkzEjj7NBuFD2rBuy0K3dE+8wltbezDV7JMA0WfnCPYRSYbXA==}
-
-  quansync@1.0.0:
-    resolution: {integrity: sha512-5xZacEEufv3HSTPQuchrvV6soaiACMFnq1H8wkVioctoH3TRha9Sz66lOxRwPK/qZj7HPiSveih9yAyh98gvqA==}
 
   raf@3.4.1:
     resolution: {integrity: sha512-Sq4CW4QhwOHE8ucn6J34MqtZCeWFP2aQSmrlroYgqAV1PjStIhJXxYuTgUIfkEk7zTLjmIjLmU5q+fbD1NnOJA==}
@@ -3180,8 +3126,8 @@ packages:
     engines: {node: 20 || >=22}
     hasBin: true
 
-  rolldown@1.4.0:
-    resolution: {integrity: sha512-Ta8smLdthVphb6Zmlyv4YisqDiIYDEbBq1YredOKKeZ2BiA20iQNdXH2Ox6k8y0g+sqH3JOu46rvnaU2MmO8nQ==}
+  rolldown@1.6.0:
+    resolution: {integrity: sha512-H0C5vEUKNnSf+RE2ZAx4VHMOX8taWVXwTaQTXVvluKxJyew/IBeyK+WzAIobk4CkV7RGkxb43SVnggpsk4O3MQ==}
     engines: {node: ^20.19.0 || >=22.12.0}
     hasBin: true
 
@@ -3451,8 +3397,8 @@ packages:
     resolution: {integrity: sha512-phPGCwqr2+Qo0fwniCE8e4pKnGu/yFb5nD5Y8bf0EEeiI5GklnACYA9GFy/DrAeRrKHXvHn+1SUsOWgJp6RO+g==}
     engines: {node: '>= 0.4'}
 
-  typescript-native-bridge@6.0.3-bridge.23.tsgo.7.0.2:
-    resolution: {integrity: sha512-xd7YbXtl9CT3OlEUJHjcnuVIwEIRmEMRRek0prB5X26u/dbwM2DPOZ6dRq2vFp+lYmeBZfNm0s9UlVq5tYs5Dw==}
+  typescript-native-bridge@6.0.3-tsgo.7.1.2.bridge.2:
+    resolution: {integrity: sha512-d45SgZ80946vo3kisTNBTB6vylMGKTgT4COz+6aAf7spyRYFYpktNEm8nzOJJp8uDhCto7gkWebJnoGVTIX9ww==}
     engines: {node: '>=20.19'}
     hasBin: true
 
@@ -3626,8 +3572,8 @@ packages:
       '@vite-pwa/assets-generator':
         optional: true
 
-  vite@8.4.3:
-    resolution: {integrity: sha512-mnTcDbQ162pSk9n/6RODI/jK0pz5CbqL23sIqwq6QUB3yseRLQZQX0lzrKP73vccwiE0aKCcI/WDQVX2dlp2Yg==}
+  vite@8.4.6:
+    resolution: {integrity: sha512-b1z0zEJbkB03Zew5iB1JBhEDjfukt/W8pSMyfe+nkXt6H5Etws8QMNrupnu2+sbvy8zwHmW7He47DrYXSgpdAw==}
     engines: {node: ^20.19.0 || >=22.12.0}
     hasBin: true
     peerDependencies:
@@ -3688,20 +3634,20 @@ packages:
   vue-component-type-helpers@3.4.1:
     resolution: {integrity: sha512-kQnhP/qB9F6tWk3vzGXXXYFBbLSDn8KGM+V1TkxzCPJCdcXyArxKUpcJwFoUDUzJ6fnBoXlcxX+RYPeNupQeBg==}
 
-  vue-i18n@11.5.0:
-    resolution: {integrity: sha512-54oie/dLwea8jX4Ojl9FyMsaW5/E9Mp4OcdXZhLemlLOdD1Min7N71HpR8reH3vklSsC5eZ3EZdLUdmK1GtVXQ==}
+  vue-i18n@11.6.0:
+    resolution: {integrity: sha512-iTzg0Wzy1GNCY4uW0IgmsKGx/qzsHrFbQalo2pLGZ9b8IQLftIhiOJRfEP5Q3jSsmvwfNKoB7VHlQMZnkP6ZXg==}
     engines: {node: '>= 22'}
     peerDependencies:
       vue: ^3.0.0
 
-  vue-router@5.7.1:
-    resolution: {integrity: sha512-D1kuSYLISxtBVeS+DZUqImvmuNHJdzI8vUCvfbKb5OhzHxmthYyM8ETDTMoHNhKUukUuNlY14nezAsJcDRAnyA==}
+  vue-router@5.7.7:
+    resolution: {integrity: sha512-x6Cb/b9aNQo+oU+YgFuHh1rr5ahll9zvoC0WJH85KKo3Uxkce/bY0c1+NdO9vYEBVM3oX+MZ3QEJ49F4xMsZKg==}
     peerDependencies:
       '@pinia/colada': ^2.0.2
-      '@vue/compiler-sfc': ^3.5.34 || ^3.6.0-0 || ^4.0.0
+      '@vue/compiler-sfc': ^3.5.34 || ^3.6.0-0 || ^4.0.0-0
       pinia: ^3.0.4 || ^4.0.2
       vite: ^7.3.0 || ^8.0.0
-      vue: ^3.5.34 || ^3.6.0-0 || ^4.0.0
+      vue: ^3.5.34 || ^3.6.0-0 || ^4.0.0-0
     peerDependenciesMeta:
       '@pinia/colada':
         optional: true
@@ -3712,14 +3658,14 @@ packages:
       vite:
         optional: true
 
-  vue-tsc@3.4.1:
-    resolution: {integrity: sha512-0ACJCrew8n0/eEMGcLNlBii7rBfQ4DK8l0SnNtA7PC9M91rCkRw9daYBkakAShJwOMhJPxOa6dgKA+m6qtIzsQ==}
+  vue-tsc@3.4.4:
+    resolution: {integrity: sha512-30Igwsx8RSOw2/KgDFWRr4wOtcJUXukRzlB8VTLrdNqObCcsFpI/mFs7/0K08YB4L+qe7FugeRKzUEKJIMKojg==}
     hasBin: true
     peerDependencies:
       typescript: '>=5.0.0'
 
-  vue@3.5.47:
-    resolution: {integrity: sha512-eb2WX28Y895u9wSVVDXr5pvipHb3U8wSvYqoT5UUqG5idmNjT169BDnhigOfkEP+zI6nDVnhHqZgrERpJ90M0w==}
+  vue@3.5.48:
+    resolution: {integrity: sha512-gKZNTRN5XnjUZsCxzP8FmJPh2CjeyQhigwnmCFugna0DrXhPFm6MQJvq2VBaE5sFcargITTOkpExdhUXzn6SOQ==}
     peerDependencies:
       typescript: '*'
     peerDependenciesMeta:
@@ -4002,11 +3948,7 @@ snapshots:
 
   '@babel/helper-string-parser@7.29.17': {}
 
-  '@babel/helper-string-parser@8.1.5': {}
-
   '@babel/helper-validator-identifier@7.29.17': {}
-
-  '@babel/helper-validator-identifier@8.1.5': {}
 
   '@babel/helper-validator-option@7.29.17': {}
 
@@ -4026,10 +3968,6 @@ snapshots:
   '@babel/parser@7.29.19':
     dependencies:
       '@babel/types': 7.29.18
-
-  '@babel/parser@8.1.7':
-    dependencies:
-      '@babel/types': 8.1.6
 
   '@babel/plugin-bugfix-firefox-class-in-computed-class-key@7.29.17(@babel/core@7.29.19)':
     dependencies:
@@ -4539,29 +4477,24 @@ snapshots:
       '@babel/helper-string-parser': 7.29.17
       '@babel/helper-validator-identifier': 7.29.17
 
-  '@babel/types@8.1.6':
+  '@capacitor/android@9.2.1(@capacitor/core@9.2.1)':
     dependencies:
-      '@babel/helper-string-parser': 8.1.5
-      '@babel/helper-validator-identifier': 8.1.5
+      '@capacitor/core': 9.2.1
 
-  '@capacitor/android@9.2.0(@capacitor/core@9.2.0)':
+  '@capacitor/app@9.0.3(@capacitor/core@9.2.1)':
     dependencies:
-      '@capacitor/core': 9.2.0
+      '@capacitor/core': 9.2.1
 
-  '@capacitor/app@9.0.2(@capacitor/core@9.2.0)':
+  '@capacitor/barcode-scanner@4.1.0(@capacitor/core@9.2.1)':
     dependencies:
-      '@capacitor/core': 9.2.0
-
-  '@capacitor/barcode-scanner@4.0.1(@capacitor/core@9.2.0)':
-    dependencies:
-      '@capacitor/core': 9.2.0
+      '@capacitor/core': 9.2.1
       html5-qrcode: 2.3.8
 
-  '@capacitor/browser@9.0.2(@capacitor/core@9.2.0)':
+  '@capacitor/browser@9.0.3(@capacitor/core@9.2.1)':
     dependencies:
-      '@capacitor/core': 9.2.0
+      '@capacitor/core': 9.2.1
 
-  '@capacitor/cli@9.2.0':
+  '@capacitor/cli@9.2.1':
     dependencies:
       '@ionic/cli-framework-output': 2.2.8
       '@ionic/utils-subprocess': 3.0.1
@@ -4585,367 +4518,367 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  '@capacitor/core@9.2.0':
+  '@capacitor/core@9.2.1':
     dependencies:
       tslib: 2.9.1
 
-  '@capacitor/geolocation@9.0.0(@capacitor/core@9.2.0)':
+  '@capacitor/geolocation@9.0.1(@capacitor/core@9.2.1)':
     dependencies:
-      '@capacitor/core': 9.2.0
+      '@capacitor/core': 9.2.1
       '@capacitor/synapse': 1.0.4
 
-  '@capacitor/ios@9.2.0(@capacitor/core@9.2.0)':
+  '@capacitor/ios@9.2.1(@capacitor/core@9.2.1)':
     dependencies:
-      '@capacitor/core': 9.2.0
+      '@capacitor/core': 9.2.1
 
   '@capacitor/synapse@1.0.4': {}
 
-  '@capgo/capacitor-updater@9.1.2(@capacitor/core@9.2.0)':
+  '@capgo/capacitor-updater@9.1.9(@capacitor/core@9.2.1)':
     dependencies:
-      '@capacitor/core': 9.2.0
+      '@capacitor/core': 9.2.1
 
-  '@ckeditor/ckeditor5-adapter-ckfinder@49.2.1':
+  '@ckeditor/ckeditor5-adapter-ckfinder@49.3.2':
     dependencies:
-      '@ckeditor/ckeditor5-core': 49.2.1
-      '@ckeditor/ckeditor5-upload': 49.2.1
-      '@ckeditor/ckeditor5-utils': 49.2.1
+      '@ckeditor/ckeditor5-core': 49.3.2
+      '@ckeditor/ckeditor5-upload': 49.3.2
+      '@ckeditor/ckeditor5-utils': 49.3.2
 
-  '@ckeditor/ckeditor5-alignment@49.2.1':
+  '@ckeditor/ckeditor5-alignment@49.3.2':
     dependencies:
-      '@ckeditor/ckeditor5-core': 49.2.1
-      '@ckeditor/ckeditor5-engine': 49.2.1
-      '@ckeditor/ckeditor5-icons': 49.2.1
-      '@ckeditor/ckeditor5-ui': 49.2.1
-      '@ckeditor/ckeditor5-utils': 49.2.1
+      '@ckeditor/ckeditor5-core': 49.3.2
+      '@ckeditor/ckeditor5-engine': 49.3.2
+      '@ckeditor/ckeditor5-icons': 49.3.2
+      '@ckeditor/ckeditor5-ui': 49.3.2
+      '@ckeditor/ckeditor5-utils': 49.3.2
 
-  '@ckeditor/ckeditor5-autoformat@49.2.1':
+  '@ckeditor/ckeditor5-autoformat@49.3.2':
     dependencies:
-      '@ckeditor/ckeditor5-core': 49.2.1
-      '@ckeditor/ckeditor5-engine': 49.2.1
-      '@ckeditor/ckeditor5-heading': 49.2.1
-      '@ckeditor/ckeditor5-typing': 49.2.1
-      '@ckeditor/ckeditor5-utils': 49.2.1
+      '@ckeditor/ckeditor5-core': 49.3.2
+      '@ckeditor/ckeditor5-engine': 49.3.2
+      '@ckeditor/ckeditor5-heading': 49.3.2
+      '@ckeditor/ckeditor5-typing': 49.3.2
+      '@ckeditor/ckeditor5-utils': 49.3.2
 
-  '@ckeditor/ckeditor5-autosave@49.2.1':
+  '@ckeditor/ckeditor5-autosave@49.3.2':
     dependencies:
-      '@ckeditor/ckeditor5-core': 49.2.1
-      '@ckeditor/ckeditor5-engine': 49.2.1
-      '@ckeditor/ckeditor5-utils': 49.2.1
-      es-toolkit: 1.52.0
+      '@ckeditor/ckeditor5-core': 49.3.2
+      '@ckeditor/ckeditor5-engine': 49.3.2
+      '@ckeditor/ckeditor5-utils': 49.3.2
+      es-toolkit: 1.54.0
 
-  '@ckeditor/ckeditor5-basic-styles@49.2.1':
+  '@ckeditor/ckeditor5-basic-styles@49.3.2':
     dependencies:
-      '@ckeditor/ckeditor5-core': 49.2.1
-      '@ckeditor/ckeditor5-engine': 49.2.1
-      '@ckeditor/ckeditor5-icons': 49.2.1
-      '@ckeditor/ckeditor5-typing': 49.2.1
-      '@ckeditor/ckeditor5-ui': 49.2.1
-      '@ckeditor/ckeditor5-utils': 49.2.1
+      '@ckeditor/ckeditor5-core': 49.3.2
+      '@ckeditor/ckeditor5-engine': 49.3.2
+      '@ckeditor/ckeditor5-icons': 49.3.2
+      '@ckeditor/ckeditor5-typing': 49.3.2
+      '@ckeditor/ckeditor5-ui': 49.3.2
+      '@ckeditor/ckeditor5-utils': 49.3.2
 
-  '@ckeditor/ckeditor5-block-quote@49.2.1':
+  '@ckeditor/ckeditor5-block-quote@49.3.2':
     dependencies:
-      '@ckeditor/ckeditor5-core': 49.2.1
-      '@ckeditor/ckeditor5-engine': 49.2.1
-      '@ckeditor/ckeditor5-enter': 49.2.1
-      '@ckeditor/ckeditor5-icons': 49.2.1
-      '@ckeditor/ckeditor5-typing': 49.2.1
-      '@ckeditor/ckeditor5-ui': 49.2.1
-      '@ckeditor/ckeditor5-utils': 49.2.1
+      '@ckeditor/ckeditor5-core': 49.3.2
+      '@ckeditor/ckeditor5-engine': 49.3.2
+      '@ckeditor/ckeditor5-enter': 49.3.2
+      '@ckeditor/ckeditor5-icons': 49.3.2
+      '@ckeditor/ckeditor5-typing': 49.3.2
+      '@ckeditor/ckeditor5-ui': 49.3.2
+      '@ckeditor/ckeditor5-utils': 49.3.2
 
-  '@ckeditor/ckeditor5-bookmark@49.2.1':
+  '@ckeditor/ckeditor5-bookmark@49.3.2':
     dependencies:
-      '@ckeditor/ckeditor5-core': 49.2.1
-      '@ckeditor/ckeditor5-engine': 49.2.1
-      '@ckeditor/ckeditor5-icons': 49.2.1
-      '@ckeditor/ckeditor5-link': 49.2.1
-      '@ckeditor/ckeditor5-typing': 49.2.1
-      '@ckeditor/ckeditor5-ui': 49.2.1
-      '@ckeditor/ckeditor5-utils': 49.2.1
-      '@ckeditor/ckeditor5-widget': 49.2.1
+      '@ckeditor/ckeditor5-core': 49.3.2
+      '@ckeditor/ckeditor5-engine': 49.3.2
+      '@ckeditor/ckeditor5-icons': 49.3.2
+      '@ckeditor/ckeditor5-link': 49.3.2
+      '@ckeditor/ckeditor5-typing': 49.3.2
+      '@ckeditor/ckeditor5-ui': 49.3.2
+      '@ckeditor/ckeditor5-utils': 49.3.2
+      '@ckeditor/ckeditor5-widget': 49.3.2
 
-  '@ckeditor/ckeditor5-ckbox@49.2.1':
+  '@ckeditor/ckeditor5-ckbox@49.3.2':
     dependencies:
-      '@ckeditor/ckeditor5-cloud-services': 49.2.1
-      '@ckeditor/ckeditor5-core': 49.2.1
-      '@ckeditor/ckeditor5-engine': 49.2.1
-      '@ckeditor/ckeditor5-icons': 49.2.1
-      '@ckeditor/ckeditor5-image': 49.2.1
-      '@ckeditor/ckeditor5-link': 49.2.1
-      '@ckeditor/ckeditor5-ui': 49.2.1
-      '@ckeditor/ckeditor5-upload': 49.2.1
-      '@ckeditor/ckeditor5-utils': 49.2.1
+      '@ckeditor/ckeditor5-cloud-services': 49.3.2
+      '@ckeditor/ckeditor5-core': 49.3.2
+      '@ckeditor/ckeditor5-engine': 49.3.2
+      '@ckeditor/ckeditor5-icons': 49.3.2
+      '@ckeditor/ckeditor5-image': 49.3.2
+      '@ckeditor/ckeditor5-link': 49.3.2
+      '@ckeditor/ckeditor5-ui': 49.3.2
+      '@ckeditor/ckeditor5-upload': 49.3.2
+      '@ckeditor/ckeditor5-utils': 49.3.2
       blurhash: 2.0.5
-      es-toolkit: 1.52.0
+      es-toolkit: 1.54.0
 
-  '@ckeditor/ckeditor5-ckfinder@49.2.1':
+  '@ckeditor/ckeditor5-ckfinder@49.3.2':
     dependencies:
-      '@ckeditor/ckeditor5-adapter-ckfinder': 49.2.1
-      '@ckeditor/ckeditor5-core': 49.2.1
-      '@ckeditor/ckeditor5-icons': 49.2.1
-      '@ckeditor/ckeditor5-image': 49.2.1
-      '@ckeditor/ckeditor5-link': 49.2.1
-      '@ckeditor/ckeditor5-ui': 49.2.1
-      '@ckeditor/ckeditor5-utils': 49.2.1
+      '@ckeditor/ckeditor5-adapter-ckfinder': 49.3.2
+      '@ckeditor/ckeditor5-core': 49.3.2
+      '@ckeditor/ckeditor5-icons': 49.3.2
+      '@ckeditor/ckeditor5-image': 49.3.2
+      '@ckeditor/ckeditor5-link': 49.3.2
+      '@ckeditor/ckeditor5-ui': 49.3.2
+      '@ckeditor/ckeditor5-utils': 49.3.2
 
-  '@ckeditor/ckeditor5-clipboard@49.2.1':
+  '@ckeditor/ckeditor5-clipboard@49.3.2':
     dependencies:
-      '@ckeditor/ckeditor5-core': 49.2.1
-      '@ckeditor/ckeditor5-engine': 49.2.1
-      '@ckeditor/ckeditor5-ui': 49.2.1
-      '@ckeditor/ckeditor5-utils': 49.2.1
-      '@ckeditor/ckeditor5-widget': 49.2.1
-      es-toolkit: 1.52.0
+      '@ckeditor/ckeditor5-core': 49.3.2
+      '@ckeditor/ckeditor5-engine': 49.3.2
+      '@ckeditor/ckeditor5-ui': 49.3.2
+      '@ckeditor/ckeditor5-utils': 49.3.2
+      '@ckeditor/ckeditor5-widget': 49.3.2
+      es-toolkit: 1.54.0
 
-  '@ckeditor/ckeditor5-cloud-services@49.2.1':
+  '@ckeditor/ckeditor5-cloud-services@49.3.2':
     dependencies:
-      '@ckeditor/ckeditor5-core': 49.2.1
-      '@ckeditor/ckeditor5-upload': 49.2.1
-      '@ckeditor/ckeditor5-utils': 49.2.1
+      '@ckeditor/ckeditor5-core': 49.3.2
+      '@ckeditor/ckeditor5-upload': 49.3.2
+      '@ckeditor/ckeditor5-utils': 49.3.2
 
-  '@ckeditor/ckeditor5-code-block@49.2.1':
+  '@ckeditor/ckeditor5-code-block@49.3.2':
     dependencies:
-      '@ckeditor/ckeditor5-clipboard': 49.2.1
-      '@ckeditor/ckeditor5-core': 49.2.1
-      '@ckeditor/ckeditor5-engine': 49.2.1
-      '@ckeditor/ckeditor5-enter': 49.2.1
-      '@ckeditor/ckeditor5-icons': 49.2.1
-      '@ckeditor/ckeditor5-ui': 49.2.1
-      '@ckeditor/ckeditor5-utils': 49.2.1
+      '@ckeditor/ckeditor5-clipboard': 49.3.2
+      '@ckeditor/ckeditor5-core': 49.3.2
+      '@ckeditor/ckeditor5-engine': 49.3.2
+      '@ckeditor/ckeditor5-enter': 49.3.2
+      '@ckeditor/ckeditor5-icons': 49.3.2
+      '@ckeditor/ckeditor5-ui': 49.3.2
+      '@ckeditor/ckeditor5-utils': 49.3.2
 
-  '@ckeditor/ckeditor5-core@49.2.1':
+  '@ckeditor/ckeditor5-core@49.3.2':
     dependencies:
-      '@ckeditor/ckeditor5-engine': 49.2.1
-      '@ckeditor/ckeditor5-ui': 49.2.1
-      '@ckeditor/ckeditor5-utils': 49.2.1
-      es-toolkit: 1.52.0
+      '@ckeditor/ckeditor5-engine': 49.3.2
+      '@ckeditor/ckeditor5-ui': 49.3.2
+      '@ckeditor/ckeditor5-utils': 49.3.2
+      es-toolkit: 1.54.0
 
-  '@ckeditor/ckeditor5-easy-image@49.2.1':
+  '@ckeditor/ckeditor5-easy-image@49.3.2':
     dependencies:
-      '@ckeditor/ckeditor5-cloud-services': 49.2.1
-      '@ckeditor/ckeditor5-core': 49.2.1
-      '@ckeditor/ckeditor5-image': 49.2.1
-      '@ckeditor/ckeditor5-upload': 49.2.1
-      '@ckeditor/ckeditor5-utils': 49.2.1
+      '@ckeditor/ckeditor5-cloud-services': 49.3.2
+      '@ckeditor/ckeditor5-core': 49.3.2
+      '@ckeditor/ckeditor5-image': 49.3.2
+      '@ckeditor/ckeditor5-upload': 49.3.2
+      '@ckeditor/ckeditor5-utils': 49.3.2
 
-  '@ckeditor/ckeditor5-editor-balloon@49.2.1':
+  '@ckeditor/ckeditor5-editor-balloon@49.3.2':
     dependencies:
-      '@ckeditor/ckeditor5-core': 49.2.1
-      '@ckeditor/ckeditor5-engine': 49.2.1
-      '@ckeditor/ckeditor5-ui': 49.2.1
-      '@ckeditor/ckeditor5-utils': 49.2.1
-      es-toolkit: 1.52.0
+      '@ckeditor/ckeditor5-core': 49.3.2
+      '@ckeditor/ckeditor5-engine': 49.3.2
+      '@ckeditor/ckeditor5-ui': 49.3.2
+      '@ckeditor/ckeditor5-utils': 49.3.2
+      es-toolkit: 1.54.0
 
-  '@ckeditor/ckeditor5-editor-classic@49.2.1':
+  '@ckeditor/ckeditor5-editor-classic@49.3.2':
     dependencies:
-      '@ckeditor/ckeditor5-core': 49.2.1
-      '@ckeditor/ckeditor5-engine': 49.2.1
-      '@ckeditor/ckeditor5-ui': 49.2.1
-      '@ckeditor/ckeditor5-utils': 49.2.1
-      es-toolkit: 1.52.0
+      '@ckeditor/ckeditor5-core': 49.3.2
+      '@ckeditor/ckeditor5-engine': 49.3.2
+      '@ckeditor/ckeditor5-ui': 49.3.2
+      '@ckeditor/ckeditor5-utils': 49.3.2
+      es-toolkit: 1.54.0
 
-  '@ckeditor/ckeditor5-editor-decoupled@49.2.1':
+  '@ckeditor/ckeditor5-editor-decoupled@49.3.2':
     dependencies:
-      '@ckeditor/ckeditor5-core': 49.2.1
-      '@ckeditor/ckeditor5-engine': 49.2.1
-      '@ckeditor/ckeditor5-ui': 49.2.1
-      '@ckeditor/ckeditor5-utils': 49.2.1
-      es-toolkit: 1.52.0
+      '@ckeditor/ckeditor5-core': 49.3.2
+      '@ckeditor/ckeditor5-engine': 49.3.2
+      '@ckeditor/ckeditor5-ui': 49.3.2
+      '@ckeditor/ckeditor5-utils': 49.3.2
+      es-toolkit: 1.54.0
 
-  '@ckeditor/ckeditor5-editor-inline@49.2.1':
+  '@ckeditor/ckeditor5-editor-inline@49.3.2':
     dependencies:
-      '@ckeditor/ckeditor5-core': 49.2.1
-      '@ckeditor/ckeditor5-engine': 49.2.1
-      '@ckeditor/ckeditor5-ui': 49.2.1
-      '@ckeditor/ckeditor5-utils': 49.2.1
-      es-toolkit: 1.52.0
+      '@ckeditor/ckeditor5-core': 49.3.2
+      '@ckeditor/ckeditor5-engine': 49.3.2
+      '@ckeditor/ckeditor5-ui': 49.3.2
+      '@ckeditor/ckeditor5-utils': 49.3.2
+      es-toolkit: 1.54.0
 
-  '@ckeditor/ckeditor5-editor-multi-root@49.2.1':
+  '@ckeditor/ckeditor5-editor-multi-root@49.3.2':
     dependencies:
-      '@ckeditor/ckeditor5-core': 49.2.1
-      '@ckeditor/ckeditor5-engine': 49.2.1
-      '@ckeditor/ckeditor5-ui': 49.2.1
-      '@ckeditor/ckeditor5-utils': 49.2.1
-      es-toolkit: 1.52.0
+      '@ckeditor/ckeditor5-core': 49.3.2
+      '@ckeditor/ckeditor5-engine': 49.3.2
+      '@ckeditor/ckeditor5-ui': 49.3.2
+      '@ckeditor/ckeditor5-utils': 49.3.2
+      es-toolkit: 1.54.0
 
-  '@ckeditor/ckeditor5-emoji@49.2.1':
+  '@ckeditor/ckeditor5-emoji@49.3.2':
     dependencies:
-      '@ckeditor/ckeditor5-core': 49.2.1
-      '@ckeditor/ckeditor5-icons': 49.2.1
-      '@ckeditor/ckeditor5-mention': 49.2.1
-      '@ckeditor/ckeditor5-typing': 49.2.1
-      '@ckeditor/ckeditor5-ui': 49.2.1
-      '@ckeditor/ckeditor5-utils': 49.2.1
-      es-toolkit: 1.52.0
+      '@ckeditor/ckeditor5-core': 49.3.2
+      '@ckeditor/ckeditor5-icons': 49.3.2
+      '@ckeditor/ckeditor5-mention': 49.3.2
+      '@ckeditor/ckeditor5-typing': 49.3.2
+      '@ckeditor/ckeditor5-ui': 49.3.2
+      '@ckeditor/ckeditor5-utils': 49.3.2
+      es-toolkit: 1.54.0
       fuzzysort: 3.1.0
 
-  '@ckeditor/ckeditor5-engine@49.2.1':
+  '@ckeditor/ckeditor5-engine@49.3.2':
     dependencies:
-      '@ckeditor/ckeditor5-utils': 49.2.1
-      es-toolkit: 1.52.0
+      '@ckeditor/ckeditor5-utils': 49.3.2
+      es-toolkit: 1.54.0
 
-  '@ckeditor/ckeditor5-enter@49.2.1':
+  '@ckeditor/ckeditor5-enter@49.3.2':
     dependencies:
-      '@ckeditor/ckeditor5-core': 49.2.1
-      '@ckeditor/ckeditor5-engine': 49.2.1
-      '@ckeditor/ckeditor5-utils': 49.2.1
+      '@ckeditor/ckeditor5-core': 49.3.2
+      '@ckeditor/ckeditor5-engine': 49.3.2
+      '@ckeditor/ckeditor5-utils': 49.3.2
 
-  '@ckeditor/ckeditor5-essentials@49.2.1':
+  '@ckeditor/ckeditor5-essentials@49.3.2':
     dependencies:
-      '@ckeditor/ckeditor5-clipboard': 49.2.1
-      '@ckeditor/ckeditor5-core': 49.2.1
-      '@ckeditor/ckeditor5-enter': 49.2.1
-      '@ckeditor/ckeditor5-select-all': 49.2.1
-      '@ckeditor/ckeditor5-typing': 49.2.1
-      '@ckeditor/ckeditor5-ui': 49.2.1
-      '@ckeditor/ckeditor5-undo': 49.2.1
+      '@ckeditor/ckeditor5-clipboard': 49.3.2
+      '@ckeditor/ckeditor5-core': 49.3.2
+      '@ckeditor/ckeditor5-enter': 49.3.2
+      '@ckeditor/ckeditor5-select-all': 49.3.2
+      '@ckeditor/ckeditor5-typing': 49.3.2
+      '@ckeditor/ckeditor5-ui': 49.3.2
+      '@ckeditor/ckeditor5-undo': 49.3.2
 
-  '@ckeditor/ckeditor5-find-and-replace@49.2.1':
+  '@ckeditor/ckeditor5-find-and-replace@49.3.2':
     dependencies:
-      '@ckeditor/ckeditor5-core': 49.2.1
-      '@ckeditor/ckeditor5-engine': 49.2.1
-      '@ckeditor/ckeditor5-icons': 49.2.1
-      '@ckeditor/ckeditor5-ui': 49.2.1
-      '@ckeditor/ckeditor5-utils': 49.2.1
-      es-toolkit: 1.52.0
+      '@ckeditor/ckeditor5-core': 49.3.2
+      '@ckeditor/ckeditor5-engine': 49.3.2
+      '@ckeditor/ckeditor5-icons': 49.3.2
+      '@ckeditor/ckeditor5-ui': 49.3.2
+      '@ckeditor/ckeditor5-utils': 49.3.2
+      es-toolkit: 1.54.0
 
-  '@ckeditor/ckeditor5-font@49.2.1':
+  '@ckeditor/ckeditor5-font@49.3.2':
     dependencies:
-      '@ckeditor/ckeditor5-core': 49.2.1
-      '@ckeditor/ckeditor5-engine': 49.2.1
-      '@ckeditor/ckeditor5-icons': 49.2.1
-      '@ckeditor/ckeditor5-ui': 49.2.1
-      '@ckeditor/ckeditor5-utils': 49.2.1
+      '@ckeditor/ckeditor5-core': 49.3.2
+      '@ckeditor/ckeditor5-engine': 49.3.2
+      '@ckeditor/ckeditor5-icons': 49.3.2
+      '@ckeditor/ckeditor5-ui': 49.3.2
+      '@ckeditor/ckeditor5-utils': 49.3.2
 
-  '@ckeditor/ckeditor5-fullscreen@49.2.1':
+  '@ckeditor/ckeditor5-fullscreen@49.3.2':
     dependencies:
-      '@ckeditor/ckeditor5-core': 49.2.1
-      '@ckeditor/ckeditor5-editor-classic': 49.2.1
-      '@ckeditor/ckeditor5-editor-decoupled': 49.2.1
-      '@ckeditor/ckeditor5-icons': 49.2.1
-      '@ckeditor/ckeditor5-ui': 49.2.1
-      '@ckeditor/ckeditor5-utils': 49.2.1
+      '@ckeditor/ckeditor5-core': 49.3.2
+      '@ckeditor/ckeditor5-editor-classic': 49.3.2
+      '@ckeditor/ckeditor5-editor-decoupled': 49.3.2
+      '@ckeditor/ckeditor5-icons': 49.3.2
+      '@ckeditor/ckeditor5-ui': 49.3.2
+      '@ckeditor/ckeditor5-utils': 49.3.2
 
-  '@ckeditor/ckeditor5-heading@49.2.1':
+  '@ckeditor/ckeditor5-heading@49.3.2':
     dependencies:
-      '@ckeditor/ckeditor5-core': 49.2.1
-      '@ckeditor/ckeditor5-engine': 49.2.1
-      '@ckeditor/ckeditor5-enter': 49.2.1
-      '@ckeditor/ckeditor5-icons': 49.2.1
-      '@ckeditor/ckeditor5-paragraph': 49.2.1
-      '@ckeditor/ckeditor5-ui': 49.2.1
-      '@ckeditor/ckeditor5-utils': 49.2.1
+      '@ckeditor/ckeditor5-core': 49.3.2
+      '@ckeditor/ckeditor5-engine': 49.3.2
+      '@ckeditor/ckeditor5-enter': 49.3.2
+      '@ckeditor/ckeditor5-icons': 49.3.2
+      '@ckeditor/ckeditor5-paragraph': 49.3.2
+      '@ckeditor/ckeditor5-ui': 49.3.2
+      '@ckeditor/ckeditor5-utils': 49.3.2
 
-  '@ckeditor/ckeditor5-highlight@49.2.1':
+  '@ckeditor/ckeditor5-highlight@49.3.2':
     dependencies:
-      '@ckeditor/ckeditor5-core': 49.2.1
-      '@ckeditor/ckeditor5-engine': 49.2.1
-      '@ckeditor/ckeditor5-icons': 49.2.1
-      '@ckeditor/ckeditor5-ui': 49.2.1
-      '@ckeditor/ckeditor5-utils': 49.2.1
+      '@ckeditor/ckeditor5-core': 49.3.2
+      '@ckeditor/ckeditor5-engine': 49.3.2
+      '@ckeditor/ckeditor5-icons': 49.3.2
+      '@ckeditor/ckeditor5-ui': 49.3.2
+      '@ckeditor/ckeditor5-utils': 49.3.2
 
-  '@ckeditor/ckeditor5-horizontal-line@49.2.1':
+  '@ckeditor/ckeditor5-horizontal-line@49.3.2':
     dependencies:
-      '@ckeditor/ckeditor5-core': 49.2.1
-      '@ckeditor/ckeditor5-engine': 49.2.1
-      '@ckeditor/ckeditor5-icons': 49.2.1
-      '@ckeditor/ckeditor5-ui': 49.2.1
-      '@ckeditor/ckeditor5-utils': 49.2.1
-      '@ckeditor/ckeditor5-widget': 49.2.1
+      '@ckeditor/ckeditor5-core': 49.3.2
+      '@ckeditor/ckeditor5-engine': 49.3.2
+      '@ckeditor/ckeditor5-icons': 49.3.2
+      '@ckeditor/ckeditor5-ui': 49.3.2
+      '@ckeditor/ckeditor5-utils': 49.3.2
+      '@ckeditor/ckeditor5-widget': 49.3.2
 
-  '@ckeditor/ckeditor5-html-embed@49.2.1':
+  '@ckeditor/ckeditor5-html-embed@49.3.2':
     dependencies:
-      '@ckeditor/ckeditor5-core': 49.2.1
-      '@ckeditor/ckeditor5-engine': 49.2.1
-      '@ckeditor/ckeditor5-icons': 49.2.1
-      '@ckeditor/ckeditor5-ui': 49.2.1
-      '@ckeditor/ckeditor5-utils': 49.2.1
-      '@ckeditor/ckeditor5-widget': 49.2.1
+      '@ckeditor/ckeditor5-core': 49.3.2
+      '@ckeditor/ckeditor5-engine': 49.3.2
+      '@ckeditor/ckeditor5-icons': 49.3.2
+      '@ckeditor/ckeditor5-ui': 49.3.2
+      '@ckeditor/ckeditor5-utils': 49.3.2
+      '@ckeditor/ckeditor5-widget': 49.3.2
 
-  '@ckeditor/ckeditor5-html-support@49.2.1':
+  '@ckeditor/ckeditor5-html-support@49.3.2':
     dependencies:
-      '@ckeditor/ckeditor5-clipboard': 49.2.1
-      '@ckeditor/ckeditor5-core': 49.2.1
-      '@ckeditor/ckeditor5-engine': 49.2.1
-      '@ckeditor/ckeditor5-enter': 49.2.1
-      '@ckeditor/ckeditor5-heading': 49.2.1
-      '@ckeditor/ckeditor5-image': 49.2.1
-      '@ckeditor/ckeditor5-list': 49.2.1
-      '@ckeditor/ckeditor5-remove-format': 49.2.1
-      '@ckeditor/ckeditor5-table': 49.2.1
-      '@ckeditor/ckeditor5-utils': 49.2.1
-      '@ckeditor/ckeditor5-widget': 49.2.1
-      es-toolkit: 1.52.0
+      '@ckeditor/ckeditor5-clipboard': 49.3.2
+      '@ckeditor/ckeditor5-core': 49.3.2
+      '@ckeditor/ckeditor5-engine': 49.3.2
+      '@ckeditor/ckeditor5-enter': 49.3.2
+      '@ckeditor/ckeditor5-heading': 49.3.2
+      '@ckeditor/ckeditor5-image': 49.3.2
+      '@ckeditor/ckeditor5-list': 49.3.2
+      '@ckeditor/ckeditor5-remove-format': 49.3.2
+      '@ckeditor/ckeditor5-table': 49.3.2
+      '@ckeditor/ckeditor5-utils': 49.3.2
+      '@ckeditor/ckeditor5-widget': 49.3.2
+      es-toolkit: 1.54.0
 
-  '@ckeditor/ckeditor5-icons@49.2.1': {}
+  '@ckeditor/ckeditor5-icons@49.3.2': {}
 
-  '@ckeditor/ckeditor5-image@49.2.1':
+  '@ckeditor/ckeditor5-image@49.3.2':
     dependencies:
-      '@ckeditor/ckeditor5-clipboard': 49.2.1
-      '@ckeditor/ckeditor5-core': 49.2.1
-      '@ckeditor/ckeditor5-engine': 49.2.1
-      '@ckeditor/ckeditor5-icons': 49.2.1
-      '@ckeditor/ckeditor5-typing': 49.2.1
-      '@ckeditor/ckeditor5-ui': 49.2.1
-      '@ckeditor/ckeditor5-undo': 49.2.1
-      '@ckeditor/ckeditor5-upload': 49.2.1
-      '@ckeditor/ckeditor5-utils': 49.2.1
-      '@ckeditor/ckeditor5-widget': 49.2.1
-      es-toolkit: 1.52.0
+      '@ckeditor/ckeditor5-clipboard': 49.3.2
+      '@ckeditor/ckeditor5-core': 49.3.2
+      '@ckeditor/ckeditor5-engine': 49.3.2
+      '@ckeditor/ckeditor5-icons': 49.3.2
+      '@ckeditor/ckeditor5-typing': 49.3.2
+      '@ckeditor/ckeditor5-ui': 49.3.2
+      '@ckeditor/ckeditor5-undo': 49.3.2
+      '@ckeditor/ckeditor5-upload': 49.3.2
+      '@ckeditor/ckeditor5-utils': 49.3.2
+      '@ckeditor/ckeditor5-widget': 49.3.2
+      es-toolkit: 1.54.0
 
-  '@ckeditor/ckeditor5-indent@49.2.1':
+  '@ckeditor/ckeditor5-indent@49.3.2':
     dependencies:
-      '@ckeditor/ckeditor5-core': 49.2.1
-      '@ckeditor/ckeditor5-engine': 49.2.1
-      '@ckeditor/ckeditor5-heading': 49.2.1
-      '@ckeditor/ckeditor5-icons': 49.2.1
-      '@ckeditor/ckeditor5-list': 49.2.1
-      '@ckeditor/ckeditor5-ui': 49.2.1
-      '@ckeditor/ckeditor5-utils': 49.2.1
+      '@ckeditor/ckeditor5-core': 49.3.2
+      '@ckeditor/ckeditor5-engine': 49.3.2
+      '@ckeditor/ckeditor5-heading': 49.3.2
+      '@ckeditor/ckeditor5-icons': 49.3.2
+      '@ckeditor/ckeditor5-list': 49.3.2
+      '@ckeditor/ckeditor5-ui': 49.3.2
+      '@ckeditor/ckeditor5-utils': 49.3.2
 
-  '@ckeditor/ckeditor5-integrations-common@3.2.1(ckeditor5@49.2.1)':
+  '@ckeditor/ckeditor5-integrations-common@3.2.1(ckeditor5@49.3.2)':
     dependencies:
-      ckeditor5: 49.2.1
+      ckeditor5: 49.3.2
 
-  '@ckeditor/ckeditor5-language@49.2.1':
+  '@ckeditor/ckeditor5-language@49.3.2':
     dependencies:
-      '@ckeditor/ckeditor5-core': 49.2.1
-      '@ckeditor/ckeditor5-engine': 49.2.1
-      '@ckeditor/ckeditor5-ui': 49.2.1
-      '@ckeditor/ckeditor5-utils': 49.2.1
+      '@ckeditor/ckeditor5-core': 49.3.2
+      '@ckeditor/ckeditor5-engine': 49.3.2
+      '@ckeditor/ckeditor5-ui': 49.3.2
+      '@ckeditor/ckeditor5-utils': 49.3.2
 
-  '@ckeditor/ckeditor5-link@49.2.1':
+  '@ckeditor/ckeditor5-link@49.3.2':
     dependencies:
-      '@ckeditor/ckeditor5-clipboard': 49.2.1
-      '@ckeditor/ckeditor5-core': 49.2.1
-      '@ckeditor/ckeditor5-engine': 49.2.1
-      '@ckeditor/ckeditor5-enter': 49.2.1
-      '@ckeditor/ckeditor5-icons': 49.2.1
-      '@ckeditor/ckeditor5-image': 49.2.1
-      '@ckeditor/ckeditor5-typing': 49.2.1
-      '@ckeditor/ckeditor5-ui': 49.2.1
-      '@ckeditor/ckeditor5-utils': 49.2.1
-      '@ckeditor/ckeditor5-widget': 49.2.1
-      es-toolkit: 1.52.0
+      '@ckeditor/ckeditor5-clipboard': 49.3.2
+      '@ckeditor/ckeditor5-core': 49.3.2
+      '@ckeditor/ckeditor5-engine': 49.3.2
+      '@ckeditor/ckeditor5-enter': 49.3.2
+      '@ckeditor/ckeditor5-icons': 49.3.2
+      '@ckeditor/ckeditor5-image': 49.3.2
+      '@ckeditor/ckeditor5-typing': 49.3.2
+      '@ckeditor/ckeditor5-ui': 49.3.2
+      '@ckeditor/ckeditor5-utils': 49.3.2
+      '@ckeditor/ckeditor5-widget': 49.3.2
+      es-toolkit: 1.54.0
 
-  '@ckeditor/ckeditor5-list@49.2.1':
+  '@ckeditor/ckeditor5-list@49.3.2':
     dependencies:
-      '@ckeditor/ckeditor5-clipboard': 49.2.1
-      '@ckeditor/ckeditor5-core': 49.2.1
-      '@ckeditor/ckeditor5-engine': 49.2.1
-      '@ckeditor/ckeditor5-enter': 49.2.1
-      '@ckeditor/ckeditor5-font': 49.2.1
-      '@ckeditor/ckeditor5-icons': 49.2.1
-      '@ckeditor/ckeditor5-typing': 49.2.1
-      '@ckeditor/ckeditor5-ui': 49.2.1
-      '@ckeditor/ckeditor5-utils': 49.2.1
-      es-toolkit: 1.52.0
+      '@ckeditor/ckeditor5-clipboard': 49.3.2
+      '@ckeditor/ckeditor5-core': 49.3.2
+      '@ckeditor/ckeditor5-engine': 49.3.2
+      '@ckeditor/ckeditor5-enter': 49.3.2
+      '@ckeditor/ckeditor5-font': 49.3.2
+      '@ckeditor/ckeditor5-icons': 49.3.2
+      '@ckeditor/ckeditor5-typing': 49.3.2
+      '@ckeditor/ckeditor5-ui': 49.3.2
+      '@ckeditor/ckeditor5-utils': 49.3.2
+      es-toolkit: 1.54.0
 
-  '@ckeditor/ckeditor5-markdown-gfm@49.2.1':
+  '@ckeditor/ckeditor5-markdown-gfm@49.3.2':
     dependencies:
-      '@ckeditor/ckeditor5-clipboard': 49.2.1
-      '@ckeditor/ckeditor5-core': 49.2.1
-      '@ckeditor/ckeditor5-engine': 49.2.1
-      '@ckeditor/ckeditor5-utils': 49.2.1
+      '@ckeditor/ckeditor5-clipboard': 49.3.2
+      '@ckeditor/ckeditor5-core': 49.3.2
+      '@ckeditor/ckeditor5-engine': 49.3.2
+      '@ckeditor/ckeditor5-utils': 49.3.2
       hast-util-from-dom: 5.0.1
       hast-util-to-html: 9.0.5
       hastscript: 9.0.1
@@ -4961,201 +4894,201 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  '@ckeditor/ckeditor5-media-embed@49.2.1':
+  '@ckeditor/ckeditor5-media-embed@49.3.2':
     dependencies:
-      '@ckeditor/ckeditor5-clipboard': 49.2.1
-      '@ckeditor/ckeditor5-core': 49.2.1
-      '@ckeditor/ckeditor5-engine': 49.2.1
-      '@ckeditor/ckeditor5-icons': 49.2.1
-      '@ckeditor/ckeditor5-typing': 49.2.1
-      '@ckeditor/ckeditor5-ui': 49.2.1
-      '@ckeditor/ckeditor5-undo': 49.2.1
-      '@ckeditor/ckeditor5-utils': 49.2.1
-      '@ckeditor/ckeditor5-widget': 49.2.1
+      '@ckeditor/ckeditor5-clipboard': 49.3.2
+      '@ckeditor/ckeditor5-core': 49.3.2
+      '@ckeditor/ckeditor5-engine': 49.3.2
+      '@ckeditor/ckeditor5-icons': 49.3.2
+      '@ckeditor/ckeditor5-typing': 49.3.2
+      '@ckeditor/ckeditor5-ui': 49.3.2
+      '@ckeditor/ckeditor5-undo': 49.3.2
+      '@ckeditor/ckeditor5-utils': 49.3.2
+      '@ckeditor/ckeditor5-widget': 49.3.2
 
-  '@ckeditor/ckeditor5-mention@49.2.1':
+  '@ckeditor/ckeditor5-mention@49.3.2':
     dependencies:
-      '@ckeditor/ckeditor5-core': 49.2.1
-      '@ckeditor/ckeditor5-engine': 49.2.1
-      '@ckeditor/ckeditor5-typing': 49.2.1
-      '@ckeditor/ckeditor5-ui': 49.2.1
-      '@ckeditor/ckeditor5-utils': 49.2.1
-      es-toolkit: 1.52.0
+      '@ckeditor/ckeditor5-core': 49.3.2
+      '@ckeditor/ckeditor5-engine': 49.3.2
+      '@ckeditor/ckeditor5-typing': 49.3.2
+      '@ckeditor/ckeditor5-ui': 49.3.2
+      '@ckeditor/ckeditor5-utils': 49.3.2
+      es-toolkit: 1.54.0
 
-  '@ckeditor/ckeditor5-minimap@49.2.1':
+  '@ckeditor/ckeditor5-minimap@49.3.2':
     dependencies:
-      '@ckeditor/ckeditor5-core': 49.2.1
-      '@ckeditor/ckeditor5-engine': 49.2.1
-      '@ckeditor/ckeditor5-ui': 49.2.1
-      '@ckeditor/ckeditor5-utils': 49.2.1
+      '@ckeditor/ckeditor5-core': 49.3.2
+      '@ckeditor/ckeditor5-engine': 49.3.2
+      '@ckeditor/ckeditor5-ui': 49.3.2
+      '@ckeditor/ckeditor5-utils': 49.3.2
 
-  '@ckeditor/ckeditor5-page-break@49.2.1':
+  '@ckeditor/ckeditor5-page-break@49.3.2':
     dependencies:
-      '@ckeditor/ckeditor5-core': 49.2.1
-      '@ckeditor/ckeditor5-engine': 49.2.1
-      '@ckeditor/ckeditor5-icons': 49.2.1
-      '@ckeditor/ckeditor5-ui': 49.2.1
-      '@ckeditor/ckeditor5-utils': 49.2.1
-      '@ckeditor/ckeditor5-widget': 49.2.1
+      '@ckeditor/ckeditor5-core': 49.3.2
+      '@ckeditor/ckeditor5-engine': 49.3.2
+      '@ckeditor/ckeditor5-icons': 49.3.2
+      '@ckeditor/ckeditor5-ui': 49.3.2
+      '@ckeditor/ckeditor5-utils': 49.3.2
+      '@ckeditor/ckeditor5-widget': 49.3.2
 
-  '@ckeditor/ckeditor5-paragraph@49.2.1':
+  '@ckeditor/ckeditor5-paragraph@49.3.2':
     dependencies:
-      '@ckeditor/ckeditor5-core': 49.2.1
-      '@ckeditor/ckeditor5-engine': 49.2.1
-      '@ckeditor/ckeditor5-icons': 49.2.1
-      '@ckeditor/ckeditor5-ui': 49.2.1
-      '@ckeditor/ckeditor5-utils': 49.2.1
+      '@ckeditor/ckeditor5-core': 49.3.2
+      '@ckeditor/ckeditor5-engine': 49.3.2
+      '@ckeditor/ckeditor5-icons': 49.3.2
+      '@ckeditor/ckeditor5-ui': 49.3.2
+      '@ckeditor/ckeditor5-utils': 49.3.2
 
-  '@ckeditor/ckeditor5-paste-from-office@49.2.1':
+  '@ckeditor/ckeditor5-paste-from-office@49.3.2':
     dependencies:
-      '@ckeditor/ckeditor5-clipboard': 49.2.1
-      '@ckeditor/ckeditor5-core': 49.2.1
-      '@ckeditor/ckeditor5-engine': 49.2.1
-      '@ckeditor/ckeditor5-utils': 49.2.1
+      '@ckeditor/ckeditor5-clipboard': 49.3.2
+      '@ckeditor/ckeditor5-core': 49.3.2
+      '@ckeditor/ckeditor5-engine': 49.3.2
+      '@ckeditor/ckeditor5-utils': 49.3.2
 
-  '@ckeditor/ckeditor5-remove-format@49.2.1':
+  '@ckeditor/ckeditor5-remove-format@49.3.2':
     dependencies:
-      '@ckeditor/ckeditor5-core': 49.2.1
-      '@ckeditor/ckeditor5-engine': 49.2.1
-      '@ckeditor/ckeditor5-icons': 49.2.1
-      '@ckeditor/ckeditor5-ui': 49.2.1
-      '@ckeditor/ckeditor5-utils': 49.2.1
+      '@ckeditor/ckeditor5-core': 49.3.2
+      '@ckeditor/ckeditor5-engine': 49.3.2
+      '@ckeditor/ckeditor5-icons': 49.3.2
+      '@ckeditor/ckeditor5-ui': 49.3.2
+      '@ckeditor/ckeditor5-utils': 49.3.2
 
-  '@ckeditor/ckeditor5-restricted-editing@49.2.1':
+  '@ckeditor/ckeditor5-restricted-editing@49.3.2':
     dependencies:
-      '@ckeditor/ckeditor5-clipboard': 49.2.1
-      '@ckeditor/ckeditor5-core': 49.2.1
-      '@ckeditor/ckeditor5-engine': 49.2.1
-      '@ckeditor/ckeditor5-icons': 49.2.1
-      '@ckeditor/ckeditor5-typing': 49.2.1
-      '@ckeditor/ckeditor5-ui': 49.2.1
-      '@ckeditor/ckeditor5-utils': 49.2.1
+      '@ckeditor/ckeditor5-clipboard': 49.3.2
+      '@ckeditor/ckeditor5-core': 49.3.2
+      '@ckeditor/ckeditor5-engine': 49.3.2
+      '@ckeditor/ckeditor5-icons': 49.3.2
+      '@ckeditor/ckeditor5-typing': 49.3.2
+      '@ckeditor/ckeditor5-ui': 49.3.2
+      '@ckeditor/ckeditor5-utils': 49.3.2
 
-  '@ckeditor/ckeditor5-select-all@49.2.1':
+  '@ckeditor/ckeditor5-select-all@49.3.2':
     dependencies:
-      '@ckeditor/ckeditor5-core': 49.2.1
-      '@ckeditor/ckeditor5-engine': 49.2.1
-      '@ckeditor/ckeditor5-icons': 49.2.1
-      '@ckeditor/ckeditor5-ui': 49.2.1
-      '@ckeditor/ckeditor5-utils': 49.2.1
+      '@ckeditor/ckeditor5-core': 49.3.2
+      '@ckeditor/ckeditor5-engine': 49.3.2
+      '@ckeditor/ckeditor5-icons': 49.3.2
+      '@ckeditor/ckeditor5-ui': 49.3.2
+      '@ckeditor/ckeditor5-utils': 49.3.2
 
-  '@ckeditor/ckeditor5-show-blocks@49.2.1':
+  '@ckeditor/ckeditor5-show-blocks@49.3.2':
     dependencies:
-      '@ckeditor/ckeditor5-core': 49.2.1
-      '@ckeditor/ckeditor5-engine': 49.2.1
-      '@ckeditor/ckeditor5-icons': 49.2.1
-      '@ckeditor/ckeditor5-ui': 49.2.1
-      '@ckeditor/ckeditor5-utils': 49.2.1
+      '@ckeditor/ckeditor5-core': 49.3.2
+      '@ckeditor/ckeditor5-engine': 49.3.2
+      '@ckeditor/ckeditor5-icons': 49.3.2
+      '@ckeditor/ckeditor5-ui': 49.3.2
+      '@ckeditor/ckeditor5-utils': 49.3.2
 
-  '@ckeditor/ckeditor5-source-editing@49.2.1':
+  '@ckeditor/ckeditor5-source-editing@49.3.2':
     dependencies:
-      '@ckeditor/ckeditor5-core': 49.2.1
-      '@ckeditor/ckeditor5-icons': 49.2.1
-      '@ckeditor/ckeditor5-ui': 49.2.1
-      '@ckeditor/ckeditor5-utils': 49.2.1
+      '@ckeditor/ckeditor5-core': 49.3.2
+      '@ckeditor/ckeditor5-icons': 49.3.2
+      '@ckeditor/ckeditor5-ui': 49.3.2
+      '@ckeditor/ckeditor5-utils': 49.3.2
 
-  '@ckeditor/ckeditor5-special-characters@49.2.1':
+  '@ckeditor/ckeditor5-special-characters@49.3.2':
     dependencies:
-      '@ckeditor/ckeditor5-core': 49.2.1
-      '@ckeditor/ckeditor5-icons': 49.2.1
-      '@ckeditor/ckeditor5-typing': 49.2.1
-      '@ckeditor/ckeditor5-ui': 49.2.1
-      '@ckeditor/ckeditor5-utils': 49.2.1
+      '@ckeditor/ckeditor5-core': 49.3.2
+      '@ckeditor/ckeditor5-icons': 49.3.2
+      '@ckeditor/ckeditor5-typing': 49.3.2
+      '@ckeditor/ckeditor5-ui': 49.3.2
+      '@ckeditor/ckeditor5-utils': 49.3.2
 
-  '@ckeditor/ckeditor5-style@49.2.1':
+  '@ckeditor/ckeditor5-style@49.3.2':
     dependencies:
-      '@ckeditor/ckeditor5-core': 49.2.1
-      '@ckeditor/ckeditor5-engine': 49.2.1
-      '@ckeditor/ckeditor5-html-support': 49.2.1
-      '@ckeditor/ckeditor5-list': 49.2.1
-      '@ckeditor/ckeditor5-table': 49.2.1
-      '@ckeditor/ckeditor5-typing': 49.2.1
-      '@ckeditor/ckeditor5-ui': 49.2.1
-      '@ckeditor/ckeditor5-utils': 49.2.1
-      es-toolkit: 1.52.0
+      '@ckeditor/ckeditor5-core': 49.3.2
+      '@ckeditor/ckeditor5-engine': 49.3.2
+      '@ckeditor/ckeditor5-html-support': 49.3.2
+      '@ckeditor/ckeditor5-list': 49.3.2
+      '@ckeditor/ckeditor5-table': 49.3.2
+      '@ckeditor/ckeditor5-typing': 49.3.2
+      '@ckeditor/ckeditor5-ui': 49.3.2
+      '@ckeditor/ckeditor5-utils': 49.3.2
+      es-toolkit: 1.54.0
 
-  '@ckeditor/ckeditor5-table@49.2.1':
+  '@ckeditor/ckeditor5-table@49.3.2':
     dependencies:
-      '@ckeditor/ckeditor5-clipboard': 49.2.1
-      '@ckeditor/ckeditor5-core': 49.2.1
-      '@ckeditor/ckeditor5-engine': 49.2.1
-      '@ckeditor/ckeditor5-enter': 49.2.1
-      '@ckeditor/ckeditor5-icons': 49.2.1
-      '@ckeditor/ckeditor5-typing': 49.2.1
-      '@ckeditor/ckeditor5-ui': 49.2.1
-      '@ckeditor/ckeditor5-utils': 49.2.1
-      '@ckeditor/ckeditor5-widget': 49.2.1
-      es-toolkit: 1.52.0
+      '@ckeditor/ckeditor5-clipboard': 49.3.2
+      '@ckeditor/ckeditor5-core': 49.3.2
+      '@ckeditor/ckeditor5-engine': 49.3.2
+      '@ckeditor/ckeditor5-enter': 49.3.2
+      '@ckeditor/ckeditor5-icons': 49.3.2
+      '@ckeditor/ckeditor5-typing': 49.3.2
+      '@ckeditor/ckeditor5-ui': 49.3.2
+      '@ckeditor/ckeditor5-utils': 49.3.2
+      '@ckeditor/ckeditor5-widget': 49.3.2
+      es-toolkit: 1.54.0
 
-  '@ckeditor/ckeditor5-typing@49.2.1':
+  '@ckeditor/ckeditor5-typing@49.3.2':
     dependencies:
-      '@ckeditor/ckeditor5-core': 49.2.1
-      '@ckeditor/ckeditor5-engine': 49.2.1
-      '@ckeditor/ckeditor5-utils': 49.2.1
-      es-toolkit: 1.52.0
+      '@ckeditor/ckeditor5-core': 49.3.2
+      '@ckeditor/ckeditor5-engine': 49.3.2
+      '@ckeditor/ckeditor5-utils': 49.3.2
+      es-toolkit: 1.54.0
 
-  '@ckeditor/ckeditor5-ui@49.2.1':
+  '@ckeditor/ckeditor5-ui@49.3.2':
     dependencies:
-      '@ckeditor/ckeditor5-core': 49.2.1
-      '@ckeditor/ckeditor5-editor-multi-root': 49.2.1
-      '@ckeditor/ckeditor5-engine': 49.2.1
-      '@ckeditor/ckeditor5-icons': 49.2.1
-      '@ckeditor/ckeditor5-utils': 49.2.1
+      '@ckeditor/ckeditor5-core': 49.3.2
+      '@ckeditor/ckeditor5-editor-multi-root': 49.3.2
+      '@ckeditor/ckeditor5-engine': 49.3.2
+      '@ckeditor/ckeditor5-icons': 49.3.2
+      '@ckeditor/ckeditor5-utils': 49.3.2
       '@types/color-convert': 2.0.4
       color-convert: 3.1.0
       color-parse: 2.0.2
-      es-toolkit: 1.52.0
+      es-toolkit: 1.54.0
       vanilla-colorful: 0.7.2
 
-  '@ckeditor/ckeditor5-undo@49.2.1':
+  '@ckeditor/ckeditor5-undo@49.3.2':
     dependencies:
-      '@ckeditor/ckeditor5-core': 49.2.1
-      '@ckeditor/ckeditor5-engine': 49.2.1
-      '@ckeditor/ckeditor5-icons': 49.2.1
-      '@ckeditor/ckeditor5-ui': 49.2.1
-      '@ckeditor/ckeditor5-utils': 49.2.1
+      '@ckeditor/ckeditor5-core': 49.3.2
+      '@ckeditor/ckeditor5-engine': 49.3.2
+      '@ckeditor/ckeditor5-icons': 49.3.2
+      '@ckeditor/ckeditor5-ui': 49.3.2
+      '@ckeditor/ckeditor5-utils': 49.3.2
 
-  '@ckeditor/ckeditor5-upload@49.2.1':
+  '@ckeditor/ckeditor5-upload@49.3.2':
     dependencies:
-      '@ckeditor/ckeditor5-core': 49.2.1
-      '@ckeditor/ckeditor5-utils': 49.2.1
+      '@ckeditor/ckeditor5-core': 49.3.2
+      '@ckeditor/ckeditor5-utils': 49.3.2
 
-  '@ckeditor/ckeditor5-utils@49.2.1':
+  '@ckeditor/ckeditor5-utils@49.3.2':
     dependencies:
-      '@ckeditor/ckeditor5-ui': 49.2.1
-      es-toolkit: 1.52.0
+      '@ckeditor/ckeditor5-ui': 49.3.2
+      es-toolkit: 1.54.0
 
-  '@ckeditor/ckeditor5-vue@9.0.1(ckeditor5@49.2.1)(vue@3.5.47(typescript-native-bridge@6.0.3-bridge.23.tsgo.7.0.2))':
+  '@ckeditor/ckeditor5-vue@9.0.1(ckeditor5@49.3.2)(vue@3.5.48(typescript-native-bridge@6.0.3-tsgo.7.1.2.bridge.2))':
     dependencies:
-      '@ckeditor/ckeditor5-integrations-common': 3.2.1(ckeditor5@49.2.1)
-      ckeditor5: 49.2.1
+      '@ckeditor/ckeditor5-integrations-common': 3.2.1(ckeditor5@49.3.2)
+      ckeditor5: 49.3.2
       lodash-es: 4.18.1
-      vue: 3.5.47(typescript-native-bridge@6.0.3-bridge.23.tsgo.7.0.2)
+      vue: 3.5.48(typescript-native-bridge@6.0.3-tsgo.7.1.2.bridge.2)
 
-  '@ckeditor/ckeditor5-widget@49.2.1':
+  '@ckeditor/ckeditor5-widget@49.3.2':
     dependencies:
-      '@ckeditor/ckeditor5-core': 49.2.1
-      '@ckeditor/ckeditor5-engine': 49.2.1
-      '@ckeditor/ckeditor5-enter': 49.2.1
-      '@ckeditor/ckeditor5-icons': 49.2.1
-      '@ckeditor/ckeditor5-typing': 49.2.1
-      '@ckeditor/ckeditor5-ui': 49.2.1
-      '@ckeditor/ckeditor5-utils': 49.2.1
-      es-toolkit: 1.52.0
+      '@ckeditor/ckeditor5-core': 49.3.2
+      '@ckeditor/ckeditor5-engine': 49.3.2
+      '@ckeditor/ckeditor5-enter': 49.3.2
+      '@ckeditor/ckeditor5-icons': 49.3.2
+      '@ckeditor/ckeditor5-typing': 49.3.2
+      '@ckeditor/ckeditor5-ui': 49.3.2
+      '@ckeditor/ckeditor5-utils': 49.3.2
+      es-toolkit: 1.54.0
 
-  '@ckeditor/ckeditor5-word-count@49.2.1':
+  '@ckeditor/ckeditor5-word-count@49.3.2':
     dependencies:
-      '@ckeditor/ckeditor5-core': 49.2.1
-      '@ckeditor/ckeditor5-engine': 49.2.1
-      '@ckeditor/ckeditor5-ui': 49.2.1
-      '@ckeditor/ckeditor5-utils': 49.2.1
-      es-toolkit: 1.52.0
+      '@ckeditor/ckeditor5-core': 49.3.2
+      '@ckeditor/ckeditor5-engine': 49.3.2
+      '@ckeditor/ckeditor5-ui': 49.3.2
+      '@ckeditor/ckeditor5-utils': 49.3.2
+      es-toolkit: 1.54.0
 
   '@ctrl/tinycolor@4.3.2': {}
 
-  '@element-plus/icons-vue@2.3.2(vue@3.5.47(typescript-native-bridge@6.0.3-bridge.23.tsgo.7.0.2))':
+  '@element-plus/icons-vue@2.3.2(vue@3.5.48(typescript-native-bridge@6.0.3-tsgo.7.1.2.bridge.2))':
     dependencies:
-      vue: 3.5.47(typescript-native-bridge@6.0.3-bridge.23.tsgo.7.0.2)
+      vue: 3.5.48(typescript-native-bridge@6.0.3-tsgo.7.1.2.bridge.2)
 
   '@floating-ui/core@1.8.0':
     dependencies:
@@ -5168,23 +5101,23 @@ snapshots:
 
   '@floating-ui/utils@0.2.12': {}
 
-  '@intlify/core-base@11.5.0':
+  '@intlify/core-base@11.6.0':
     dependencies:
-      '@intlify/devtools-types': 11.5.0
-      '@intlify/message-compiler': 11.5.0
-      '@intlify/shared': 11.5.0
+      '@intlify/devtools-types': 11.6.0
+      '@intlify/message-compiler': 11.6.0
+      '@intlify/shared': 11.6.0
 
-  '@intlify/devtools-types@11.5.0':
+  '@intlify/devtools-types@11.6.0':
     dependencies:
-      '@intlify/core-base': 11.5.0
-      '@intlify/shared': 11.5.0
+      '@intlify/core-base': 11.6.0
+      '@intlify/shared': 11.6.0
 
-  '@intlify/message-compiler@11.5.0':
+  '@intlify/message-compiler@11.6.0':
     dependencies:
-      '@intlify/shared': 11.5.0
+      '@intlify/shared': 11.6.0
       source-map-js: 1.3.0
 
-  '@intlify/shared@11.5.0': {}
+  '@intlify/shared@11.6.0': {}
 
   '@ionic/cli-framework-output@2.2.8':
     dependencies:
@@ -5288,60 +5221,60 @@ snapshots:
       '@jridgewell/resolve-uri': 3.1.3
       '@jridgewell/sourcemap-codec': 1.6.0
 
-  '@oxc-project/types@0.161.0': {}
+  '@oxc-project/types@0.164.0': {}
 
-  '@playwright/test@1.66.0':
+  '@playwright/test@1.66.1':
     dependencies:
-      playwright: 1.66.0
+      playwright: 1.66.1
 
-  '@rolldown/binding-android-arm-eabi@1.4.0':
+  '@rolldown/binding-android-arm-eabi@1.6.0':
     optional: true
 
-  '@rolldown/binding-android-arm64@1.4.0':
+  '@rolldown/binding-android-arm64@1.6.0':
     optional: true
 
-  '@rolldown/binding-darwin-arm64@1.4.0':
+  '@rolldown/binding-darwin-arm64@1.6.0':
     optional: true
 
-  '@rolldown/binding-darwin-x64@1.4.0':
+  '@rolldown/binding-darwin-x64@1.6.0':
     optional: true
 
-  '@rolldown/binding-freebsd-x64@1.4.0':
+  '@rolldown/binding-freebsd-x64@1.6.0':
     optional: true
 
-  '@rolldown/binding-linux-arm-gnueabihf@1.4.0':
+  '@rolldown/binding-linux-arm-gnueabihf@1.6.0':
     optional: true
 
-  '@rolldown/binding-linux-arm64-gnu@1.4.0':
+  '@rolldown/binding-linux-arm64-gnu@1.6.0':
     optional: true
 
-  '@rolldown/binding-linux-arm64-musl@1.4.0':
+  '@rolldown/binding-linux-arm64-musl@1.6.0':
     optional: true
 
-  '@rolldown/binding-linux-ppc64-gnu@1.4.0':
+  '@rolldown/binding-linux-ppc64-gnu@1.6.0':
     optional: true
 
-  '@rolldown/binding-linux-s390x-gnu@1.4.0':
+  '@rolldown/binding-linux-s390x-gnu@1.6.0':
     optional: true
 
-  '@rolldown/binding-linux-x64-gnu@1.4.0':
+  '@rolldown/binding-linux-x64-gnu@1.6.0':
     optional: true
 
-  '@rolldown/binding-linux-x64-musl@1.4.0':
+  '@rolldown/binding-linux-x64-musl@1.6.0':
     optional: true
 
-  '@rolldown/binding-openharmony-arm64@1.4.0':
+  '@rolldown/binding-openharmony-arm64@1.6.0':
     optional: true
 
-  '@rolldown/binding-wasm32-wasi@1.4.0':
+  '@rolldown/binding-wasm32-wasi@1.6.0':
     dependencies:
-      '@oxc-project/types': 0.161.0
+      '@oxc-project/types': 0.164.0
     optional: true
 
-  '@rolldown/binding-win32-arm64-msvc@1.4.0':
+  '@rolldown/binding-win32-arm64-msvc@1.6.0':
     optional: true
 
-  '@rolldown/binding-win32-x64-msvc@1.4.0':
+  '@rolldown/binding-win32-x64-msvc@1.6.0':
     optional: true
 
   '@rolldown/pluginutils@1.1.2': {}
@@ -5531,98 +5464,88 @@ snapshots:
 
   '@types/web-bluetooth@0.0.21': {}
 
-  '@typescript-native-bridge/darwin-arm64@6.0.3-bridge.23.tsgo.7.0.2':
+  '@typescript-native-bridge/darwin-arm64@6.0.3-tsgo.7.1.2.bridge.2':
     optional: true
 
-  '@typescript-native-bridge/darwin-x64@6.0.3-bridge.23.tsgo.7.0.2':
+  '@typescript-native-bridge/darwin-x64@6.0.3-tsgo.7.1.2.bridge.2':
     optional: true
 
-  '@typescript-native-bridge/linux-arm64@6.0.3-bridge.23.tsgo.7.0.2':
+  '@typescript-native-bridge/linux-arm64@6.0.3-tsgo.7.1.2.bridge.2':
     optional: true
 
-  '@typescript-native-bridge/linux-arm@6.0.3-bridge.23.tsgo.7.0.2':
+  '@typescript-native-bridge/linux-arm@6.0.3-tsgo.7.1.2.bridge.2':
     optional: true
 
-  '@typescript-native-bridge/linux-x64@6.0.3-bridge.23.tsgo.7.0.2':
+  '@typescript-native-bridge/linux-x64@6.0.3-tsgo.7.1.2.bridge.2':
     optional: true
 
-  '@typescript-native-bridge/win32-arm64@6.0.3-bridge.23.tsgo.7.0.2':
+  '@typescript-native-bridge/win32-arm64@6.0.3-tsgo.7.1.2.bridge.2':
     optional: true
 
-  '@typescript-native-bridge/win32-x64@6.0.3-bridge.23.tsgo.7.0.2':
+  '@typescript-native-bridge/win32-x64@6.0.3-tsgo.7.1.2.bridge.2':
     optional: true
 
   '@ungap/structured-clone@1.4.0': {}
 
-  '@vitejs/plugin-vue@6.1.1(vite@8.4.3(@types/node@26.6.12)(terser@5.51.4))(vue@3.5.47(typescript-native-bridge@6.0.3-bridge.23.tsgo.7.0.2))':
+  '@vitejs/plugin-vue@6.1.2(vite@8.4.6(@types/node@26.6.12)(terser@5.51.4))(vue@3.5.48(typescript-native-bridge@6.0.3-tsgo.7.1.2.bridge.2))':
     dependencies:
       '@rolldown/pluginutils': 1.1.2
-      vite: 8.4.3(@types/node@26.6.12)(terser@5.51.4)
-      vue: 3.5.47(typescript-native-bridge@6.0.3-bridge.23.tsgo.7.0.2)
+      vite: 8.4.6(@types/node@26.6.12)(terser@5.51.4)
+      vue: 3.5.48(typescript-native-bridge@6.0.3-tsgo.7.1.2.bridge.2)
 
-  '@volar/language-core@2.4.33':
+  '@volar/language-core@2.4.35':
     dependencies:
-      '@volar/source-map': 2.4.33
+      '@volar/source-map': 2.4.35
 
-  '@volar/language-service@2.4.33(typescript-native-bridge@6.0.3-bridge.23.tsgo.7.0.2)':
+  '@volar/language-service@2.4.35(typescript-native-bridge@6.0.3-tsgo.7.1.2.bridge.2)':
     dependencies:
-      '@volar/language-core': 2.4.33
+      '@volar/language-core': 2.4.35
       vscode-languageserver-protocol: 3.18.7
       vscode-languageserver-textdocument: 1.0.16
       vscode-uri: 3.2.0
     optionalDependencies:
-      typescript: typescript-native-bridge@6.0.3-bridge.23.tsgo.7.0.2
+      typescript: typescript-native-bridge@6.0.3-tsgo.7.1.2.bridge.2
 
-  '@volar/source-map@2.4.33': {}
+  '@volar/source-map@2.4.35': {}
 
-  '@volar/typescript@2.4.33(typescript-native-bridge@6.0.3-bridge.23.tsgo.7.0.2)':
+  '@volar/typescript@2.4.35(typescript-native-bridge@6.0.3-tsgo.7.1.2.bridge.2)':
     dependencies:
-      '@volar/language-core': 2.4.33
-      '@volar/language-service': 2.4.33(typescript-native-bridge@6.0.3-bridge.23.tsgo.7.0.2)
+      '@volar/language-core': 2.4.35
+      '@volar/language-service': 2.4.35(typescript-native-bridge@6.0.3-tsgo.7.1.2.bridge.2)
       path-browserify: 1.0.1
       vscode-uri: 3.2.0
     optionalDependencies:
-      typescript: typescript-native-bridge@6.0.3-bridge.23.tsgo.7.0.2
+      typescript: typescript-native-bridge@6.0.3-tsgo.7.1.2.bridge.2
 
-  '@vue-macros/common@3.1.4(vue@3.5.47(typescript-native-bridge@6.0.3-bridge.23.tsgo.7.0.2))':
-    dependencies:
-      '@vue/compiler-sfc': 3.5.47
-      ast-kit: 2.2.0
-      local-pkg: 1.2.1
-      magic-string-ast: 1.0.3
-      unplugin-utils: 0.3.2
-    optionalDependencies:
-      vue: 3.5.47(typescript-native-bridge@6.0.3-bridge.23.tsgo.7.0.2)
-
-  '@vue/compiler-core@3.5.47':
+  '@vue/compiler-core@3.5.48':
     dependencies:
       '@babel/parser': 7.29.19
-      '@vue/shared': 3.5.47
+      '@vue/shared': 3.5.48
       entities: 7.0.1
       estree-walker: 2.0.2
       source-map-js: 1.3.0
 
-  '@vue/compiler-dom@3.5.47':
+  '@vue/compiler-dom@3.5.48':
     dependencies:
-      '@vue/compiler-core': 3.5.47
-      '@vue/shared': 3.5.47
+      '@vue/compiler-core': 3.5.48
+      '@vue/shared': 3.5.48
 
-  '@vue/compiler-sfc@3.5.47':
+  '@vue/compiler-sfc@3.5.48':
     dependencies:
       '@babel/parser': 7.29.19
-      '@vue/compiler-core': 3.5.47
-      '@vue/compiler-dom': 3.5.47
-      '@vue/compiler-ssr': 3.5.47
-      '@vue/shared': 3.5.47
+      '@vue/compiler-core': 3.5.48
+      '@vue/compiler-dom': 3.5.48
+      '@vue/compiler-ssr': 3.5.48
+      '@vue/shared': 3.5.48
       estree-walker: 2.0.2
       magic-string: 0.30.21
       postcss: 8.5.35
       source-map-js: 1.3.0
 
-  '@vue/compiler-ssr@3.5.47':
+  '@vue/compiler-ssr@3.5.48':
     dependencies:
-      '@vue/compiler-dom': 3.5.47
-      '@vue/shared': 3.5.47
+      '@vue/compiler-dom': 3.5.48
+      '@vue/shared': 3.5.48
 
   '@vue/devtools-api@6.6.4': {}
 
@@ -5639,57 +5562,60 @@ snapshots:
 
   '@vue/devtools-shared@8.2.1': {}
 
-  '@vue/language-core@3.4.1':
+  '@vue/language-core@3.4.4':
     dependencies:
-      '@volar/language-core': 2.4.33
-      '@vue/compiler-dom': 3.5.47
+      '@volar/language-core': 2.4.35
+      '@vue/compiler-dom': 3.5.48
       '@vue/shared': 3.5.47
       alien-signals: 3.2.1
+      entities: 7.0.1
       muggle-string: 0.4.1
       path-browserify: 1.0.1
       picomatch: 4.0.7
 
-  '@vue/reactivity@3.5.47':
+  '@vue/reactivity@3.5.48':
     dependencies:
-      '@vue/shared': 3.5.47
+      '@vue/shared': 3.5.48
 
-  '@vue/runtime-core@3.5.47':
+  '@vue/runtime-core@3.5.48':
     dependencies:
-      '@vue/reactivity': 3.5.47
-      '@vue/shared': 3.5.47
+      '@vue/reactivity': 3.5.48
+      '@vue/shared': 3.5.48
 
-  '@vue/runtime-dom@3.5.47':
+  '@vue/runtime-dom@3.5.48':
     dependencies:
-      '@vue/reactivity': 3.5.47
-      '@vue/runtime-core': 3.5.47
-      '@vue/shared': 3.5.47
+      '@vue/reactivity': 3.5.48
+      '@vue/runtime-core': 3.5.48
+      '@vue/shared': 3.5.48
       csstype: 3.2.4
 
-  '@vue/server-renderer@3.5.47':
+  '@vue/server-renderer@3.5.48':
     dependencies:
-      '@vue/compiler-ssr': 3.5.47
-      '@vue/runtime-dom': 3.5.47
-      '@vue/shared': 3.5.47
+      '@vue/compiler-ssr': 3.5.48
+      '@vue/runtime-dom': 3.5.48
+      '@vue/shared': 3.5.48
 
   '@vue/shared@3.5.47': {}
 
-  '@vue/tsconfig@0.9.1(typescript-native-bridge@6.0.3-bridge.23.tsgo.7.0.2)(vue@3.5.47(typescript-native-bridge@6.0.3-bridge.23.tsgo.7.0.2))':
-    optionalDependencies:
-      typescript: typescript-native-bridge@6.0.3-bridge.23.tsgo.7.0.2
-      vue: 3.5.47(typescript-native-bridge@6.0.3-bridge.23.tsgo.7.0.2)
+  '@vue/shared@3.5.48': {}
 
-  '@vueuse/core@15.0.0(vue@3.5.47(typescript-native-bridge@6.0.3-bridge.23.tsgo.7.0.2))':
+  '@vue/tsconfig@0.9.1(typescript-native-bridge@6.0.3-tsgo.7.1.2.bridge.2)(vue@3.5.48(typescript-native-bridge@6.0.3-tsgo.7.1.2.bridge.2))':
+    optionalDependencies:
+      typescript: typescript-native-bridge@6.0.3-tsgo.7.1.2.bridge.2
+      vue: 3.5.48(typescript-native-bridge@6.0.3-tsgo.7.1.2.bridge.2)
+
+  '@vueuse/core@15.0.0(vue@3.5.48(typescript-native-bridge@6.0.3-tsgo.7.1.2.bridge.2))':
     dependencies:
       '@types/web-bluetooth': 0.0.21
       '@vueuse/metadata': 15.0.0
-      '@vueuse/shared': 15.0.0(vue@3.5.47(typescript-native-bridge@6.0.3-bridge.23.tsgo.7.0.2))
-      vue: 3.5.47(typescript-native-bridge@6.0.3-bridge.23.tsgo.7.0.2)
+      '@vueuse/shared': 15.0.0(vue@3.5.48(typescript-native-bridge@6.0.3-tsgo.7.1.2.bridge.2))
+      vue: 3.5.48(typescript-native-bridge@6.0.3-tsgo.7.1.2.bridge.2)
 
   '@vueuse/metadata@15.0.0': {}
 
-  '@vueuse/shared@15.0.0(vue@3.5.47(typescript-native-bridge@6.0.3-bridge.23.tsgo.7.0.2))':
+  '@vueuse/shared@15.0.0(vue@3.5.48(typescript-native-bridge@6.0.3-tsgo.7.1.2.bridge.2))':
     dependencies:
-      vue: 3.5.47(typescript-native-bridge@6.0.3-bridge.23.tsgo.7.0.2)
+      vue: 3.5.48(typescript-native-bridge@6.0.3-tsgo.7.1.2.bridge.2)
 
   '@xmldom/xmldom@0.9.12': {}
 
@@ -5753,23 +5679,6 @@ snapshots:
       get-intrinsic: 1.3.0
       is-array-buffer: 3.0.5
 
-  ast-kit@2.2.0:
-    dependencies:
-      '@babel/parser': 7.29.19
-      pathe: 2.0.3
-
-  ast-kit@3.0.1:
-    dependencies:
-      '@babel/parser': 8.1.7
-      estree-walker: 3.0.3
-      pathe: 2.0.3
-
-  ast-walker-scope@0.10.0:
-    dependencies:
-      '@babel/parser': 8.1.7
-      '@babel/types': 8.1.6
-      ast-kit: 3.0.1
-
   astral-regex@2.0.0: {}
 
   async-function@1.0.0: {}
@@ -5786,7 +5695,7 @@ snapshots:
     dependencies:
       possible-typed-array-names: 1.1.0
 
-  axios@1.22.0(debug@4.4.3):
+  axios@1.23.0(debug@4.4.3):
     dependencies:
       follow-redirects: 1.16.3(debug@4.4.3)
       form-data: 4.0.7
@@ -5957,71 +5866,67 @@ snapshots:
     dependencies:
       readdirp: 5.1.1
 
-  chokidar@6.0.1:
+  ckeditor5@49.3.2:
     dependencies:
-      readdirp: 5.1.1
-
-  ckeditor5@49.2.1:
-    dependencies:
-      '@ckeditor/ckeditor5-adapter-ckfinder': 49.2.1
-      '@ckeditor/ckeditor5-alignment': 49.2.1
-      '@ckeditor/ckeditor5-autoformat': 49.2.1
-      '@ckeditor/ckeditor5-autosave': 49.2.1
-      '@ckeditor/ckeditor5-basic-styles': 49.2.1
-      '@ckeditor/ckeditor5-block-quote': 49.2.1
-      '@ckeditor/ckeditor5-bookmark': 49.2.1
-      '@ckeditor/ckeditor5-ckbox': 49.2.1
-      '@ckeditor/ckeditor5-ckfinder': 49.2.1
-      '@ckeditor/ckeditor5-clipboard': 49.2.1
-      '@ckeditor/ckeditor5-cloud-services': 49.2.1
-      '@ckeditor/ckeditor5-code-block': 49.2.1
-      '@ckeditor/ckeditor5-core': 49.2.1
-      '@ckeditor/ckeditor5-easy-image': 49.2.1
-      '@ckeditor/ckeditor5-editor-balloon': 49.2.1
-      '@ckeditor/ckeditor5-editor-classic': 49.2.1
-      '@ckeditor/ckeditor5-editor-decoupled': 49.2.1
-      '@ckeditor/ckeditor5-editor-inline': 49.2.1
-      '@ckeditor/ckeditor5-editor-multi-root': 49.2.1
-      '@ckeditor/ckeditor5-emoji': 49.2.1
-      '@ckeditor/ckeditor5-engine': 49.2.1
-      '@ckeditor/ckeditor5-enter': 49.2.1
-      '@ckeditor/ckeditor5-essentials': 49.2.1
-      '@ckeditor/ckeditor5-find-and-replace': 49.2.1
-      '@ckeditor/ckeditor5-font': 49.2.1
-      '@ckeditor/ckeditor5-fullscreen': 49.2.1
-      '@ckeditor/ckeditor5-heading': 49.2.1
-      '@ckeditor/ckeditor5-highlight': 49.2.1
-      '@ckeditor/ckeditor5-horizontal-line': 49.2.1
-      '@ckeditor/ckeditor5-html-embed': 49.2.1
-      '@ckeditor/ckeditor5-html-support': 49.2.1
-      '@ckeditor/ckeditor5-icons': 49.2.1
-      '@ckeditor/ckeditor5-image': 49.2.1
-      '@ckeditor/ckeditor5-indent': 49.2.1
-      '@ckeditor/ckeditor5-language': 49.2.1
-      '@ckeditor/ckeditor5-link': 49.2.1
-      '@ckeditor/ckeditor5-list': 49.2.1
-      '@ckeditor/ckeditor5-markdown-gfm': 49.2.1
-      '@ckeditor/ckeditor5-media-embed': 49.2.1
-      '@ckeditor/ckeditor5-mention': 49.2.1
-      '@ckeditor/ckeditor5-minimap': 49.2.1
-      '@ckeditor/ckeditor5-page-break': 49.2.1
-      '@ckeditor/ckeditor5-paragraph': 49.2.1
-      '@ckeditor/ckeditor5-paste-from-office': 49.2.1
-      '@ckeditor/ckeditor5-remove-format': 49.2.1
-      '@ckeditor/ckeditor5-restricted-editing': 49.2.1
-      '@ckeditor/ckeditor5-select-all': 49.2.1
-      '@ckeditor/ckeditor5-show-blocks': 49.2.1
-      '@ckeditor/ckeditor5-source-editing': 49.2.1
-      '@ckeditor/ckeditor5-special-characters': 49.2.1
-      '@ckeditor/ckeditor5-style': 49.2.1
-      '@ckeditor/ckeditor5-table': 49.2.1
-      '@ckeditor/ckeditor5-typing': 49.2.1
-      '@ckeditor/ckeditor5-ui': 49.2.1
-      '@ckeditor/ckeditor5-undo': 49.2.1
-      '@ckeditor/ckeditor5-upload': 49.2.1
-      '@ckeditor/ckeditor5-utils': 49.2.1
-      '@ckeditor/ckeditor5-widget': 49.2.1
-      '@ckeditor/ckeditor5-word-count': 49.2.1
+      '@ckeditor/ckeditor5-adapter-ckfinder': 49.3.2
+      '@ckeditor/ckeditor5-alignment': 49.3.2
+      '@ckeditor/ckeditor5-autoformat': 49.3.2
+      '@ckeditor/ckeditor5-autosave': 49.3.2
+      '@ckeditor/ckeditor5-basic-styles': 49.3.2
+      '@ckeditor/ckeditor5-block-quote': 49.3.2
+      '@ckeditor/ckeditor5-bookmark': 49.3.2
+      '@ckeditor/ckeditor5-ckbox': 49.3.2
+      '@ckeditor/ckeditor5-ckfinder': 49.3.2
+      '@ckeditor/ckeditor5-clipboard': 49.3.2
+      '@ckeditor/ckeditor5-cloud-services': 49.3.2
+      '@ckeditor/ckeditor5-code-block': 49.3.2
+      '@ckeditor/ckeditor5-core': 49.3.2
+      '@ckeditor/ckeditor5-easy-image': 49.3.2
+      '@ckeditor/ckeditor5-editor-balloon': 49.3.2
+      '@ckeditor/ckeditor5-editor-classic': 49.3.2
+      '@ckeditor/ckeditor5-editor-decoupled': 49.3.2
+      '@ckeditor/ckeditor5-editor-inline': 49.3.2
+      '@ckeditor/ckeditor5-editor-multi-root': 49.3.2
+      '@ckeditor/ckeditor5-emoji': 49.3.2
+      '@ckeditor/ckeditor5-engine': 49.3.2
+      '@ckeditor/ckeditor5-enter': 49.3.2
+      '@ckeditor/ckeditor5-essentials': 49.3.2
+      '@ckeditor/ckeditor5-find-and-replace': 49.3.2
+      '@ckeditor/ckeditor5-font': 49.3.2
+      '@ckeditor/ckeditor5-fullscreen': 49.3.2
+      '@ckeditor/ckeditor5-heading': 49.3.2
+      '@ckeditor/ckeditor5-highlight': 49.3.2
+      '@ckeditor/ckeditor5-horizontal-line': 49.3.2
+      '@ckeditor/ckeditor5-html-embed': 49.3.2
+      '@ckeditor/ckeditor5-html-support': 49.3.2
+      '@ckeditor/ckeditor5-icons': 49.3.2
+      '@ckeditor/ckeditor5-image': 49.3.2
+      '@ckeditor/ckeditor5-indent': 49.3.2
+      '@ckeditor/ckeditor5-language': 49.3.2
+      '@ckeditor/ckeditor5-link': 49.3.2
+      '@ckeditor/ckeditor5-list': 49.3.2
+      '@ckeditor/ckeditor5-markdown-gfm': 49.3.2
+      '@ckeditor/ckeditor5-media-embed': 49.3.2
+      '@ckeditor/ckeditor5-mention': 49.3.2
+      '@ckeditor/ckeditor5-minimap': 49.3.2
+      '@ckeditor/ckeditor5-page-break': 49.3.2
+      '@ckeditor/ckeditor5-paragraph': 49.3.2
+      '@ckeditor/ckeditor5-paste-from-office': 49.3.2
+      '@ckeditor/ckeditor5-remove-format': 49.3.2
+      '@ckeditor/ckeditor5-restricted-editing': 49.3.2
+      '@ckeditor/ckeditor5-select-all': 49.3.2
+      '@ckeditor/ckeditor5-show-blocks': 49.3.2
+      '@ckeditor/ckeditor5-source-editing': 49.3.2
+      '@ckeditor/ckeditor5-special-characters': 49.3.2
+      '@ckeditor/ckeditor5-style': 49.3.2
+      '@ckeditor/ckeditor5-table': 49.3.2
+      '@ckeditor/ckeditor5-typing': 49.3.2
+      '@ckeditor/ckeditor5-ui': 49.3.2
+      '@ckeditor/ckeditor5-undo': 49.3.2
+      '@ckeditor/ckeditor5-upload': 49.3.2
+      '@ckeditor/ckeditor5-utils': 49.3.2
+      '@ckeditor/ckeditor5-widget': 49.3.2
+      '@ckeditor/ckeditor5-word-count': 49.3.2
     transitivePeerDependencies:
       - supports-color
 
@@ -6163,7 +6068,7 @@ snapshots:
 
   dijkstrajs@1.0.3: {}
 
-  dompurify@3.5.1:
+  dompurify@3.5.2:
     optionalDependencies:
       '@types/trusted-types': 2.0.7
 
@@ -6184,15 +6089,15 @@ snapshots:
 
   electron-to-chromium@1.5.507: {}
 
-  element-plus@2.14.9(vue@3.5.47(typescript-native-bridge@6.0.3-bridge.23.tsgo.7.0.2)):
+  element-plus@2.14.10(vue@3.5.48(typescript-native-bridge@6.0.3-tsgo.7.1.2.bridge.2)):
     dependencies:
       '@ctrl/tinycolor': 4.3.2
-      '@element-plus/icons-vue': 2.3.2(vue@3.5.47(typescript-native-bridge@6.0.3-bridge.23.tsgo.7.0.2))
+      '@element-plus/icons-vue': 2.3.2(vue@3.5.48(typescript-native-bridge@6.0.3-tsgo.7.1.2.bridge.2))
       '@floating-ui/dom': 1.8.0
       '@popperjs/core': '@sxzz/popperjs-es@2.11.8'
       '@types/lodash': 4.17.28
       '@types/lodash-es': 4.17.12
-      '@vueuse/core': 15.0.0(vue@3.5.47(typescript-native-bridge@6.0.3-bridge.23.tsgo.7.0.2))
+      '@vueuse/core': 15.0.0(vue@3.5.48(typescript-native-bridge@6.0.3-tsgo.7.1.2.bridge.2))
       async-validator: 4.2.5
       dayjs: 1.11.23
       lodash: 4.18.1
@@ -6200,7 +6105,7 @@ snapshots:
       lodash-unified: 1.0.3(@types/lodash-es@4.17.12)(lodash-es@4.18.1)(lodash@4.18.1)
       memoize-one: 6.0.0
       normalize-wheel-es: 1.2.0
-      vue: 3.5.47(typescript-native-bridge@6.0.3-bridge.23.tsgo.7.0.2)
+      vue: 3.5.48(typescript-native-bridge@6.0.3-tsgo.7.1.2.bridge.2)
       vue-component-type-helpers: 3.4.1
 
   elementtree@0.1.7:
@@ -6301,7 +6206,7 @@ snapshots:
       is-date-object: 1.1.0
       is-symbol: 1.1.1
 
-  es-toolkit@1.52.0: {}
+  es-toolkit@1.54.0: {}
 
   escalade@3.2.0: {}
 
@@ -6775,7 +6680,7 @@ snapshots:
     optionalDependencies:
       canvg: 3.0.11
       core-js: 3.51.0
-      dompurify: 3.5.1
+      dompurify: 3.5.2
       html2canvas: 1.4.1
 
   kleur@3.0.3: {}
@@ -6843,12 +6748,6 @@ snapshots:
       pkg-types: 2.4.0
       quansync: 0.2.11
 
-  local-pkg@2.0.0:
-    dependencies:
-      mlly: 1.8.2
-      pkg-types: 2.4.0
-      quansync: 1.0.0
-
   locate-path@5.0.0:
     dependencies:
       p-locate: 4.1.0
@@ -6872,10 +6771,6 @@ snapshots:
   lru-cache@5.1.1:
     dependencies:
       yallist: 3.1.1
-
-  magic-string-ast@1.0.3:
-    dependencies:
-      magic-string: 0.30.21
 
   magic-string@0.30.21:
     dependencies:
@@ -7239,8 +7134,6 @@ snapshots:
 
   muggle-string@0.4.1: {}
 
-  muggle-string@1.0.6: {}
-
   nanoid@3.3.20: {}
 
   napi-windows-process-start-time@0.1.0:
@@ -7338,13 +7231,13 @@ snapshots:
 
   picomatch@4.0.7: {}
 
-  pinia@4.1.0(@vue/devtools-api@8.2.1)(typescript-native-bridge@6.0.3-bridge.23.tsgo.7.0.2)(vue@3.5.47(typescript-native-bridge@6.0.3-bridge.23.tsgo.7.0.2)):
+  pinia@4.1.1(@vue/devtools-api@8.2.1)(typescript-native-bridge@6.0.3-tsgo.7.1.2.bridge.2)(vue@3.5.48(typescript-native-bridge@6.0.3-tsgo.7.1.2.bridge.2)):
     dependencies:
       '@vue/devtools-api': 8.2.1
       nostics: 1.4.0
-      vue: 3.5.47(typescript-native-bridge@6.0.3-bridge.23.tsgo.7.0.2)
+      vue: 3.5.48(typescript-native-bridge@6.0.3-tsgo.7.1.2.bridge.2)
     optionalDependencies:
-      typescript: typescript-native-bridge@6.0.3-bridge.23.tsgo.7.0.2
+      typescript: typescript-native-bridge@6.0.3-tsgo.7.1.2.bridge.2
 
   pkg-types@1.3.1:
     dependencies:
@@ -7358,11 +7251,11 @@ snapshots:
       exsolve: 1.3.1
       pathe: 2.0.3
 
-  playwright-core@1.66.0: {}
+  playwright-core@1.66.1: {}
 
-  playwright@1.66.0:
+  playwright@1.66.1:
     dependencies:
-      playwright-core: 1.66.0
+      playwright-core: 1.66.1
 
   plist@3.1.1:
     dependencies:
@@ -7402,8 +7295,6 @@ snapshots:
       yargs: 15.4.1
 
   quansync@0.2.11: {}
-
-  quansync@1.0.0: {}
 
   raf@3.4.1:
     dependencies:
@@ -7564,27 +7455,27 @@ snapshots:
       glob: 14.0.7
       package-json-from-dist: 1.0.1
 
-  rolldown@1.4.0:
+  rolldown@1.6.0:
     dependencies:
-      '@oxc-project/types': 0.161.0
+      '@oxc-project/types': 0.164.0
       '@rolldown/pluginutils': 1.1.2
     optionalDependencies:
-      '@rolldown/binding-android-arm-eabi': 1.4.0
-      '@rolldown/binding-android-arm64': 1.4.0
-      '@rolldown/binding-darwin-arm64': 1.4.0
-      '@rolldown/binding-darwin-x64': 1.4.0
-      '@rolldown/binding-freebsd-x64': 1.4.0
-      '@rolldown/binding-linux-arm-gnueabihf': 1.4.0
-      '@rolldown/binding-linux-arm64-gnu': 1.4.0
-      '@rolldown/binding-linux-arm64-musl': 1.4.0
-      '@rolldown/binding-linux-ppc64-gnu': 1.4.0
-      '@rolldown/binding-linux-s390x-gnu': 1.4.0
-      '@rolldown/binding-linux-x64-gnu': 1.4.0
-      '@rolldown/binding-linux-x64-musl': 1.4.0
-      '@rolldown/binding-openharmony-arm64': 1.4.0
-      '@rolldown/binding-wasm32-wasi': 1.4.0
-      '@rolldown/binding-win32-arm64-msvc': 1.4.0
-      '@rolldown/binding-win32-x64-msvc': 1.4.0
+      '@rolldown/binding-android-arm-eabi': 1.6.0
+      '@rolldown/binding-android-arm64': 1.6.0
+      '@rolldown/binding-darwin-arm64': 1.6.0
+      '@rolldown/binding-darwin-x64': 1.6.0
+      '@rolldown/binding-freebsd-x64': 1.6.0
+      '@rolldown/binding-linux-arm-gnueabihf': 1.6.0
+      '@rolldown/binding-linux-arm64-gnu': 1.6.0
+      '@rolldown/binding-linux-arm64-musl': 1.6.0
+      '@rolldown/binding-linux-ppc64-gnu': 1.6.0
+      '@rolldown/binding-linux-s390x-gnu': 1.6.0
+      '@rolldown/binding-linux-x64-gnu': 1.6.0
+      '@rolldown/binding-linux-x64-musl': 1.6.0
+      '@rolldown/binding-openharmony-arm64': 1.6.0
+      '@rolldown/binding-wasm32-wasi': 1.6.0
+      '@rolldown/binding-win32-arm64-msvc': 1.6.0
+      '@rolldown/binding-win32-x64-msvc': 1.6.0
 
   rollup@4.71.0:
     dependencies:
@@ -7944,15 +7835,15 @@ snapshots:
       possible-typed-array-names: 1.1.0
       reflect.getprototypeof: 1.0.10
 
-  typescript-native-bridge@6.0.3-bridge.23.tsgo.7.0.2:
+  typescript-native-bridge@6.0.3-tsgo.7.1.2.bridge.2:
     optionalDependencies:
-      '@typescript-native-bridge/darwin-arm64': 6.0.3-bridge.23.tsgo.7.0.2
-      '@typescript-native-bridge/darwin-x64': 6.0.3-bridge.23.tsgo.7.0.2
-      '@typescript-native-bridge/linux-arm': 6.0.3-bridge.23.tsgo.7.0.2
-      '@typescript-native-bridge/linux-arm64': 6.0.3-bridge.23.tsgo.7.0.2
-      '@typescript-native-bridge/linux-x64': 6.0.3-bridge.23.tsgo.7.0.2
-      '@typescript-native-bridge/win32-arm64': 6.0.3-bridge.23.tsgo.7.0.2
-      '@typescript-native-bridge/win32-x64': 6.0.3-bridge.23.tsgo.7.0.2
+      '@typescript-native-bridge/darwin-arm64': 6.0.3-tsgo.7.1.2.bridge.2
+      '@typescript-native-bridge/darwin-x64': 6.0.3-tsgo.7.1.2.bridge.2
+      '@typescript-native-bridge/linux-arm': 6.0.3-tsgo.7.1.2.bridge.2
+      '@typescript-native-bridge/linux-arm64': 6.0.3-tsgo.7.1.2.bridge.2
+      '@typescript-native-bridge/linux-x64': 6.0.3-tsgo.7.1.2.bridge.2
+      '@typescript-native-bridge/win32-arm64': 6.0.3-tsgo.7.1.2.bridge.2
+      '@typescript-native-bridge/win32-x64': 6.0.3-tsgo.7.1.2.bridge.2
 
   ufo@1.6.4: {}
 
@@ -7986,7 +7877,7 @@ snapshots:
       trough: 2.2.0
       vfile: 6.0.3
 
-  unimport@6.5.0(rolldown@1.4.0)(rollup@4.71.0)(vite@8.4.3(@types/node@26.6.12)(terser@5.51.4)):
+  unimport@6.5.0(rolldown@1.6.0)(rollup@4.71.0)(vite@8.4.6(@types/node@26.6.12)(terser@5.51.4)):
     dependencies:
       acorn: 8.19.2
       escape-string-regexp: 5.0.0
@@ -8000,10 +7891,10 @@ snapshots:
       scule: 1.3.0
       strip-literal: 4.0.0
       tinyglobby: 0.2.17
-      unplugin: 3.7.0(rolldown@1.4.0)(rollup@4.71.0)(vite@8.4.3(@types/node@26.6.12)(terser@5.51.4))
+      unplugin: 3.7.0(rolldown@1.6.0)(rollup@4.71.0)(vite@8.4.6(@types/node@26.6.12)(terser@5.51.4))
       unplugin-utils: 0.3.2
     optionalDependencies:
-      rolldown: 1.4.0
+      rolldown: 1.6.0
     transitivePeerDependencies:
       - '@farmfe/core'
       - '@rsbuild/core'
@@ -8050,16 +7941,16 @@ snapshots:
 
   universalify@2.0.1: {}
 
-  unplugin-auto-import@21.1.0(@vueuse/core@15.0.0(vue@3.5.47(typescript-native-bridge@6.0.3-bridge.23.tsgo.7.0.2)))(rolldown@1.4.0)(rollup@4.71.0)(vite@8.4.3(@types/node@26.6.12)(terser@5.51.4)):
+  unplugin-auto-import@21.1.0(@vueuse/core@15.0.0(vue@3.5.48(typescript-native-bridge@6.0.3-tsgo.7.1.2.bridge.2)))(rolldown@1.6.0)(rollup@4.71.0)(vite@8.4.6(@types/node@26.6.12)(terser@5.51.4)):
     dependencies:
       local-pkg: 1.2.1
       magic-string: 1.4.5
       picomatch: 4.0.7
-      unimport: 6.5.0(rolldown@1.4.0)(rollup@4.71.0)(vite@8.4.3(@types/node@26.6.12)(terser@5.51.4))
-      unplugin: 3.7.0(rolldown@1.4.0)(rollup@4.71.0)(vite@8.4.3(@types/node@26.6.12)(terser@5.51.4))
+      unimport: 6.5.0(rolldown@1.6.0)(rollup@4.71.0)(vite@8.4.6(@types/node@26.6.12)(terser@5.51.4))
+      unplugin: 3.7.0(rolldown@1.6.0)(rollup@4.71.0)(vite@8.4.6(@types/node@26.6.12)(terser@5.51.4))
       unplugin-utils: 0.3.2
     optionalDependencies:
-      '@vueuse/core': 15.0.0(vue@3.5.47(typescript-native-bridge@6.0.3-bridge.23.tsgo.7.0.2))
+      '@vueuse/core': 15.0.0(vue@3.5.48(typescript-native-bridge@6.0.3-tsgo.7.1.2.bridge.2))
     transitivePeerDependencies:
       - '@farmfe/core'
       - '@rsbuild/core'
@@ -8078,7 +7969,7 @@ snapshots:
       pathe: 2.0.3
       picomatch: 4.0.7
 
-  unplugin-vue-components@32.1.0(rolldown@1.4.0)(rollup@4.71.0)(vite@8.4.3(@types/node@26.6.12)(terser@5.51.4))(vue@3.5.47(typescript-native-bridge@6.0.3-bridge.23.tsgo.7.0.2)):
+  unplugin-vue-components@32.1.0(rolldown@1.6.0)(rollup@4.71.0)(vite@8.4.6(@types/node@26.6.12)(terser@5.51.4))(vue@3.5.48(typescript-native-bridge@6.0.3-tsgo.7.1.2.bridge.2)):
     dependencies:
       chokidar: 5.0.0
       local-pkg: 1.2.1
@@ -8087,9 +7978,9 @@ snapshots:
       obug: 2.2.1
       picomatch: 4.0.7
       tinyglobby: 0.2.17
-      unplugin: 3.7.0(rolldown@1.4.0)(rollup@4.71.0)(vite@8.4.3(@types/node@26.6.12)(terser@5.51.4))
+      unplugin: 3.7.0(rolldown@1.6.0)(rollup@4.71.0)(vite@8.4.6(@types/node@26.6.12)(terser@5.51.4))
       unplugin-utils: 0.3.2
-      vue: 3.5.47(typescript-native-bridge@6.0.3-bridge.23.tsgo.7.0.2)
+      vue: 3.5.48(typescript-native-bridge@6.0.3-tsgo.7.1.2.bridge.2)
     transitivePeerDependencies:
       - '@farmfe/core'
       - '@rsbuild/core'
@@ -8102,16 +7993,16 @@ snapshots:
       - vite
       - webpack
 
-  unplugin@3.7.0(rolldown@1.4.0)(rollup@4.71.0)(vite@8.4.3(@types/node@26.6.12)(terser@5.51.4)):
+  unplugin@3.7.0(rolldown@1.6.0)(rollup@4.71.0)(vite@8.4.6(@types/node@26.6.12)(terser@5.51.4)):
     dependencies:
       '@jridgewell/remapping': 2.3.5
       '@rolldown/pluginutils': 1.1.2
       picomatch: 4.0.7
       webpack-virtual-modules: 0.6.2
     optionalDependencies:
-      rolldown: 1.4.0
+      rolldown: 1.6.0
       rollup: 4.71.0
-      vite: 8.4.3(@types/node@26.6.12)(terser@5.51.4)
+      vite: 8.4.6(@types/node@26.6.12)(terser@5.51.4)
 
   untildify@4.0.0: {}
 
@@ -8141,23 +8032,23 @@ snapshots:
       '@types/unist': 3.0.3
       vfile-message: 4.0.4
 
-  vite-plugin-pwa@2.0.0(vite@8.4.3(@types/node@26.6.12)(terser@5.51.4))(workbox-build@7.4.1)(workbox-window@7.4.1):
+  vite-plugin-pwa@2.0.0(vite@8.4.6(@types/node@26.6.12)(terser@5.51.4))(workbox-build@7.4.1)(workbox-window@7.4.1):
     dependencies:
       debug: 4.4.3
       pretty-bytes: 6.1.1
       tinyglobby: 0.2.17
-      vite: 8.4.3(@types/node@26.6.12)(terser@5.51.4)
+      vite: 8.4.6(@types/node@26.6.12)(terser@5.51.4)
       workbox-build: 7.4.1
       workbox-window: 7.4.1
     transitivePeerDependencies:
       - supports-color
 
-  vite@8.4.3(@types/node@26.6.12)(terser@5.51.4):
+  vite@8.4.6(@types/node@26.6.12)(terser@5.51.4):
     dependencies:
       lightningcss: 1.33.0
       picomatch: 4.0.7
       postcss: 8.5.35
-      rolldown: 1.4.0
+      rolldown: 1.6.0
       tinyglobby: 0.2.17
     optionalDependencies:
       '@types/node': 26.6.12
@@ -8180,37 +8071,28 @@ snapshots:
 
   vue-component-type-helpers@3.4.1: {}
 
-  vue-i18n@11.5.0(vue@3.5.47(typescript-native-bridge@6.0.3-bridge.23.tsgo.7.0.2)):
+  vue-i18n@11.6.0(vue@3.5.48(typescript-native-bridge@6.0.3-tsgo.7.1.2.bridge.2)):
     dependencies:
-      '@intlify/core-base': 11.5.0
-      '@intlify/devtools-types': 11.5.0
-      '@intlify/shared': 11.5.0
+      '@intlify/core-base': 11.6.0
+      '@intlify/devtools-types': 11.6.0
+      '@intlify/shared': 11.6.0
       '@vue/devtools-api': 6.6.4
-      vue: 3.5.47(typescript-native-bridge@6.0.3-bridge.23.tsgo.7.0.2)
+      vue: 3.5.48(typescript-native-bridge@6.0.3-tsgo.7.1.2.bridge.2)
 
-  vue-router@5.7.1(@vue/compiler-sfc@3.5.47)(pinia@4.1.0(@vue/devtools-api@8.2.1)(typescript-native-bridge@6.0.3-bridge.23.tsgo.7.0.2)(vue@3.5.47(typescript-native-bridge@6.0.3-bridge.23.tsgo.7.0.2)))(rolldown@1.4.0)(rollup@4.71.0)(vite@8.4.3(@types/node@26.6.12)(terser@5.51.4))(vue@3.5.47(typescript-native-bridge@6.0.3-bridge.23.tsgo.7.0.2)):
+  vue-router@5.7.7(@vue/compiler-sfc@3.5.48)(pinia@4.1.1(@vue/devtools-api@8.2.1)(typescript-native-bridge@6.0.3-tsgo.7.1.2.bridge.2)(vue@3.5.48(typescript-native-bridge@6.0.3-tsgo.7.1.2.bridge.2)))(rolldown@1.6.0)(rollup@4.71.0)(vite@8.4.6(@types/node@26.6.12)(terser@5.51.4))(vue@3.5.48(typescript-native-bridge@6.0.3-tsgo.7.1.2.bridge.2)):
     dependencies:
-      '@vue-macros/common': 3.1.4(vue@3.5.47(typescript-native-bridge@6.0.3-bridge.23.tsgo.7.0.2))
       '@vue/devtools-api': 8.2.1
-      ast-walker-scope: 0.10.0
-      chokidar: 6.0.1
       confbox: 0.3.2
-      local-pkg: 2.0.0
-      magic-string: 1.4.5
-      mlly: 1.8.2
-      muggle-string: 1.0.6
       nostics: 1.4.0
       pathe: 2.0.3
       picomatch: 4.0.7
-      scule: 1.3.0
       tinyglobby: 0.2.17
-      unplugin: 3.7.0(rolldown@1.4.0)(rollup@4.71.0)(vite@8.4.3(@types/node@26.6.12)(terser@5.51.4))
-      unplugin-utils: 0.3.2
-      vue: 3.5.47(typescript-native-bridge@6.0.3-bridge.23.tsgo.7.0.2)
+      unplugin: 3.7.0(rolldown@1.6.0)(rollup@4.71.0)(vite@8.4.6(@types/node@26.6.12)(terser@5.51.4))
+      vue: 3.5.48(typescript-native-bridge@6.0.3-tsgo.7.1.2.bridge.2)
     optionalDependencies:
-      '@vue/compiler-sfc': 3.5.47
-      pinia: 4.1.0(@vue/devtools-api@8.2.1)(typescript-native-bridge@6.0.3-bridge.23.tsgo.7.0.2)(vue@3.5.47(typescript-native-bridge@6.0.3-bridge.23.tsgo.7.0.2))
-      vite: 8.4.3(@types/node@26.6.12)(terser@5.51.4)
+      '@vue/compiler-sfc': 3.5.48
+      pinia: 4.1.1(@vue/devtools-api@8.2.1)(typescript-native-bridge@6.0.3-tsgo.7.1.2.bridge.2)(vue@3.5.48(typescript-native-bridge@6.0.3-tsgo.7.1.2.bridge.2))
+      vite: 8.4.6(@types/node@26.6.12)(terser@5.51.4)
     transitivePeerDependencies:
       - '@farmfe/core'
       - '@rsbuild/core'
@@ -8222,21 +8104,21 @@ snapshots:
       - unloader
       - webpack
 
-  vue-tsc@3.4.1(typescript-native-bridge@6.0.3-bridge.23.tsgo.7.0.2):
+  vue-tsc@3.4.4(typescript-native-bridge@6.0.3-tsgo.7.1.2.bridge.2):
     dependencies:
-      '@volar/typescript': 2.4.33(typescript-native-bridge@6.0.3-bridge.23.tsgo.7.0.2)
-      '@vue/language-core': 3.4.1
-      typescript: typescript-native-bridge@6.0.3-bridge.23.tsgo.7.0.2
+      '@volar/typescript': 2.4.35(typescript-native-bridge@6.0.3-tsgo.7.1.2.bridge.2)
+      '@vue/language-core': 3.4.4
+      typescript: typescript-native-bridge@6.0.3-tsgo.7.1.2.bridge.2
 
-  vue@3.5.47(typescript-native-bridge@6.0.3-bridge.23.tsgo.7.0.2):
+  vue@3.5.48(typescript-native-bridge@6.0.3-tsgo.7.1.2.bridge.2):
     dependencies:
-      '@vue/compiler-dom': 3.5.47
-      '@vue/compiler-sfc': 3.5.47
-      '@vue/runtime-dom': 3.5.47
-      '@vue/server-renderer': 3.5.47
-      '@vue/shared': 3.5.47
+      '@vue/compiler-dom': 3.5.48
+      '@vue/compiler-sfc': 3.5.48
+      '@vue/runtime-dom': 3.5.48
+      '@vue/server-renderer': 3.5.48
+      '@vue/shared': 3.5.48
     optionalDependencies:
-      typescript: typescript-native-bridge@6.0.3-bridge.23.tsgo.7.0.2
+      typescript: typescript-native-bridge@6.0.3-tsgo.7.1.2.bridge.2
 
   web-namespaces@2.0.1: {}
 
