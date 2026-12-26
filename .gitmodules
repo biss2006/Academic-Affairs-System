@@ -1,6 +1,6 @@
 [submodule "Academic-Affairs-System.wiki"]
 	path = Academic-Affairs-System.wiki
-	url = https://git.biss.click/biss/Academic-Affairs-System.wiki.git
+	url = https://github.com/bishshi/Academic-Affairs-System.wiki.git
 [submodule "CaptchaKit"]
 	path = packages/CaptchaKit
-	url = https://git.biss.click/biss/CaptchaKit.git
+	url = https://github.com/bishshi/CaptchaKit.git
