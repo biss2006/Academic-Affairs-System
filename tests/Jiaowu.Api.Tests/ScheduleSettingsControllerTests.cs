@@ -334,6 +334,11 @@ public sealed class ScheduleSettingsControllerTests
                 previousConnectionString);
         }
         await using var ownedDb = db;
+        await VerifyScheduleSettingsAsync(db);
+    }
+
+    internal static async Task VerifyScheduleSettingsAsync(AppDbContext db)
+    {
         var term = await db.AcademicTerms.FirstAsync();
         var course = await db.Courses.FirstAsync();
         var teacher = await db.Teachers.FirstAsync(

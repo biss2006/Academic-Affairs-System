@@ -896,6 +896,16 @@ SQLite 开发环境直接使用在线备份 API。MySQL 环境需要在服务器
 
 ## 跨平台发布与 Docker
 
+### GitHub Actions
+
+- `.github/workflows/rc-acceptance.yml` 在 master 推送、向 master 提交 PR 或手动运行时验收。同一引用的新运行会取消旧运行。MySQL 8.4 镜像拉取与后端构建并行，容器仅绑定回环地址。临时库会验证迁移、学费快照与排课约束等查询，无需提供共享数据库。测试报告与发布目录最多保留 14 天。
+- `.github/workflows/publish.yml` 处理非 beta 的 `v` 前缀版本标签，程序包签名校验通过、GHCR 多架构镜像推送成功后才创建 GitHub Release。预发布标签会标记为 Prerelease。最终压缩包工作流产物保留 7 天。
+- `.github/workflows/beta.yml` 处理 `v*-beta*` 标签，仅打包签名，最终产物保留 14 天。两个流程的中间产物只保留 1 天，过期后需重新运行完整流程。
+- 标签必须使用不带构建元数据的 SemVer，例如 `v3.1.0-beta3`，去掉 `v` 后应与 `versions.props` 中后端、前端和 Swagger 版本一致。手动选择标签时沿用标签规则。手动选择分支时仅允许 master，生成 `0.0.0-dev.<运行号>` 或 `0.0.0-beta.<运行号>` 测试包，不创建 Release。手动运行 publish 仍会推送带 manual 和 SHA 标签的镜像。
+- 签名任务分别引用 GitHub 的 `production` 和 `beta` 环境。请在仓库设置中限制允许部署的分支与标签，将 `PACKAGE_SIGNING_PRIVATE_KEY_BASE64` 放在对应环境的 Secrets 中，移除不再需要的仓库级副本。可在环境变量（Variables）中设置独立可信 PEM 公钥的 Base64 值 `PACKAGE_SIGNING_PUBLIC_KEY_BASE64`。未设置时会告警，仅用签名私钥导出的公钥检查一致性，不能验证发布者身份。
+
+### Gitea Actions
+
 `.gitea/workflows/publish.yml` 在推送 `v*` 标签或手动运行时执行，beta 标签由单独的
 工作流处理。工作流生成以下依赖框架的程序包，目标服务器需要安装匹配版本的 ASP.NET Core Runtime：
 

@@ -124,6 +124,23 @@ public sealed class LiveMySqlAcceptanceTests
                 Assert.Equal(0, await db.GradeAppeals.CountAsync());
                 Assert.Equal(0, await db.NotificationDeliveries.CountAsync());
                 Assert.Equal(2, await db.TuitionCreditSnapshots.CountAsync());
+                var collegeId = await db.Colleges.Where(x => x.Code == "RC-ACCEPTANCE").Select(x => x.Id).SingleAsync();
+                db.Add(new Teacher { TeacherNumber = "RC-TEACHER", Name = "验收教师", CollegeId = collegeId });
+                db.Add(new Classroom
+                {
+                    Code = "RC-ROOM",
+                    Name = "验收教室",
+                    Capacity = 80,
+                    Building = new Building
+                    {
+                        Code = "RC-BUILDING",
+                        Name = "验收教学楼",
+                        Campus = new Campus { Code = "RC-CAMPUS", Name = "验收校区" }
+                    }
+                });
+                await db.SaveChangesAsync();
+                await ScheduleSettingsControllerTests.VerifyScheduleSettingsAsync(db);
+
                 if (verifyJobs)
                     await LiveJobInfrastructure.VerifyAsync(db, databaseBuilder.ConnectionString);
             }

@@ -7,24 +7,20 @@ on:
     branches: [master]
   workflow_dispatch:
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   acceptance:
     name: MySQL, permission, browser and package acceptance
     runs-on: ubuntu-latest
     permissions:
       contents: read
-    services:
-      mysql:
-        image: mysql:8.4
-        env:
-          MYSQL_ROOT_PASSWORD: rc-acceptance-password
-        ports:
-          - 3306:3306
-        options: >-
-          --health-cmd="mysqladmin ping -h 127.0.0.1 -prc-acceptance-password"
-          --health-interval=10s
-          --health-timeout=5s
-          --health-retries=12
+    timeout-minutes: 120
+    env:
+      MYSQL_CONTAINER: jiaowu-rc-${{ github.run_id }}-${{ github.run_attempt }}
+      MYSQL_ROOT_PASSWORD: rc-acceptance-password
 
     steps:
       - name: Check out repository
@@ -36,12 +32,20 @@ jobs:
       - name: Set up .NET
         uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: "11.0.101"
+          global-json-file: global.json
+
+      - name: Cache NuGet packages
+        uses: actions/cache@v4
+        with:
+          path: ~/.nuget/packages
+          key: nuget-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('**/*.csproj', '**/*.props', '**/*.targets', 'global.json', 'dotnet-tools.json', '**/NuGet.config') }}
+          restore-keys: |
+            nuget-${{ runner.os }}-${{ runner.arch }}-
 
       - name: Set up pnpm
         uses: pnpm/action-setup@v4
         with:
-          version: 12.28.0
+          package_json_file: web/package.json
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
@@ -50,24 +54,63 @@ jobs:
           cache: pnpm
           cache-dependency-path: web/pnpm-lock.yaml
 
-      - name: Install Chinese PDF font
+      - name: Prepare MySQL 8.4 alongside backend build
+        shell: bash
         run: |
+          set -euo pipefail
+          timeout 8m docker pull mysql:8.4 &
+          mysql_pid=$!
+          trap 'kill "$mysql_pid" 2>/dev/null || true' EXIT
           sudo apt-get update
           sudo apt-get install --yes fonts-noto-cjk
-
-      - name: Restore and build backend
-        run: |
+          dotnet tool restore
           dotnet restore Jiaowu.slnx
           dotnet build Jiaowu.slnx --configuration Release --no-restore
+          wait_start=$SECONDS
+          wait "$mysql_pid"
+          echo "Additional wait for MySQL pull: $((SECONDS - wait_start))s" >> "$GITHUB_STEP_SUMMARY"
+          trap - EXIT
+          docker run --detach --name "$MYSQL_CONTAINER" \
+            --env MYSQL_ROOT_PASSWORD --env MYSQL_ROOT_HOST=% \
+            --publish 127.0.0.1:3306:3306 mysql:8.4
+
+      - name: Verify migrations
+        shell: bash
+        run: |
+          args=(--project src/Jiaowu.Api --startup-project src/Jiaowu.Api --configuration Release --no-build)
+          dotnet ef migrations list "${args[@]}" --no-connect
+          dotnet ef migrations has-pending-model-changes "${args[@]}"
 
       - name: Run backend regression and permission matrix
-        run: dotnet test Jiaowu.slnx --configuration Release --no-build --no-restore
+        run: >-
+          dotnet test Jiaowu.slnx --configuration Release --no-build --no-restore
+          --filter "Category!=LiveMySql"
+          --logger "trx;LogFilePrefix=backend" --results-directory artifacts/test-results
+
+      - name: Wait for MySQL TCP readiness
+        shell: bash
+        run: |
+          for attempt in {1..60}; do
+            if docker exec "$MYSQL_CONTAINER" sh -c 'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" mysql --protocol=TCP -h127.0.0.1 -uroot -e "SELECT 1"'; then
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "::error::MySQL did not become ready"
+          exit 1
 
       - name: Run disposable MySQL 8.4 migration and query acceptance
         env:
           JIAOWU_REQUIRE_MYSQL_TESTS: "1"
-          JIAOWU_TEST_MYSQL: Server=127.0.0.1;Port=3306;User=root;Password=rc-acceptance-password;SslMode=None;AllowPublicKeyRetrieval=True;
-        run: dotnet test tests/Jiaowu.Api.Tests/Jiaowu.Api.Tests.csproj --configuration Release --no-build --no-restore --filter Category=LiveMySql
+          JIAOWU_TEST_MYSQL: Server=127.0.0.1;Port=3306;User=root;Password=${{ env.MYSQL_ROOT_PASSWORD }};SslMode=None;AllowPublicKeyRetrieval=True;
+        run: dotnet test tests/Jiaowu.Api.Tests/Jiaowu.Api.Tests.csproj --configuration Release --no-build --no-restore --filter Category=LiveMySql --logger "trx;LogFilePrefix=mysql" --results-directory artifacts/test-results
+
+      - name: Remove disposable MySQL
+        if: always()
+        run: |
+          if docker container inspect "$MYSQL_CONTAINER" >/dev/null 2>&1; then
+            docker rm --force --volumes "$MYSQL_CONTAINER"
+          fi
 
       - name: Install and audit frontend dependencies
         working-directory: web
@@ -89,9 +132,8 @@ jobs:
         working-directory: web
         run: pnpm run test:e2e
 
-      - name: Verify migrations and publish artifact
+      - name: Publish artifact
         run: |
-          dotnet ef migrations list --project src/Jiaowu.Api/Jiaowu.Api.csproj --startup-project src/Jiaowu.Api/Jiaowu.Api.csproj --no-connect
           dotnet publish src/Jiaowu.Api/Jiaowu.Api.csproj --configuration Release --no-restore --output artifacts/publish -p:BuildFrontendOnPublish=false
 
       - name: Write retained acceptance report
@@ -106,8 +148,10 @@ jobs:
           - Run: ${GITHUB_RUN_NUMBER}
           - Commit: ${GITHUB_SHA}
           - Result: ${JOB_STATUS}
-          - Evidence: backend logs, disposable MySQL migration/query test, Playwright report, and published artifact are retained with this run.
+          - Available reports and build outputs:
+          $(find artifacts/test-results web/playwright-report web/test-results artifacts/publish -maxdepth 0 -type d -print 2>/dev/null | sed 's/^/  - /')
           EOF
+          cat artifacts/rc-acceptance/report.md >> "$GITHUB_STEP_SUMMARY"
         env:
           JOB_STATUS: ${{ job.status }}
 
@@ -117,8 +161,10 @@ jobs:
         with:
           name: rc-acceptance-${{ github.run_number }}
           path: |
+            artifacts/test-results
             artifacts/rc-acceptance
             artifacts/publish
             web/playwright-report
             web/test-results
-          if-no-files-found: warn
+          retention-days: 14
+          if-no-files-found: error
