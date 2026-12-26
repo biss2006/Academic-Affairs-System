@@ -45,3 +45,18 @@ export const lockStatus = (v: unknown) =>
 export const allDimensionsLocked = (batch?: AssessmentSchedule) =>
   !!batch?.dimensionLocks?.length &&
   batch.dimensionLocks.every((x) => lockStatus(x.status) === 3);
+
+type ScheduleForm = Record<(typeof scheduleNodeFields)[number][1], string>;
+
+export function orderedSchedule(form: ScheduleForm) {
+  const nodes = scheduleNodeFields
+    .filter(([, field]) => form[field])
+    .map(([nodeType, field]) => ({
+      nodeType,
+      scheduledAt: form[field],
+      executionMode: 1,
+    }));
+  return nodes.some((node, index) =>
+    index > 0 && new Date(node.scheduledAt) < new Date(nodes[index - 1].scheduledAt),
+  ) ? null : nodes;
+}

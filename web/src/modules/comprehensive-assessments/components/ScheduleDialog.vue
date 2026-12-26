@@ -4,7 +4,7 @@ import { ElMessage } from "element-plus";
 import { safe } from "../api/safe";
 import { reactive, ref } from "vue";
 import http from "../../../api/http";
-import { scheduleType, scheduleNodeFields, allDimensionsLocked, type AssessmentSchedule } from "../schedule";
+import { orderedSchedule, scheduleType, scheduleNodeFields, allDimensionsLocked, type AssessmentSchedule } from "../schedule";
 
 const { t } = useI18n();
 const emit = defineEmits<{ saved: [] }>();
@@ -45,20 +45,8 @@ const scheduleNodeCompleted = (nodeType: number) =>
 async function saveSchedule() {
   const target = scheduleTarget.value;
   if (!target || saving.value) return;
-  const nodes = scheduleNodeFields
-    .filter(([, field]) => scheduleForm[field])
-    .map(([nodeType, field]) => ({
-      nodeType,
-      scheduledAt: scheduleForm[field],
-      executionMode: 1,
-    }));
-  if (
-    nodes.some(
-      (x, index) =>
-        index &&
-        new Date(x.scheduledAt) < new Date(nodes[index - 1].scheduledAt),
-    )
-  )
+  const nodes = orderedSchedule(scheduleForm);
+  if (!nodes)
     return ElMessage.warning(
       t("assessmentScript.scheduleMilestonesInWorkflowOrder"),
     );

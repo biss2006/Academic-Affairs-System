@@ -39,3 +39,14 @@ export interface PendingDeclaration {
   evidenceDescription?: string;
   evidenceUrl?: string;
 }
+
+export interface AssessmentAppeal {
+  id: string;
+  status: string | number;
+  studentNumber: string;
+  name: string;
+  className: string;
+  dimensionName?: string | null;
+  reason: string;
+  reviewComment?: string | null;
+}

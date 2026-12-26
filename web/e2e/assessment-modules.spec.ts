@@ -144,3 +144,99 @@ test('college review validates score bounds and requires rejection reasons', asy
     ['second', { approved: false, approvedScore: null, comment: '请补充证明' }],
   ])
 })
+
+test('batch creation uses the published scheme and its dimension locks', async ({ page }) => {
+  await page.route('**/api/licenses/status', route => route.fulfill({ json: { isLicensed: true } }))
+  await page.route('**/api/comprehensive-assessments/schemes', route => route.fulfill({ json: [
+    { id: 'draft', name: '草稿', status: 1, version: 2, dimensions: [] },
+    { id: 'live', name: '生效方案', status: 'Published', version: 1, dimensions: [{ id: 'academic' }] },
+  ] }))
+  const writes: unknown[] = []
+  await page.route(batches, route => {
+    if (route.request().method() === 'GET') return route.fallback()
+    writes.push(route.request().postDataJSON())
+    return route.fulfill({ status: 204 })
+  })
+  await page.goto('/comprehensive-assessments')
+  await page.getByRole('button', { name: '新建计划' }).click()
+  const dialog = page.getByRole('dialog')
+  await expect(dialog).toContainText('生效方案')
+  await dialog.locator('.form-grid .el-input__inner').first().fill('春季新计划')
+  await dialog.getByPlaceholder('如 2026-2027').fill('2026-2027')
+  await dialog.getByRole('button', { name: '创建计划' }).click()
+  await expect(dialog).toBeHidden()
+  expect(writes).toEqual([expect.objectContaining({ name: '春季新计划', academicYear: '2026-2027',
+    schemeId: 'live', scheduleNodes: [], dimensionLocks: [{ dimensionId: 'academic', plannedLockAt: null }] })])
+})
+
+test('student can appeal an individual publicized result but not an already published result', async ({ page }) => {
+  await moduleSession(page, 'Student', 'mingxu.comprehensive-assessment')
+  const writes: unknown[] = []
+  await page.route('**/api/comprehensive-assessments/mine', route => route.fulfill({ json:
+    ['Published', 'Publicizing'].map(status => ({ id: status, status, batchId: 'batch-' + status,
+      batchName: status, totalScore: 90, details: [{ id: 'detail-' + status, name: '学业' }] })),
+  }))
+  await page.route('**/api/comprehensive-assessments/appeals', route => {
+    writes.push(route.request().postDataJSON())
+    return route.fulfill({ status: 204 })
+  })
+  await page.goto('/comprehensive-assessments')
+  await expect(page.locator('.result-card')).toHaveCount(2)
+  await page.getByRole('button', { name: '对此项申诉' }).click()
+  const dialog = page.getByRole('dialog')
+  await dialog.locator('textarea').fill('请复核学业成绩')
+  await switchLanguage(page, true)
+  await expect(dialog.locator('textarea')).toHaveValue('请复核学业成绩')
+  await switchLanguage(page, false)
+  await dialog.getByRole('button', { name: '提交申诉' }).click()
+  await expect(dialog).toBeHidden()
+  expect(writes).toEqual([{ batchId: 'batch-Publicizing', resultDetailId: 'detail-Publicizing', reason: '请复核学业成绩' }])
+})
+
+test('appeal review retains the deep link filter and requires a decision comment', async ({ page }) => {
+  const writes: unknown[] = []
+  const filters: (string | null)[] = []
+  await page.route('**/api/comprehensive-assessments/appeals?*', route => {
+    filters.push(new URL(route.request().url()).searchParams.get('id'))
+    return route.fulfill({ json: { total: 1, items: [{ id: 'appeal', status: writes.length ? 2 : 'Submitted',
+      reason: '复核分数', reviewComment: writes.length ? '重新计分' : '' }] } })
+  })
+  await page.route('**/api/comprehensive-assessments/appeals/appeal/review', route => {
+    writes.push(route.request().postDataJSON())
+    return route.fulfill({ status: 204 })
+  })
+  await page.goto('/comprehensive-assessments?tab=appeals&id=appeal')
+  const approve = page.getByRole('button', { name: '支持', exact: true })
+  await approve.click()
+  const dialog = page.getByRole('dialog', { name: '支持申诉' })
+  const confirm = dialog.getByRole('button', { name: '确定' })
+  await confirm.click()
+  await expect(dialog).toContainText('必须填写处理意见')
+  await dialog.locator('textarea').fill('重新计分')
+  await confirm.click()
+  await expect(page.locator('tbody')).toContainText('重新计分')
+  await expect(approve).toHaveCount(0)
+  expect(filters).toEqual(['appeal', 'appeal'])
+  expect(writes).toEqual([{ approved: true, comment: '重新计分' }])
+})
+
+test('final publication requires confirmation and never requests a forced release', async ({ page }) => {
+  const writes: unknown[] = []
+  await page.route(batches, route => route.fulfill({ json: [{
+    id: 'spring', name: '春季综测', status: writes.length ? 'Published' : 'Publicizing',
+    calculationStatus: 'Succeeded', calculatedAt: scheduledAt, publicityStartsAt: '2026-03-02T08:00:00',
+    scheduleNodes: [], dimensionLocks: [],
+  }] }))
+  await page.route(batches + '/spring/publish', route => {
+    writes.push(route.request().postDataJSON())
+    return route.fulfill({ status: 204 })
+  })
+  await page.goto('/comprehensive-assessments')
+  const publish = page.getByRole('button', { name: '正式发布', exact: true })
+  await publish.click()
+  await expect(page.getByRole('dialog')).toBeVisible()
+  expect(writes).toEqual([])
+  await page.getByRole('dialog').getByRole('button', { name: '确定' }).click()
+  await expect(publish).toHaveCount(0)
+  expect(writes).toEqual([expect.objectContaining({ force: false })])
+})

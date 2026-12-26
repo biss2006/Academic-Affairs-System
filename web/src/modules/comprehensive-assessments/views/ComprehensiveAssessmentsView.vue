@@ -4,25 +4,20 @@ import AssessmentSchemes from "../components/AssessmentSchemes.vue";
 import DeclarationReview from "../components/DeclarationReview.vue";
 import type { AssessmentScheme, PendingDeclaration } from "../types/assessment";
 import { declarationStatus } from "../declarationStatus";
-import ScheduleDialog from "../components/ScheduleDialog.vue";
-import { enumCode, scheduleType, lockStatus, allDimensionsLocked, scheduleNodeFields } from "../schedule";
+import AssessmentBatches from "../components/AssessmentBatches.vue";
+import AppealDialog from "../components/AppealDialog.vue";
+import AppealReview from "../components/AppealReview.vue";
+import type { AssessmentAppeal } from "../types/assessment";
+import { useBatchLabels, batchStatus } from "../composables/useBatchLabels";
+import { scheduleType } from "../schedule";
 import { safe } from "../api/safe";
 import { getDisplayLocale } from "../../../i18n";
 import { useI18n } from "vue-i18n";
 const { t } = useI18n();
-import { computed, onMounted, onUnmounted, reactive, ref, watch } from "vue";
-import { useRoute, useRouter } from "vue-router";
+import { computed, onMounted, reactive, ref, watch } from "vue";
+import { useRoute } from "vue-router";
 import { ElMessage, ElMessageBox } from "element-plus";
-import {
-  Clock,
-  DataAnalysis,
-  Lock,
-  Plus,
-  Refresh,
-  Stamp,
-  Trophy,
-  Unlock,
-} from "@element-plus/icons-vue";
+import { Clock, Plus, Refresh, Trophy } from "@element-plus/icons-vue";
 import http, { apiErrorMessage } from "../../../api/http";
 
 import { useAuthStore } from "../../../stores/auth";
@@ -30,7 +25,6 @@ import AttachmentPicker from "../../../components/AttachmentPicker.vue";
 
 const auth = useAuthStore();
 const route = useRoute();
-const router = useRouter();
 const targetApprovalId = computed(() => typeof route.query.id === 'string' ? route.query.id : undefined);
 const roles = computed(() => auth.user?.roles ?? []);
 const isStudent = computed(
@@ -74,7 +68,7 @@ const pending = ref<PendingDeclaration[]>([]);
 const pendingTotal = ref(0);
 const pendingPage = ref(1);
 const pendingKeyword = ref("");
-const appeals = ref<any[]>([]);
+const appeals = ref<AssessmentAppeal[]>([]);
 const appealTotal = ref(0);
 const appealPage = ref(1);
 const appealKeyword = ref("");
@@ -82,24 +76,11 @@ const myResults = ref<any[]>([]);
 const myLiveResults = ref<any[]>([]);
 const myDeclarations = ref<any[]>([]);
 const resultPanel = ref<InstanceType<typeof AssessmentResults>>();
-const batchDialog = ref(false);
-const scheduleEditor = ref<InstanceType<typeof ScheduleDialog>>();
+const appealEditor = ref<InstanceType<typeof AppealDialog>>();
 const declarationDialog = ref(false);
 const declarationAttachments = ref<File[]>([]);
 const editingDeclarationId = ref("");
-const appealDialog = ref(false);
-const batchStatusLabels = computed<Record<string | number, string>>(() => ({
-  1: t("assessmentScript.draft"),
-  2: t("assessmentScript.collectingEvidence"),
-  3: t("assessmentScript.reviewAndCalculation"),
-  4: t("assessmentScript.publicReview"),
-  5: t("assessmentScript.published"),
-  Draft: t("assessmentScript.draft"),
-  Collecting: t("assessmentScript.collectingEvidence"),
-  Reviewing: t("assessmentScript.reviewAndCalculation"),
-  Publicizing: t("assessmentScript.publicReview"),
-  Published: t("assessmentScript.published"),
-}));
+const { batchStatusLabels, scheduleLabels } = useBatchLabels();
 const declarationStatusLabels = computed<Record<string | number, string>>(
   () => ({
     1: t("assessmentScript.draft"),
@@ -116,39 +97,6 @@ const declarationStatusLabels = computed<Record<string | number, string>>(
     Withdrawn: t("assessmentScript.withdrawn"),
   }),
 );
-const batchStatus = (v: any) =>
-  enumCode(v, {
-    Draft: 1,
-    Collecting: 2,
-    Reviewing: 3,
-    Publicizing: 4,
-    Published: 5,
-  });
-const calculationStatus = (v: any) =>
-  enumCode(v, {
-    NotStarted: 0,
-    Queued: 1,
-    Running: 2,
-    Succeeded: 3,
-    Failed: 4,
-  });
-const batchForm = reactive<any>({
-  schemeId: "",
-  name: "",
-  academicYear: "",
-  academicTermId: "",
-  notes: "",
-  liveEstimationEnabled: true,
-  planPublishAt: "",
-  declarationOpenAt: "",
-  declarationCloseAt: "",
-  counselorDeadlineAt: "",
-  collegeDeadlineAt: "",
-  overallFreezeAt: "",
-  publicityStartAt: "",
-  publicityEndAt: "",
-  finalPublishAt: "",
-});
 const declarationForm = reactive({
   batchId: "",
   ruleId: "",
@@ -157,24 +105,6 @@ const declarationForm = reactive({
   evidenceDescription: "",
   evidenceUrl: "",
 });
-const appealForm = reactive({ batchId: "", resultDetailId: "", reason: "" });
-
-const scheduleLabels = computed<Record<number, string>>(() => ({
-  1: t("assessmentScript.planPublished"),
-  4: t("assessmentScript.evidenceOpens"),
-  5: t("assessmentScript.evidenceCloses"),
-  6: t("assessmentScript.counselorReviewDeadline"),
-  7: t("assessmentScript.collegeReviewDeadline"),
-  8: t("assessmentScript.overallFreeze"),
-  9: t("assessmentScript.publicReviewStarts"),
-  10: t("assessmentScript.publicReviewEnds"),
-  11: t("assessmentScript.finalPublication"),
-}));
-const scheduleNow = ref(Date.now());
-let scheduleClock: ReturnType<typeof setInterval> | undefined;
-const scheduleNodeArrived = (node: any) =>
-  Number.isFinite(new Date(node.scheduledAt).getTime()) &&
-  new Date(node.scheduledAt).getTime() <= scheduleNow.value;
 const formatDate = (value?: string) =>
   value
     ? new Date(value).toLocaleString(getDisplayLocale(), {
@@ -205,9 +135,6 @@ const collectingBatches = computed(() =>
 const declarationRules = computed(
   () =>
     batches.value.find((x) => x.id === declarationForm.batchId)?.rules ?? [],
-);
-const selectedScheme = computed(() =>
-  schemes.value.find((x) => x.id === batchForm.schemeId),
 );
 async function load() {
   loading.value = true;
@@ -271,174 +198,6 @@ async function loadTerms() {
   await safe(async () => {
     terms.value = (await http.get("/base-data/terms")).data ?? [];
   });
-}
-async function createBatch() {
-  const scheduleNodes = scheduleNodeFields
-    .filter(([, field]) => batchForm[field])
-    .map(([nodeType, field]) => ({
-      nodeType,
-      scheduledAt: batchForm[field],
-      executionMode: 1,
-    }));
-  if (
-    scheduleNodes.some(
-      (x, index) =>
-        index &&
-        new Date(x.scheduledAt) <
-          new Date(scheduleNodes[index - 1].scheduledAt),
-    )
-  )
-    return ElMessage.warning(
-      t("assessmentScript.scheduleMilestonesInWorkflowOrder"),
-    );
-  saving.value = true;
-  await safe(async () => {
-    await http.post("/comprehensive-assessments/batches", {
-      schemeId: batchForm.schemeId,
-      name: batchForm.name,
-      academicYear: batchForm.academicYear,
-      academicTermId: batchForm.academicTermId || null,
-      notes: batchForm.notes || null,
-      liveEstimationEnabled: batchForm.liveEstimationEnabled,
-      scheduleNodes,
-      dimensionLocks: (selectedScheme.value?.dimensions ?? []).map(
-        (x: any) => ({
-          dimensionId: x.id,
-          plannedLockAt: batchForm.overallFreezeAt || null,
-        }),
-      ),
-    });
-    batchDialog.value = false;
-    ElMessage.success(t("assessmentScript.termAssessmentPlanCreated"));
-    await load();
-  });
-  saving.value = false;
-}
-function newBatch() {
-  Object.assign(batchForm, {
-    schemeId:
-      schemes.value.find((x) => x.status === "Published" || x.status === 2)
-        ?.id ?? "",
-    name: "",
-    academicYear: "",
-    academicTermId: "",
-    notes: "",
-    liveEstimationEnabled: true,
-    planPublishAt: "",
-    declarationOpenAt: "",
-    declarationCloseAt: "",
-    counselorDeadlineAt: "",
-    collegeDeadlineAt: "",
-    overallFreezeAt: "",
-    publicityStartAt: "",
-    publicityEndAt: "",
-    finalPublishAt: "",
-  });
-  batchDialog.value = true;
-}
-async function changeStatus(row: any, status: number) {
-  await safe(async () => {
-    await http.post(`/comprehensive-assessments/batches/${row.id}/status`, {
-      status,
-    });
-    ElMessage.success(
-      status === 2
-        ? t("assessmentScript.termSchemePublishedLiveCalculationStarted")
-        : t("assessmentScript.evidenceCollectionEnded"),
-    );
-    await load();
-  });
-}
-async function calculateLive(row: any) {
-  await safe(async () => {
-    await http.post(
-      `/comprehensive-assessments/batches/${row.id}/calculate-live`,
-    );
-    ElMessage.success(t("assessmentScript.liveCalculationQueued"));
-    await load();
-  });
-}
-async function calculate(row: any) {
-  await safe(async () => {
-    await http.post(`/comprehensive-assessments/batches/${row.id}/calculate`);
-    ElMessage.success(t("assessmentScript.calculationQueued"));
-    await load();
-  });
-}
-async function lockDimension(row: any, dimension: any) {
-  try {
-    await ElMessageBox.confirm(
-      t("assessmentScript.lock", { name: dimension.dimensionName }),
-      t("assessmentScript.lockDimensionScores"),
-      { type: "warning", confirmButtonText: t("assessmentScript.confirmLock") },
-    );
-    await http.post(
-      `/comprehensive-assessments/batches/${row.id}/dimensions/${dimension.comprehensiveAssessmentDimensionId}/lock`,
-      {},
-    );
-    ElMessage.success(
-      t("assessmentScript.locked", { name: dimension.dimensionName }),
-    );
-    await load();
-  } catch (error: any) {
-    if (error !== "cancel" && error !== "close")
-      ElMessage.error(apiErrorMessage(error));
-  }
-}
-async function unlockDimension(row: any, dimension: any) {
-  try {
-    const { value } = await ElMessageBox.prompt(
-      t(
-        "assessmentScript.unlockingInvalidatesOfficialResultsAndResumesLiveCalculationEnterAReason",
-      ),
-      t("assessmentScript.unlock", { name: dimension.dimensionName }),
-      {
-        inputType: "textarea",
-        inputValidator: (v) =>
-          Boolean(v?.trim()) || t("assessmentScript.enterAReasonForUnlocking"),
-      },
-    );
-    await http.post(
-      `/comprehensive-assessments/batches/${row.id}/dimensions/${dimension.comprehensiveAssessmentDimensionId}/unlock`,
-      { reason: value },
-    );
-    ElMessage.success(
-      t("assessmentScript.unlocked", { name: dimension.dimensionName }),
-    );
-    await load();
-  } catch (error: any) {
-    if (error !== "cancel" && error !== "close")
-      ElMessage.error(apiErrorMessage(error));
-  }
-}
-async function publicize(row: any) {
-  await safe(async () => {
-    await http.post(`/comprehensive-assessments/batches/${row.id}/publicize`, {
-      note: t('businessDefaults.assessment.publicResults'),
-    });
-    ElMessage.success(t("assessmentScript.resultsEnteredPublicReview"));
-    await load();
-  });
-}
-async function publish(row: any) {
-  try {
-    await ElMessageBox.confirm(
-      t(
-        "assessmentScript.studentsCanSeeFinalResultsAfterPublicationHaveAllAppealsBeenHandled",
-      ),
-      t("assessmentScript.finalPublication"),
-      { type: "warning" },
-    );
-    await http.post(`/comprehensive-assessments/batches/${row.id}/publish`, {
-      note: t('businessDefaults.assessment.finalResults'),
-      force: false,
-    });
-    ElMessage.success(t("assessmentScript.assessmentResultsPublished"));
-    await load();
-  } catch (error: any) {
-    if (error !== "cancel" && error !== "close")
-      ElMessage.error(apiErrorMessage(error));
-  }
 }
 function openDeclaration(row?: any) {
   declarationAttachments.value = [];
@@ -536,65 +295,9 @@ async function deleteDeclaration(row: any) {
       ElMessage.error(apiErrorMessage(error));
   }
 }
-function openAppeal(result: any, detail?: any) {
-  Object.assign(appealForm, {
-    batchId: result.batchId,
-    resultDetailId: detail?.id ?? "",
-    reason: "",
-  });
-  appealDialog.value = true;
-}
-async function submitAppeal() {
-  saving.value = true;
-  await safe(async () => {
-    await http.post("/comprehensive-assessments/appeals", {
-      ...appealForm,
-      resultDetailId: appealForm.resultDetailId || null,
-    });
-    appealDialog.value = false;
-    ElMessage.success(t("assessmentScript.appealSubmitted"));
-    await load();
-  });
-  saving.value = false;
-}
-async function reviewAppeal(row: any, approved: boolean) {
-  try {
-    const { value } = await ElMessageBox.prompt(
-      approved
-        ? t(
-            "assessmentScript.afterAcceptingTheAppealCorrectTheSourceDataRecalculateAndRepeatPublicReviewEnterTheDecisionRationale",
-          )
-        : t("assessmentScript.enterTheReasonForRejection"),
-      approved
-        ? t("assessmentScript.acceptAppeal")
-        : t("assessmentScript.rejectAppeal"),
-      {
-        inputType: "textarea",
-        inputValidator: (v) =>
-          Boolean(v?.trim()) || t("assessmentScript.enterADecisionComment"),
-      },
-    );
-    await http.post(`/comprehensive-assessments/appeals/${row.id}/review`, {
-      approved,
-      comment: value,
-    });
-    ElMessage.success(
-      approved
-        ? t("assessmentScript.appealAcceptedCorrectTheDataAndRecalculate")
-        : t("assessmentScript.appealRejected"),
-    );
-    await load();
-  } catch (error: any) {
-    if (error !== "cancel" && error !== "close")
-      ElMessage.error(apiErrorMessage(error));
-  }
-}
-
 onMounted(async () => {
-  scheduleClock = setInterval(() => { scheduleNow.value = Date.now(); }, 60_000);
   await Promise.all([load(), loadTerms()]);
 });
-onUnmounted(() => { if (scheduleClock) clearInterval(scheduleClock); });
 </script>
 
 <template>
@@ -780,7 +483,7 @@ onUnmounted(() => { if (scheduleClock) clearInterval(scheduleClock); });
               v-if="batchStatus(result.status) === 4"
               link
               type="primary"
-              @click="openAppeal(result, detail)"
+              @click="appealEditor?.openAppeal(result, detail)"
               >{{ t("assessmentTemplate.appealThisItem") }}</el-button
             >
           </div>
@@ -910,284 +613,18 @@ onUnmounted(() => { if (scheduleClock) clearInterval(scheduleClock); });
           name="appeals"
         />
       </el-tabs>
-      <section v-if="activeTab === 'batches'" class="panel">
-        <div class="title">
-          <div>
-            <h2>{{ t("assessmentTemplate.termAssessmentPlans") }}</h2>
-            <p>
-              {{
-                t(
-                  "assessmentTemplate.afterPublicationAtTheStartOfTermEstimatesUpdateUntilDimensionsAreLockedThenFinalResultsAreCalculatedAnnouncedAndPublished",
-                )
-              }}
-            </p>
-          </div>
-          <el-button
-            v-if="canEdit"
-            type="primary"
-            :icon="Plus"
-            :disabled="
-              !schemes.some((x) => x.status === 'Published' || x.status === 2)
-            "
-            @click="newBatch"
-            >{{ t("evaluationBatch.newPlan2") }}</el-button
-          >
-        </div>
-        <div class="batch-grid">
-          <article v-for="row in batches" :key="row.id">
-            <div class="batch-top">
-              <el-tag>{{ batchStatusLabels[row.status] }}</el-tag
-              ><small>{{ row.academicYear }}</small>
-            </div>
-            <h3>{{ row.name }}</h3>
-            <p>
-              {{ row.schemeName }} v{{ row.schemeVersion }} ·
-              {{ row.collegeName }}
-            </p>
-            <div class="stage-track" :data-stage="batchStatus(row.status)">
-              <span>{{ t("assessmentTemplate.collection") }}</span
-              ><span>{{ t("assessmentTemplate.initialReview") }}</span
-              ><span>{{ t("assessmentTemplate.calculation") }}</span
-              ><span>{{ t("assessmentTemplate.publicNotice") }}</span
-              ><span>{{ t("businessLabels.publish") }}</span>
-            </div>
-            <div v-if="row.scheduleNodes?.length" class="schedule-strip">
-              <div v-for="node in row.scheduleNodes" :key="node.id">
-                <i
-                  :class="{
-                    done: node.status === 'Completed' || node.status === 2,
-                    arrived: row.planPublishedAt && scheduleNodeArrived(node) && node.status !== 'Completed' && node.status !== 2,
-                  }"
-                  :title="node.status === 'Completed' || node.status === 2 ? t('assessmentScript.milestoneCompleted') : row.planPublishedAt && scheduleNodeArrived(node) ? t('assessmentScript.milestoneTimeReached') : t('assessmentScript.milestoneUpcoming')"
-                ></i
-                ><span>{{
-                  scheduleLabels[scheduleType(node.nodeType)] ??
-                  t("assessmentTemplate.otherMilestone")
-                }}</span
-                ><b>{{ formatDate(node.scheduledAt) }}</b>
-              </div>
-            </div>
-            <small v-if="row.scheduleNodes?.length" class="schedule-legend">{{ t('assessmentScript.milestoneLegend') }}</small>
-            <div class="metrics">
-              <span
-                ><b>{{ row.resultCount }}</b
-                >{{ t("businessLabels.result") }}</span
-              ><span
-                ><b>{{ row.declarationCount }}</b
-                >{{ t("assessmentTemplate.submissions") }}</span
-              ><span :class="{ urgent: row.pendingDeclarationCount }"
-                ><b>{{ row.pendingDeclarationCount }}</b
-                >{{ t("assessmentTemplate.pendingReview") }}</span
-              ><span :class="{ urgent: row.pendingAppealCount }"
-                ><b>{{ row.pendingAppealCount }}</b
-                >{{ t("attendanceBatch.appeal") }}</span
-              >
-            </div>
-            <div
-              v-if="row.dimensionLocks?.length && row.planPublishedAt"
-              class="lock-board"
-            >
-              <div class="lock-board-title">
-                <span
-                  ><Lock />{{ t("assessmentTemplate.dimensionLocking") }}</span
-                ><small
-                  >{{
-                    row.dimensionLocks.filter(
-                      (x: any) => lockStatus(x.status) === 3,
-                    ).length
-                  }}/{{ row.dimensionLocks.length }}
-                  {{ t("workflowBatch.locked") }}</small
-                >
-              </div>
-              <div
-                v-for="dimension in row.dimensionLocks"
-                :key="dimension.id"
-                class="lock-row"
-              >
-                <div>
-                  <b>{{ dimension.dimensionName }}</b
-                  ><small>{{
-                    lockStatus(dimension.status) === 3
-                      ? t("assessmentTemplate.vVersionDateCountStudents", {
-                          version: dimension.version,
-                          date: formatDate(dimension.lockedAt),
-                          count: dimension.studentCount,
-                        })
-                      : dimension.plannedLockAt
-                        ? t("assessmentTemplate.plannedDate", {
-                            date: formatDate(dimension.plannedLockAt),
-                          })
-                        : t("assessmentTemplate.awaitingLock")
-                  }}</small>
-                </div>
-                <el-tag
-                  :type="
-                    lockStatus(dimension.status) === 3
-                      ? 'success'
-                      : lockStatus(dimension.status) === 4
-                        ? 'danger'
-                        : 'info'
-                  "
-                  >{{
-                    lockStatus(dimension.status) === 3
-                      ? t("workflowBatch.locked")
-                      : lockStatus(dimension.status) === 4
-                        ? t("dataQuality.statuses.Failed")
-                        : t("assessmentTemplate.live")
-                  }}</el-tag
-                >
-                <el-button
-                  v-if="canEdit && lockStatus(dimension.status) !== 3"
-                  link
-                  type="primary"
-                  :icon="Lock"
-                  :disabled="calculationStatus(row.liveCalculationStatus) !== 3"
-                  @click="lockDimension(row, dimension)"
-                  >{{ t("assessmentTemplate.lock") }}</el-button
-                >
-                <el-button
-                  v-else-if="canPublish"
-                  link
-                  type="warning"
-                  :icon="Unlock"
-                  @click="unlockDimension(row, dimension)"
-                  >{{ t("assessmentTemplate.unlock") }}</el-button
-                >
-              </div>
-            </div>
-            <el-alert
-              v-if="
-                row.acceptedAppealCount &&
-                calculationStatus(row.calculationStatus) !== 3
-              "
-              class="workflow-alert"
-              type="warning"
-              :closable="false"
-              :title="
-                t(
-                  'assessmentTemplate.anAppealWasUpheldCorrectTheSourceDataRecalculateAndPublishAnotherNotice',
-                )
-              "
-            />
-            <div class="actions">
-              <el-button
-                v-if="canEdit && batchStatus(row.status) === 1"
-                type="primary"
-                @click="changeStatus(row, 2)"
-                >{{ t("assessmentTemplate.publishTermPlan") }}</el-button
-              >
-              <el-button
-                v-if="canEdit && batchStatus(row.status) === 2"
-                type="warning"
-                @click="changeStatus(row, 3)"
-                >{{ t("assessmentTemplate.closeSubmissions") }}</el-button
-              >
-              <el-button
-                v-if="
-                  canEdit &&
-                  row.planPublishedAt &&
-                  ![1, 2].includes(calculationStatus(row.liveCalculationStatus))
-                "
-                :icon="Refresh"
-                @click="calculateLive(row)"
-                >{{ t("assessmentTemplate.refreshEstimates") }}</el-button
-              >
-              <el-button
-                v-if="canEdit"
-                :icon="Clock"
-                @click="scheduleEditor?.openSchedule(row)"
-                >{{ t("assessmentTemplate.editMilestones") }}</el-button
-              >
-              <el-tooltip
-                :disabled="!row.planPublishedAt || allDimensionsLocked(row)"
-                :content="
-                  t('assessmentTemplate.lockAllAssessmentDimensionsFirst')
-                "
-                ><span
-                  ><el-button
-                    v-if="
-                      canEdit &&
-                      batchStatus(row.status) >= 3 &&
-                      ![1, 2].includes(calculationStatus(row.calculationStatus))
-                    "
-                    :disabled="
-                      Boolean(row.planPublishedAt) && !allDimensionsLocked(row)
-                    "
-                    @click="calculate(row)"
-                    >{{
-                      batchStatus(row.status) === 5
-                        ? t("assessmentTemplate.recalculateRevision")
-                        : batchStatus(row.status) === 4
-                          ? t("assessmentTemplate.recalculateAfterAppeal")
-                          : t("assessmentTemplate.calculateFinalResults")
-                    }}</el-button
-                  ></span
-                ></el-tooltip
-              >
-              <el-button
-                v-if="
-                  canEdit &&
-                  calculationStatus(row.calculationStatus) === 3 &&
-                  (batchStatus(row.status) === 3 ||
-                    (batchStatus(row.status) === 4 &&
-                      new Date(row.calculatedAt) >
-                        new Date(row.publicityStartsAt)) ||
-                    (batchStatus(row.status) === 5 &&
-                      new Date(row.calculatedAt) > new Date(row.publishedAt)))
-                "
-                type="success"
-                @click="publicize(row)"
-                >{{
-                  batchStatus(row.status) === 4
-                    ? t("assessmentTemplate.publishNoticeAgain")
-                    : batchStatus(row.status) === 5
-                      ? t("assessmentTemplate.publishRevisedResultsForNotice")
-                      : t("assessmentTemplate.startPublicNotice")
-                }}</el-button
-              >
-              <el-button
-                v-if="
-                  canPublish &&
-                  batchStatus(row.status) === 4 &&
-                  calculationStatus(row.calculationStatus) === 3
-                "
-                type="success"
-                :icon="Stamp"
-                @click="publish(row)"
-                >{{ t("batchBusiness.finalPublication") }}</el-button
-              >
-              <el-button
-                v-if="row.liveCalculatedAt"
-                :icon="DataAnalysis"
-                @click="resultPanel?.openLiveResults(row)"
-                >{{ t("assessmentTemplate.viewLiveResults") }}</el-button
-              >
-              <el-button
-                v-if="row.resultCount"
-                :icon="DataAnalysis"
-                @click="resultPanel?.openResults(row)"
-                >{{ t("assessmentTemplate.viewFinalResults") }}</el-button
-              >
-            </div>
-            <el-alert
-              v-if="row.calculationError"
-              type="error"
-              :closable="false"
-              :title="row.calculationError"
-            />
-            <el-alert
-              v-if="row.liveCalculationError"
-              type="error"
-              :closable="false"
-              :title="
-                t('assessmentTemplate.liveCalculationFailedError', {
-                  error: row.liveCalculationError,
-                })
-              "
-            />
-          </article>
-        </div>
-      </section>
+      <AssessmentBatches
+        v-if="activeTab === 'batches'"
+        :batches="batches"
+        :schemes="schemes"
+        :terms="terms"
+        :can-edit="canEdit"
+        :can-publish="canPublish"
+        :format-date="formatDate"
+        :reload="load"
+        @live="resultPanel?.openLiveResults($event)"
+        @final="resultPanel?.openResults($event)"
+      />
       <AssessmentSchemes
         v-if="canEdit && activeTab === 'schemes'"
         :schemes="schemes"
@@ -1209,233 +646,17 @@ onUnmounted(() => { if (scheduleClock) clearInterval(scheduleClock); });
         :format-date="formatDate"
         @loaded="activeTab = 'results'"
       />
-      <section v-if="activeTab === 'appeals'" class="panel">
-        <el-alert v-if="targetApprovalId && route.query.tab === 'appeals'" :closable="false" type="info" show-icon>
-          {{ t('assessmentTemplate.selectedAppeal') }}
-          <el-button link type="primary" @click="router.replace({ query: { tab: 'appeals' } }).then(() => load())">{{ t('approvalCenter.selection.showAll') }}</el-button>
-        </el-alert>
-        <div class="title">
-          <div>
-            <h2>{{ t("batchBusiness.publicNoticeAppeals") }}</h2>
-            <p>
-              {{
-                t(
-                  "assessmentTemplate.pendingAppealsBlockPublicationUpheldAppealsRequireDataCorrectionRecalculationAndAnotherNotice",
-                )
-              }}
-            </p>
-          </div>
-          <div class="search">
-            <el-input
-              v-model="appealKeyword"
-              :placeholder="t('batchBusiness.nameStudentNumberClassOrReason')"
-              clearable
-              @keyup.enter="
-                appealPage = 1;
-                load();
-              "
-            /><el-button
-              @click="
-                appealPage = 1;
-                load();
-              "
-              >{{ t("businessLabels.search") }}</el-button
-            >
-          </div>
-        </div>
-        <el-table :data="appeals"
-          ><el-table-column
-            prop="studentNumber"
-            :label="t('businessLabels.studentNumber')"
-          /><el-table-column
-            prop="name"
-            :label="t('businessLabels.name')"
-          /><el-table-column
-            prop="className"
-            :label="t('businessLabels.class')"
-          /><el-table-column
-            prop="dimensionName"
-            :label="t('batchBusiness.affectedDimension')"
-          /><el-table-column
-            prop="reason"
-            :label="t('batchBusiness.appealReason')"
-            min-width="260"
-          /><el-table-column :label="t('businessLabels.status')"
-            ><template #default="{ row }">{{
-              row.status === "Submitted" || row.status === 1
-                ? t("assessmentTemplate.pending")
-                : row.status === "Approved" || row.status === 2
-                  ? t("assessmentTemplate.uphold")
-                  : t("businessLabels.rejected")
-            }}</template></el-table-column
-          ><el-table-column
-            prop="reviewComment"
-            :label="t('gradeAppeal.response')"
-            min-width="180"
-          /><el-table-column :label="t('businessLabels.actions')" width="220"
-            ><template #default="{ row }"
-              ><el-button
-                link
-                type="primary"
-                @click="
-                  $router.push({
-                    path: '/approvals',
-                    query: {
-                      progressType: 'AssessmentAppeal',
-                      progressId: row.id,
-                    },
-                  })
-                "
-                >{{ t("approvalProgress.title") }}</el-button
-              ><template v-if="row.status === 'Submitted' || row.status === 1"
-                ><el-button
-                  link
-                  type="success"
-                  @click="reviewAppeal(row, true)"
-                  >{{ t("assessmentTemplate.uphold") }}</el-button
-                ><el-button
-                  link
-                  type="danger"
-                  @click="reviewAppeal(row, false)"
-                  >{{ t("businessLabels.reject") }}</el-button
-                ></template
-              ></template
-            ></el-table-column
-          ></el-table
-        >
-        <el-pagination
-          v-model:current-page="appealPage"
-          :page-size="30"
-          :total="appealTotal"
-          layout="prev, pager, next, total"
-          @current-change="load"
-        />
-      </section>
+      <AppealReview
+        v-if="activeTab === 'appeals'"
+        v-model:keyword="appealKeyword"
+        v-model:page="appealPage"
+        :appeals="appeals"
+        :appeal-total="appealTotal"
+        :target-approval-id="targetApprovalId"
+        :load="load"
+      />
     </template>
 
-    <el-dialog
-      v-model="batchDialog"
-      :title="t('assessmentTemplate.newTermAssessmentPlan')"
-      width="820px"
-    >
-      <el-form label-width="118px">
-        <div class="form-grid">
-          <el-form-item :label="t('batchBusiness.assessmentPlan')"
-            ><el-select v-model="batchForm.schemeId" style="width: 100%"
-              ><el-option
-                v-for="x in schemes.filter(
-                  (s) => s.status === 'Published' || s.status === 2,
-                )"
-                :key="x.id"
-                :label="`${x.name} v${x.version}`"
-                :value="x.id" /></el-select
-          ></el-form-item>
-          <el-form-item :label="t('batchBusiness.planName')"
-            ><el-input v-model="batchForm.name"
-          /></el-form-item>
-          <el-form-item :label="t('baseData.academicYear')"
-            ><el-input
-              v-model="batchForm.academicYear"
-              :placeholder="t('assessmentTemplate.forExample20262027')"
-          /></el-form-item>
-          <el-form-item :label="t('businessLabels.term')"
-            ><el-select
-              v-model="batchForm.academicTermId"
-              clearable
-              style="width: 100%"
-              ><el-option
-                v-for="x in terms"
-                :key="x.id"
-                :label="x.name"
-                :value="x.id" /></el-select
-          ></el-form-item>
-        </div>
-        <div class="subhead">
-          <h3>{{ t("assessmentTemplate.milestones") }}</h3>
-          <el-switch
-            v-model="batchForm.liveEstimationEnabled"
-            :active-text="t('assessmentTemplate.studentLiveEstimates')"
-          />
-        </div>
-        <div class="schedule-form">
-          <el-form-item :label="t('batchBusiness.planPublicationTime')"
-            ><el-date-picker
-              v-model="batchForm.planPublishAt"
-              type="datetime"
-              value-format="YYYY-MM-DDTHH:mm:ssZ"
-              :placeholder="t('assessmentTemplate.canBePublishedManuallyNow')"
-          /></el-form-item>
-          <el-form-item :label="t('batchBusiness.evidenceSubmissionOpens')"
-            ><el-date-picker
-              v-model="batchForm.declarationOpenAt"
-              type="datetime"
-              value-format="YYYY-MM-DDTHH:mm:ssZ"
-          /></el-form-item>
-          <el-form-item :label="t('batchBusiness.evidenceSubmissionDeadline')"
-            ><el-date-picker
-              v-model="batchForm.declarationCloseAt"
-              type="datetime"
-              value-format="YYYY-MM-DDTHH:mm:ssZ"
-          /></el-form-item>
-          <el-form-item :label="t('batchBusiness.counselorInitialReview')"
-            ><el-date-picker
-              v-model="batchForm.counselorDeadlineAt"
-              type="datetime"
-              value-format="YYYY-MM-DDTHH:mm:ssZ"
-          /></el-form-item>
-          <el-form-item :label="t('batchBusiness.collegeReview')"
-            ><el-date-picker
-              v-model="batchForm.collegeDeadlineAt"
-              type="datetime"
-              value-format="YYYY-MM-DDTHH:mm:ssZ"
-          /></el-form-item>
-          <el-form-item :label="t('batchBusiness.allDimensionsLocked')"
-            ><el-date-picker
-              v-model="batchForm.overallFreezeAt"
-              type="datetime"
-              value-format="YYYY-MM-DDTHH:mm:ssZ"
-          /></el-form-item>
-          <el-form-item :label="t('batchBusiness.publicNoticeBegins')"
-            ><el-date-picker
-              v-model="batchForm.publicityStartAt"
-              type="datetime"
-              value-format="YYYY-MM-DDTHH:mm:ssZ"
-          /></el-form-item>
-          <el-form-item :label="t('batchBusiness.publicNoticeEnds')"
-            ><el-date-picker
-              v-model="batchForm.publicityEndAt"
-              type="datetime"
-              value-format="YYYY-MM-DDTHH:mm:ssZ"
-          /></el-form-item>
-          <el-form-item :label="t('batchBusiness.finalPublication')"
-            ><el-date-picker
-              v-model="batchForm.finalPublishAt"
-              type="datetime"
-              value-format="YYYY-MM-DDTHH:mm:ssZ"
-          /></el-form-item>
-        </div>
-        <el-alert
-          v-if="selectedScheme"
-          type="info"
-          :closable="false"
-          :title="
-            t(
-              'assessmentTemplate.usesNameVVersionTheRuleVersionRemainsFixedAfterPublicationDimensionsCanBeLockedIndependently',
-              { name: selectedScheme.name, version: selectedScheme.version },
-            )
-          "
-        />
-      </el-form>
-      <template #footer
-        ><el-button @click="batchDialog = false">{{
-          t("businessLabels.cancel")
-        }}</el-button
-        ><el-button type="primary" :loading="saving" @click="createBatch">{{
-          t("assessmentTemplate.createPlan")
-        }}</el-button></template
-      >
-    </el-dialog>
-    <ScheduleDialog ref="scheduleEditor" @saved="load" />
     <el-dialog
       v-model="declarationDialog"
       :title="
@@ -1513,32 +734,10 @@ onUnmounted(() => { if (scheduleClock) clearInterval(scheduleClock); });
         ></template
       ></el-dialog
     >
-    <el-dialog
-      v-model="appealDialog"
-      :title="t('batchBusiness.submitAssessmentAppeal')"
-      width="560px"
-      ><el-input
-        v-model="appealForm.reason"
-        type="textarea"
-        :rows="5"
-        maxlength="1000"
-        show-word-limit
-        :placeholder="
-          t('batchBusiness.describeTheProblemWithTheDataOrCalculation')
-        "
-      /><template #footer
-        ><el-button @click="appealDialog = false">{{
-          t("businessLabels.cancel")
-        }}</el-button
-        ><el-button type="primary" :loading="saving" @click="submitAppeal">{{
-          t("attendanceBatch.submitAppeal")
-        }}</el-button></template
-      ></el-dialog
-    >
+    <AppealDialog v-if="isStudent" ref="appealEditor" @saved="load" />
   </main>
 </template>
 
 <style scoped src="../panel.css"></style>
-<style scoped src="../schedule.css"></style>
+<style scoped src="../cards.css"></style>
 <style scoped src="./assessments.css"></style>
-<style scoped src="../forms.css"></style>

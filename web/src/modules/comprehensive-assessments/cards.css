@@ -1,0 +1,21 @@
+.result-card,
+.batch-grid article {
+  background: var(--surface);
+  border: 1px solid #e0e8ed;
+  border-radius: var(--radius-card);
+  padding: 20px;
+  box-shadow: var(--shadow-card);
+}
+.result-head,
+.batch-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+}
+.rank-row span,
+.metrics span {
+  background: #f1f7f6;
+  padding: 10px;
+  border-radius: var(--radius-control);
+  text-align: center;
+}
