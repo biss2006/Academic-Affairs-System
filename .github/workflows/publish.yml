@@ -1,0 +1,284 @@
+name: Build and publish Jiaowu packages and container image
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+env:
+  REGISTRY: ghcr.io
+  IMAGE_NAME: ghcr.io/${{ github.repository_owner }}/academic-affairs-system
+
+jobs:
+  prepare:
+    name: Build frontend and resolve version
+    if: github.ref_type != 'tag' || !contains(github.ref_name, '-beta')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      version: ${{ steps.package.outputs.version }}
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 12.28.0
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "26.14.0"
+          cache: pnpm
+          cache-dependency-path: web/pnpm-lock.yaml
+
+      - name: Build Vue application
+        working-directory: web
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm run build
+
+      - name: Upload frontend build
+        uses: actions/upload-artifact@v4
+        with:
+          name: frontend-wwwroot
+          path: src/Jiaowu.Api/wwwroot
+          if-no-files-found: error
+
+      - name: Determine package version
+        id: package
+        shell: bash
+        env:
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+          RUN_NUMBER: ${{ github.run_number }}
+        run: |
+          set -euo pipefail
+          if [[ "$REF_TYPE" == "tag" && "$REF_NAME" == v* ]]; then
+            version="${REF_NAME#v}"
+          else
+            version="0.0.0-dev.${RUN_NUMBER:-0}"
+          fi
+
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+  test:
+    name: Run backend tests
+    needs: prepare
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Initialize CaptchaKit submodule
+        run: git submodule update --init --recursive packages/CaptchaKit
+
+      - name: Set up .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "11.0.101"
+
+      - name: Install Chinese PDF font for backend tests
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes fonts-noto-cjk
+
+      - name: Run backend tests
+        run: dotnet test Jiaowu.slnx --configuration Release
+
+  package:
+    name: Build ${{ matrix.runtime }} package
+    needs: [prepare, test]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        runtime:
+          - win-x64
+          - win-arm64
+          - linux-x64
+          - linux-arm64
+          - osx-x64
+          - osx-arm64
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Initialize CaptchaKit submodule
+        run: git submodule update --init --recursive packages/CaptchaKit
+
+      - name: Set up .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "11.0.101"
+
+      - name: Download frontend build
+        uses: actions/download-artifact@v4
+        with:
+          name: frontend-wwwroot
+          path: src/Jiaowu.Api/wwwroot
+
+      - name: Build platform package
+        shell: bash
+        env:
+          PACKAGE_VERSION: ${{ needs.prepare.outputs.version }}
+          RUNTIME: ${{ matrix.runtime }}
+        run: |
+          bash ./scripts/publish-platform-packages.sh build \
+            "$PACKAGE_VERSION" \
+            "$RUNTIME" \
+            "artifacts/packages"
+
+      - name: Upload platform package
+        uses: actions/upload-artifact@v4
+        with:
+          name: package-${{ matrix.runtime }}
+          path: artifacts/packages/*
+          if-no-files-found: error
+
+  finalize:
+    name: Sign packages and create release
+    needs: [prepare, package]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Download platform packages
+        uses: actions/download-artifact@v4
+        with:
+          pattern: package-*
+          path: artifacts/packages
+          merge-multiple: true
+
+      - name: Finalize platform packages
+        shell: bash
+        env:
+          PACKAGE_VERSION: ${{ needs.prepare.outputs.version }}
+          PACKAGE_SIGNING_PRIVATE_KEY_BASE64: ${{ secrets.PACKAGE_SIGNING_PRIVATE_KEY_BASE64 }}
+        run: |
+          set -euo pipefail
+          signing_key="$RUNNER_TEMP/jiaowu-package-signing-key.pem"
+          trap 'rm -f "$signing_key"' EXIT
+          if [[ -z "${PACKAGE_SIGNING_PRIVATE_KEY_BASE64:-}" ]]; then
+            echo "Configure the PACKAGE_SIGNING_PRIVATE_KEY_BASE64 GitHub Actions secret before publishing packages." >&2
+            exit 2
+          fi
+          printf '%s' "$PACKAGE_SIGNING_PRIVATE_KEY_BASE64" | base64 --decode > "$signing_key"
+          chmod 600 "$signing_key"
+          export JIAOWU_PACKAGE_SIGNING_KEY="$signing_key"
+          bash ./scripts/publish-platform-packages.sh finalize \
+            "$PACKAGE_VERSION" \
+            "artifacts/packages"
+
+      - name: Upload platform packages as workflow artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: jiaowu-${{ needs.prepare.outputs.version }}-packages
+          path: artifacts/packages/*
+          if-no-files-found: error
+
+      - name: Detect release type
+        id: release
+        if: github.ref_type == 'tag'
+        shell: bash
+        env:
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          case "$REF_NAME" in
+            *-*) prerelease=true ;;
+            *) prerelease=false ;;
+          esac
+          echo "prerelease=$prerelease" >> "$GITHUB_OUTPUT"
+
+      - name: Create GitHub release
+        if: github.ref_type == 'tag'
+        uses: softprops/action-gh-release@v2
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          tag_name: ${{ github.ref_name }}
+          name: ${{ github.ref_name }}
+          prerelease: ${{ steps.release.outputs.prerelease }}
+          files: |
+            artifacts/packages/*
+          body: |
+            已发布校园综合服务平台 ${{ github.ref_name }}：
+
+            - Windows x64 / ARM64：`.zip`
+            - Linux x64 / ARM64：`.tar.gz`
+            - macOS Intel / Apple Silicon：`.tar.gz`
+            - `SHA256SUMS`：发布包校验值
+            - `SHA256SUMS.sig`：发布者 RSA-SHA256 签名；下载后用独立可信公钥验证签名，再校验压缩包哈希
+            - 二进制程序包不包含 .NET 或 ASP.NET Core Runtime；请先安装匹配版本的 ASP.NET Core Runtime
+
+            Docker 多架构镜像（linux/amd64、linux/arm64）：
+
+            ```text
+            docker pull ${{ env.IMAGE_NAME }}:${{ needs.prepare.outputs.version }}
+            ```
+
+  image:
+    name: Build and push container image
+    needs: finalize
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Initialize CaptchaKit submodule
+        run: git submodule update --init --recursive packages/CaptchaKit
+
+      - name: Set up QEMU
+        uses: docker/setup-qemu-action@v3
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Generate image tags and labels
+        id: metadata
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ env.IMAGE_NAME }}
+          flavor: latest=auto
+          tags: |
+            type=sha,format=short,prefix=sha-
+            type=semver,pattern={{version}}
+            type=semver,pattern={{major}}.{{minor}}
+            type=raw,value=manual-${{ github.run_number }},enable=${{ github.ref_type != 'tag' }}
+
+      - name: Build and push multi-architecture image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ./Dockerfile
+          platforms: linux/amd64,linux/arm64
+          pull: true
+          push: true
+          tags: ${{ steps.metadata.outputs.tags }}
+          labels: ${{ steps.metadata.outputs.labels }}
+          cache-from: type=registry,ref=${{ env.IMAGE_NAME }}:buildcache
+          cache-to: type=registry,ref=${{ env.IMAGE_NAME }}:buildcache,mode=max

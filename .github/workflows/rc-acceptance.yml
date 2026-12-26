@@ -1,0 +1,124 @@
+name: RC production acceptance
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+    branches: [master]
+  workflow_dispatch:
+
+jobs:
+  acceptance:
+    name: MySQL, permission, browser and package acceptance
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_ROOT_PASSWORD: rc-acceptance-password
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -prc-acceptance-password"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=12
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Initialize CaptchaKit submodule
+        run: git submodule update --init --recursive packages/CaptchaKit
+
+      - name: Set up .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "11.0.101"
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 12.28.0
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "26.14.0"
+          cache: pnpm
+          cache-dependency-path: web/pnpm-lock.yaml
+
+      - name: Install Chinese PDF font
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes fonts-noto-cjk
+
+      - name: Restore and build backend
+        run: |
+          dotnet restore Jiaowu.slnx
+          dotnet build Jiaowu.slnx --configuration Release --no-restore
+
+      - name: Run backend regression and permission matrix
+        run: dotnet test Jiaowu.slnx --configuration Release --no-build --no-restore
+
+      - name: Run disposable MySQL 8.4 migration and query acceptance
+        env:
+          JIAOWU_REQUIRE_MYSQL_TESTS: "1"
+          JIAOWU_TEST_MYSQL: Server=127.0.0.1;Port=3306;User=root;Password=rc-acceptance-password;SslMode=None;AllowPublicKeyRetrieval=True;
+        run: dotnet test tests/Jiaowu.Api.Tests/Jiaowu.Api.Tests.csproj --configuration Release --no-build --no-restore --filter Category=LiveMySql
+
+      - name: Install and audit frontend dependencies
+        working-directory: web
+        run: |
+          pnpm install --frozen-lockfile --ignore-scripts
+          pnpm audit --audit-level=moderate
+
+      - name: Build web and Capacitor frontends
+        working-directory: web
+        run: |
+          pnpm run build
+          pnpm run build:capacitor
+
+      - name: Install Playwright Chromium
+        working-directory: web
+        run: pnpm exec playwright install --with-deps chromium
+
+      - name: Run browser smoke tests
+        working-directory: web
+        run: pnpm run test:e2e
+
+      - name: Verify migrations and publish artifact
+        run: |
+          dotnet ef migrations list --project src/Jiaowu.Api/Jiaowu.Api.csproj --startup-project src/Jiaowu.Api/Jiaowu.Api.csproj --no-connect
+          dotnet publish src/Jiaowu.Api/Jiaowu.Api.csproj --configuration Release --no-restore --output artifacts/publish -p:BuildFrontendOnPublish=false
+
+      - name: Write retained acceptance report
+        if: always()
+        shell: bash
+        run: |
+          mkdir -p artifacts/rc-acceptance
+          cat > artifacts/rc-acceptance/report.md <<EOF
+          # Jiaowu RC acceptance
+
+          - Workflow: ${GITHUB_WORKFLOW}
+          - Run: ${GITHUB_RUN_NUMBER}
+          - Commit: ${GITHUB_SHA}
+          - Result: ${JOB_STATUS}
+          - Evidence: backend logs, disposable MySQL migration/query test, Playwright report, and published artifact are retained with this run.
+          EOF
+        env:
+          JOB_STATUS: ${{ job.status }}
+
+      - name: Upload acceptance evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: rc-acceptance-${{ github.run_number }}
+          path: |
+            artifacts/rc-acceptance
+            artifacts/publish
+            web/playwright-report
+            web/test-results
+          if-no-files-found: warn

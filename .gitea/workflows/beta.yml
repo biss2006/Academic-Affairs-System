@@ -5,31 +5,19 @@ on:
     tags:
       - "v*-beta*"
   workflow_dispatch:
-    inputs:
-      include_extended_platforms:
-        description: "同时构建 Windows ARM64 和 macOS x64/ARM64"
-        required: false
-        default: false
-        type: boolean
 
 jobs:
-  package:
-    name: Build and package beta
+  prepare:
+    name: Build frontend and resolve version
     runs-on: ubuntu-latest
     permissions:
       code: read
+    outputs:
+      version: ${{ steps.package.outputs.version }}
 
     steps:
       - name: Check out repository
         uses: https://github.com/actions/checkout@v4
-
-      - name: Initialize CaptchaKit submodule
-        run: git submodule update --init --recursive packages/CaptchaKit
-
-      - name: Set up .NET
-        uses: https://github.com/actions/setup-dotnet@v4
-        with:
-          dotnet-version: "11.0.101"
 
       - name: Set up pnpm
         uses: https://github.com/pnpm/action-setup@v4
@@ -49,14 +37,20 @@ jobs:
           pnpm install --frozen-lockfile
           pnpm run build
 
-      - name: Determine package version and platform profile
+      - name: Upload frontend build
+        uses: https://github.com/christopherHX/gitea-upload-artifact@v4
+        with:
+          name: frontend-wwwroot
+          path: src/Jiaowu.Api/wwwroot
+          if-no-files-found: error
+
+      - name: Determine package version
         id: package
         shell: bash
         env:
           REF_TYPE: ${{ gitea.ref_type }}
           REF_NAME: ${{ gitea.ref_name }}
           RUN_NUMBER: ${{ gitea.run_number }}
-          INCLUDE_EXTENDED_PLATFORMS: ${{ inputs.include_extended_platforms }}
         run: |
           set -euo pipefail
           if [[ "$REF_TYPE" == "tag" && "$REF_NAME" == v*-beta* ]]; then
@@ -65,25 +59,102 @@ jobs:
             version="0.0.0-beta.${RUN_NUMBER:-0}"
           fi
 
-          profile=default
-          if [[ "${INCLUDE_EXTENDED_PLATFORMS:-false}" == "true" ]]; then
-            profile=all
-          fi
-
           echo "version=$version" >> "$GITHUB_OUTPUT"
-          echo "profile=$profile" >> "$GITHUB_OUTPUT"
 
-      - name: Build framework-dependent platform packages
+  package:
+    name: Build ${{ matrix.runtime }} package
+    needs: prepare
+    runs-on: ubuntu-latest
+    permissions:
+      code: read
+    strategy:
+      fail-fast: false
+      matrix:
+        runtime:
+          - win-x64
+          - win-arm64
+          - linux-x64
+          - linux-arm64
+          - osx-x64
+          - osx-arm64
+
+    steps:
+      - name: Check out repository
+        uses: https://github.com/actions/checkout@v4
+
+      - name: Initialize CaptchaKit submodule
+        run: git submodule update --init --recursive packages/CaptchaKit
+
+      - name: Set up .NET
+        uses: https://github.com/actions/setup-dotnet@v4
+        with:
+          dotnet-version: "11.0.101"
+
+      - name: Download frontend build
+        uses: https://github.com/christopherHX/gitea-download-artifact@v4
+        with:
+          name: frontend-wwwroot
+          path: src/Jiaowu.Api/wwwroot
+
+      - name: Build platform package
         shell: bash
+        env:
+          PACKAGE_VERSION: ${{ needs.prepare.outputs.version }}
+          RUNTIME: ${{ matrix.runtime }}
         run: |
-          bash ./scripts/publish-platform-packages.sh \
-            "${{ steps.package.outputs.version }}" \
-            "artifacts/packages" \
-            "${{ steps.package.outputs.profile }}"
+          bash ./scripts/publish-platform-packages.sh build \
+            "$PACKAGE_VERSION" \
+            "$RUNTIME" \
+            "artifacts/packages"
+
+      - name: Upload platform package
+        uses: https://github.com/christopherHX/gitea-upload-artifact@v4
+        with:
+          name: package-${{ matrix.runtime }}
+          path: artifacts/packages/*
+          if-no-files-found: error
+
+  finalize:
+    name: Sign and upload platform packages
+    needs: [prepare, package]
+    runs-on: ubuntu-latest
+    permissions:
+      code: read
+
+    steps:
+      - name: Check out repository
+        uses: https://github.com/actions/checkout@v4
+
+      - name: Download platform packages
+        uses: https://github.com/christopherHX/gitea-download-artifact@v4
+        with:
+          pattern: package-*
+          path: artifacts/packages
+          merge-multiple: true
+
+      - name: Finalize platform packages
+        shell: bash
+        env:
+          PACKAGE_VERSION: ${{ needs.prepare.outputs.version }}
+          PACKAGE_SIGNING_PRIVATE_KEY_BASE64: ${{ secrets.PACKAGE_SIGNING_PRIVATE_KEY_BASE64 }}
+        run: |
+          set -euo pipefail
+          signing_key="$RUNNER_TEMP/jiaowu-package-signing-key.pem"
+          trap 'rm -f "$signing_key"' EXIT
+          if [[ -z "${PACKAGE_SIGNING_PRIVATE_KEY_BASE64:-}" ]]; then
+            echo "Configure the PACKAGE_SIGNING_PRIVATE_KEY_BASE64 Gitea secret before publishing packages." >&2
+            exit 2
+          fi
+          printf '%s' "$PACKAGE_SIGNING_PRIVATE_KEY_BASE64" | base64 --decode > "$signing_key"
+          chmod 600 "$signing_key"
+          export JIAOWU_PACKAGE_SIGNING_KEY="$signing_key"
+          bash ./scripts/publish-platform-packages.sh finalize \
+            "$PACKAGE_VERSION" \
+            "artifacts/packages"
 
       - name: Upload beta packages as workflow artifact
         uses: https://github.com/christopherHX/gitea-upload-artifact@v4
         with:
-          name: jiaowu-${{ steps.package.outputs.version }}-${{ steps.package.outputs.profile }}-packages
+          name: jiaowu-${{ needs.prepare.outputs.version }}-packages
           path: artifacts/packages/*
           if-no-files-found: error

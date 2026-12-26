@@ -897,10 +897,17 @@ SQLite 开发环境直接使用在线备份 API。MySQL 环境需要在服务器
 ## 跨平台发布与 Docker
 
 `.gitea/workflows/publish.yml` 在推送 `v*` 标签或手动运行时执行，beta 标签由单独的
-工作流处理。默认生成以下依赖框架的程序包，目标服务器需要安装匹配版本的 ASP.NET Core Runtime：
+工作流处理。工作流生成以下依赖框架的程序包，目标服务器需要安装匹配版本的 ASP.NET Core Runtime：
 
-- Windows x64：`.zip`
-- Linux x64、Linux ARM64：`.tar.gz`
+| 操作系统 | CPU 架构 | RID | 压缩格式 |
+| --- | --- | --- | --- |
+| Windows | x64 | `win-x64` | `.zip` |
+| Windows | ARM64 | `win-arm64` | `.zip` |
+| Linux | x64 | `linux-x64` | `.tar.gz` |
+| Linux | ARM64 | `linux-arm64` | `.tar.gz` |
+| macOS | Intel | `osx-x64` | `.tar.gz` |
+| macOS | Apple Silicon | `osx-arm64` | `.tar.gz` |
+
 - `SHA256SUMS`：所有压缩包的 SHA-256 校验值
 - `SHA256SUMS.sig`：对校验清单的 RSA-SHA256 数字签名，可验证清单由发布密钥签发
 
@@ -922,9 +929,8 @@ bash <下载目录>/verify-platform-packages.sh <下载目录> <可信发布公�
 脚本先验证 `SHA256SUMS.sig`，通过后再校验清单内所有压缩包的 SHA-256。任一步失败都应
 停止安装或部署。公钥应由管理员通过已认证渠道发给用户，或预先安装在受信任设备上。
 
-手动运行时启用 `include_extended_platforms`，还会生成 Windows ARM64、macOS x64
-和 macOS ARM64。Windows 使用 `Jiaowu.Api.exe` 启动，Linux/macOS 使用
-`./Jiaowu.Api`；各压缩包都包含 `.env.example`。
+Windows 使用 `Jiaowu.Api.exe` 启动，Linux/macOS 使用 `./Jiaowu.Api`；
+各压缩包都包含 `.env.example`。
 
 工作流同时使用 Buildx 构建 `linux/amd64`、`linux/arm64` 镜像并推送至 Gitea
 Container Registry：
@@ -940,7 +946,7 @@ git.biss.click/biss/academic-affairs-system
 Beta 构建使用 `.gitea/workflows/beta.yml`：推送 `v*-beta*` 标签（例如
 `v3.1.0-beta.1`）或在 Gitea Actions 中手动运行。工作流构建前端并发布、打包后端，
 不运行测试，也不构建 Docker 镜像；压缩包和校验文件作为工作流产物保存，不创建
-Release。手动运行默认版本为 `0.0.0-beta.<run-number>`，也可启用扩展平台。
+Release。手动运行默认版本为 `0.0.0-beta.<run-number>`。
 
 ### 简单 Compose：连接外部 MySQL
 
