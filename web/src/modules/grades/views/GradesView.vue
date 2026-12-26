@@ -1,16 +1,14 @@
 <script setup lang="ts">
-import { supportedLocales } from "../i18n";
+import { supportedLocales } from "../../../i18n";
 import { useI18n } from "vue-i18n";
 import { isAxiosError } from "axios";
 const { t } = useI18n();
-import ArchiveDialog from "../components/ArchiveDialog.vue";
-import CustomExportDialog from "../components/CustomExportDialog.vue";
-import GradeAppealPanel from "../components/GradeAppealPanel.vue";
+import ArchiveDialog from "../../../components/ArchiveDialog.vue";
+import CustomExportDialog from "../../../components/CustomExportDialog.vue";
+import GradeAppealPanel from "../../../components/GradeAppealPanel.vue";
 import { computed, onMounted, onUnmounted, reactive, ref, watch } from "vue";
 import {
   Check,
-  ArrowRight,
-  Delete,
   DocumentChecked,
   Download,
   EditPen,
@@ -20,24 +18,28 @@ import {
   Search,
   Upload,
 } from "@element-plus/icons-vue";
-import http, { apiErrorMessage } from "../api/http";
-import { downloadApiFile, importExcel } from "../api/excel";
-import { useAuthStore } from "../stores/auth";
+import http, { apiErrorMessage } from "../../../api/http";
+
+import { useAuthStore } from "../../../stores/auth";
 import {
   onBeforeRouteLeave,
   onBeforeRouteUpdate,
   useRoute,
-  useRouter,
 } from "vue-router";
 import {
   academicTermLabel,
   academicTermOptionClass,
   defaultAcademicTermId,
-} from "../utils/academicTerms";
-import { useScoreGridNavigation } from "../utils/scoreGridNavigation";
+} from "../../../utils/academicTerms";
+import { useScoreGridNavigation } from "../../../utils/scoreGridNavigation";
+import StudentTranscript from "../components/StudentTranscript.vue";
+import CreateGradeSheetDialog from "../components/CreateGradeSheetDialog.vue";
+import { useGradeFiles } from "../composables/useGradeFiles";
+import { loadTranscript } from "../api/sheets";
+import type { Transcript } from "../types/grades";
+import { scoreClass } from "../score";
 
 const auth = useAuthStore();
-const router = useRouter();
 const route = useRoute();
 const { handleScoreGridKeydown } = useScoreGridNavigation("course-grade-entry");
 const canExportGrades = computed(() =>
@@ -52,13 +54,10 @@ const terms = ref<any[]>([]);
 const tasks = ref<any[]>([]);
 const selectedTask = ref<any | null>(null);
 const detail = ref<any | null>(null);
-const exportDialog = ref<InstanceType<typeof CustomExportDialog>>();
-const exportSheetId = ref<string>();
-const transcript = ref<any>({ student: null, records: [] });
-const gradeAppealPanel = ref<InstanceType<typeof GradeAppealPanel>>();
+const transcript = ref<Transcript>({ student: null, records: [] });
+const createSheetDialog = ref<InstanceType<typeof CreateGradeSheetDialog>>();
 const loading = ref(false);
 const detailLoading = ref(false);
-const createDialog = ref(false);
 const evaluationToolDialog = ref(false);
 const partialSubmitDialog = ref(false);
 const returnDialog = ref(false);
@@ -89,11 +88,6 @@ const recordPageSize = 50;
 const missingRequiredOnly = ref(false);
 const experimentGradeItemId = ref("");
 const selectedGradeRecords = ref<any[]>([]);
-const createForm = reactive({
-  regularWeight: 30,
-  finalWeight: 70,
-  items: [] as { name: string; weight: number }[],
-});
 const evaluationToolForm = reactive({
   passScore: 60,
   aMinimum: 90,
@@ -107,8 +101,6 @@ const partialSubmitForm = reactive({
   gradeItemIds: [] as string[],
   finalEvaluation: false,
 });
-const newItemName = ref("");
-const newItemWeight = ref(0);
 const returnComment = ref("");
 const returnBatchId = ref<string | null>(null);
 const autoSaveState = ref<"idle" | "saving" | "saved" | "error">("idle");
@@ -125,8 +117,6 @@ const targetTaskId = computed(() => {
   const value = route.query.taskId;
   return typeof value === "string" ? value : undefined;
 });
-
-const presetItems = ["lab", "internship", "courseDesign", "homework", "participation", "midterm"] as const;
 
 const statusLabels = computed<Record<string, string>>(() => ({
   Draft: t("gradesScript.enteringGrades"),
@@ -190,12 +180,6 @@ const gradeResultOptions = computed(() =>
     ? ["Pass", "Fail"]
     : ["A", "B", "C", "D", "E"],
 );
-const itemsWeight = computed(() =>
-  createForm.items.reduce((sum, item) => sum + item.weight, 0),
-);
-const weightSum = computed(
-  () => createForm.regularWeight + createForm.finalWeight + itemsWeight.value,
-);
 const completedCount = computed(
   () => selectedTask.value?.sheet?.completedCount ?? 0,
 );
@@ -220,63 +204,6 @@ const passRate = computed(() => {
   if (!completed) return "—";
   return `${Math.round((Number(selectedTask.value?.sheet?.passedCount ?? 0) / completed) * 100)}%`;
 });
-const transcriptGpa = computed(() => {
-  const numeric = transcript.value.records.filter(
-    (record: any) => record.gradePoint != null,
-  );
-  const credits = numeric.reduce(
-    (sum: number, record: any) => sum + Number(record.credits),
-    0,
-  );
-  if (!credits) return "—";
-  const points = numeric.reduce(
-    (sum: number, record: any) =>
-      sum + Number(record.gradePoint) * Number(record.credits),
-    0,
-  );
-  return (points / credits).toFixed(2);
-});
-const earnedCredits = computed(() =>
-  transcript.value.records
-    .filter(
-      (record: any) =>
-        record.isPassed === true ||
-        (record.isPassed == null && Number(record.totalScore) >= 60),
-    )
-    .reduce((sum: number, record: any) => sum + Number(record.credits), 0),
-);
-
-function addItem() {
-  const name = newItemName.value.trim() || t('businessDefaults.grades.customItem');
-  if (createForm.items.some((item) => item.name === name)) {
-    ElMessage.warning(t("gradesScript.itemNamesMustBeUnique"));
-    return;
-  }
-  createForm.items.push({ name, weight: newItemWeight.value || 0 });
-  newItemName.value = "";
-  newItemWeight.value = 0;
-}
-
-function addPresetItem(name: string) {
-  if (createForm.items.some((item) => item.name === name)) {
-    ElMessage.warning(t("gradesScript.thisItemAlreadyExists"));
-    return;
-  }
-  createForm.items.push({ name, weight: 0 });
-}
-
-function removeItem(index: number) {
-  createForm.items.splice(index, 1);
-}
-
-function openStatistics(record: any) {
-  if (record.evaluationMethod !== "Percentage") return;
-  router.push({
-    name: "course-grade-statistics",
-    params: { sheetId: record.gradeSheetId },
-  });
-}
-
 function load(resetPage = false) {
   return withGradeRegister(() => refreshTasks(resetPage));
 }
@@ -285,11 +212,7 @@ async function refreshTasks(resetPage = false) {
   loading.value = true;
   try {
     if (isStudent.value) {
-      transcript.value = (
-        await http.get("/grades/student/transcript", {
-          params: { academicTermId: termId.value },
-        })
-      ).data;
+      transcript.value = await loadTranscript(termId.value);
       return;
     }
     if (resetPage) taskPage.value = 1;
@@ -438,38 +361,6 @@ async function changeRecordPage(page: number) {
 
 function toggleMissingRequired() {
   return withGradeRegister(() => loadDetail(1, !missingRequiredOnly.value));
-}
-
-function openCreate() {
-  createForm.regularWeight = 30;
-  createForm.finalWeight = 70;
-  createForm.items = [];
-  newItemName.value = "";
-  newItemWeight.value = 0;
-  createDialog.value = true;
-}
-
-async function createSheet() {
-  if (weightSum.value !== 100) {
-    ElMessage.warning(t("gradesScript.weights", { weight: weightSum.value }));
-    return;
-  }
-  try {
-    await http.post("/grades/sheets", {
-      teachingTaskId: selectedTask.value.id,
-      regularWeight: createForm.regularWeight,
-      finalWeight: createForm.finalWeight,
-      items: createForm.items.map((item) => ({
-        name: item.name,
-        weight: item.weight,
-      })),
-    });
-    createDialog.value = false;
-    ElMessage.success(t("gradesScript.gradeSheetCreated"));
-    await refreshTasks();
-  } catch (error) {
-    ElMessage.error(apiErrorMessage(error));
-  }
 }
 
 function gradeRecordPayload() {
@@ -808,55 +699,8 @@ async function submitSheet() {
   }
 }
 
-const importFileInput = ref<HTMLInputElement>();
-
-function downloadTemplate() {
-  return withGradeRegister(() =>
-    downloadApiFile(
-      `/grades/sheets/${detail.value.id}/template`,
-      t("gradesScript.gradeImportTemplateXlsx"),
-    ),
-  );
-}
-
-function openGradeExport() {
-  return withGradeRegister(async () => {
-    const { id, courseCode, taskNumber } = detail.value;
-    const { data } = await http.get<string[]>(`/grades/sheets/${id}/export.xlsx`, {
-      params: { columnsOnly: true },
-    });
-    exportSheetId.value = id;
-    exportDialog.value?.open(data, t("gradesScript.gradeExportFile", { courseCode, taskNumber }));
-  });
-}
-
-function exportGrades(columns: number[], filename: string, format: string) {
-  const id = exportSheetId.value;
-  if (!id) return;
-  return withGradeRegister(async () => {
-    await downloadApiFile(`/grades/sheets/${id}/export.xlsx`, filename, {
-      params: { columns: columns.join(","), format },
-    }, filename);
-    ElMessage.success(t("gradesScript.gradesExported"));
-  });
-}
-
-function chooseImportFile() {
-  importFileInput.value?.click();
-}
-
-async function handleImport(event: Event) {
-  const input = event.target as HTMLInputElement;
-  const file = input.files?.[0];
-  if (!file) return;
-  input.value = "";
-  await withGradeRegister(async () => {
-    const result = await importExcel(`/grades/sheets/${detail.value.id}/import`, file);
-    ElMessage.success(t("gradesScript.imported", { count: result.data.updated }));
-    await loadDetail();
-  });
-}
-
+const { downloadTemplate, openGradeExport, exportGrades, chooseImportFile, handleImport } =
+  useGradeFiles(() => detail.value, withGradeRegister, loadDetail);
 async function approveSheet() {
   try {
     await http.post(`/grades/sheets/${detail.value.id}/approve`);
@@ -922,40 +766,8 @@ async function publishSheet() {
   }
 }
 
-function scoreClass(score: number | null) {
-  if (score == null) return "pending";
-  if (score < 60) return "failed";
-  if (score >= 90) return "excellent";
-  return "";
-}
-
 function isFailingScore(score: number | string | null | undefined) {
   return score != null && score !== "" && Number(score) < 60;
-}
-
-function transcriptComponents(record: any) {
-  return [
-    {
-      name: t("gradesScript.coursework"),
-      weight: record.regularWeight,
-      score: record.regularScore,
-    },
-    ...(record.itemScores ?? []).map((item: any) => ({
-      name: item.name,
-      weight: item.weight,
-      score: item.score,
-    })),
-    {
-      name: t("gradesScript.finalExam"),
-      weight: record.finalWeight,
-      score: record.finalScore,
-    },
-  ].filter((item) => Number(item.weight) > 0);
-}
-
-function formatScore(score: number | string | null | undefined) {
-  if (score == null || score === "") return "—";
-  return Number(score).toFixed(1).replace(/\.0$/, "");
 }
 
 function itemScore(record: any, gradeItemId: string) {
@@ -1073,170 +885,13 @@ onUnmounted(() => {
       }}</el-button>
     </section>
 
-    <template v-if="isStudent">
-      <section class="transcript-identity">
-        <div>
-          <span>{{ t('displayLabels.studentTranscript') }}</span>
-          <h3>{{ transcript.student?.name ?? t("gradesTemplate.student") }}</h3>
-          <p>
-            {{ transcript.student?.studentNumber }} ·
-            {{ transcript.student?.majorName }} ·
-            {{ transcript.student?.className }}
-          </p>
-        </div>
-        <span class="current-term-note">{{ t("calendar.currentTerm") }}</span>
-      </section>
-
-      <section class="transcript-ribbon">
-        <div>
-          <span>{{ t("gradesTemplate.publishedCourses") }}</span
-          ><b>{{ transcript.records.length }}</b
-          ><small>{{ t("studentCurriculum.courseUnit") }}</small>
-        </div>
-        <div>
-          <span>{{ t("gradesTemplate.creditsEarned") }}</span
-          ><b>{{ earnedCredits }}</b
-          ><small>{{ t("gradesTemplate.credits") }}</small>
-        </div>
-        <div>
-          <span>{{ t("gradesTemplate.weightedGPAThisTerm") }}</span
-          ><b>{{ transcriptGpa }}</b
-          ><small>{{ t('displayLabels.gpa') }}</small>
-        </div>
-      </section>
-
-      <section class="transcript-list" v-loading="loading">
-        <article
-          v-for="record in transcript.records"
-          :key="record.id"
-          class="transcript-course-card"
-          :class="{ clickable: record.evaluationMethod === 'Percentage' }"
-          :role="
-            record.evaluationMethod === 'Percentage' ? 'button' : undefined
-          "
-          :tabindex="record.evaluationMethod === 'Percentage' ? 0 : undefined"
-          :aria-label="
-            record.evaluationMethod === 'Percentage'
-              ? t('gradesTemplate.viewGradeAnalysisForName', {
-                  name: record.courseName,
-                })
-              : undefined
-          "
-          @click="openStatistics(record)"
-          @keydown.enter="openStatistics(record)"
-          @keydown.space.prevent="openStatistics(record)"
-        >
-          <div class="transcript-course">
-            <span>{{ record.termName }}</span>
-            <h3>{{ record.courseName }}</h3>
-            <p>
-              {{
-                t("gradesTemplate.codeTaskCreditsCredits", {
-                  code: record.courseCode,
-                  task: record.taskNumber,
-                  credits: record.credits,
-                })
-              }}
-            </p>
-          </div>
-          <div class="grade-scale">
-            <i v-for="tick in 11" :key="tick" />
-            <span
-              v-if="
-                record.evaluationMethod === 'Percentage' &&
-                record.totalScore != null
-              "
-              :class="scoreClass(record.totalScore)"
-              :style="{ left: `${record.totalScore}%` }"
-              >{{ record.totalScore }}</span
-            >
-          </div>
-          <div
-            class="transcript-result"
-            :class="{ 'is-failed': record.isPassed === false }"
-          >
-            <span>{{ examStatusLabels[record.examStatus] }}</span>
-            <b
-              v-if="
-                record.evaluationMethod === 'Percentage' &&
-                record.totalScore != null
-              "
-              >{{ record.totalScore }}</b
-            >
-            <b v-else-if="record.result">{{
-              gradeResultLabels[record.result]
-            }}</b>
-            <b v-else>—</b>
-            <small>{{
-              t("gradesTemplate.gpaValue", { value: record.gradePoint ?? "—" })
-            }}</small>
-            <span
-              v-if="record.evaluationMethod === 'Percentage'"
-              class="card-entry"
-              >{{ t("gradesTemplate.viewGradeAnalysis") }}
-              <el-icon><ArrowRight /></el-icon
-            ></span>
-            <el-button
-              link
-              type="warning"
-              @click.stop="gradeAppealPanel?.openForRecord(record)"
-              >{{ t("gradesTemplate.appealGrade") }}</el-button
-            >
-          </div>
-          <section
-            v-if="
-              record.evaluationMethod === 'Percentage' &&
-              transcriptComponents(record).length
-            "
-            class="grade-breakdown"
-            :aria-label="
-              t('gradesTemplate.gradeComponentsForName', {
-                name: record.courseName,
-              })
-            "
-          >
-            <div class="grade-breakdown-label">
-              {{ t("batchBusiness.gradeComponents") }}
-            </div>
-            <div class="grade-formula">
-              <template
-                v-for="(component, index) in transcriptComponents(record)"
-                :key="`${component.name}-${index}`"
-              >
-                <div class="grade-formula-component">
-                  <span class="component-name"
-                    >{{ component.name }} {{ component.weight }}%</span
-                  >
-                  <strong
-                    >{{ formatScore(component.score) }} ×
-                    {{ component.weight }}%</strong
-                  >
-                </div>
-                <span
-                  v-if="index < transcriptComponents(record).length - 1"
-                  class="formula-operator"
-                  >+</span
-                >
-              </template>
-              <span class="formula-operator equals">=</span>
-              <div class="grade-formula-total">
-                <span>{{ t("batchBusiness.totalScore") }}</span>
-                <strong>{{ formatScore(record.totalScore) }}</strong>
-              </div>
-            </div>
-          </section>
-        </article>
-        <el-empty
-          v-if="!transcript.records.length"
-          :description="t('workflowBatch.noPublishedGradesThisTerm')"
-        />
-      </section>
-      <GradeAppealPanel
-        ref="gradeAppealPanel"
-        :student="true"
-        :records="transcript.records"
-      />
-    </template>
+    <StudentTranscript
+      v-if="isStudent"
+      :transcript="transcript"
+      :loading="loading"
+      :exam-status-labels="examStatusLabels"
+      :grade-result-labels="gradeResultLabels"
+    />
 
     <template v-else>
       <GradeAppealPanel :student="false" />
@@ -1449,7 +1104,7 @@ onUnmounted(() => {
                 )
               }}
             </p>
-            <el-button type="primary" :icon="Plus" @click="openCreate">{{
+            <el-button type="primary" :icon="Plus" @click="createSheetDialog?.open()">{{
               t("workflowBatch.createGradeSheet2")
             }}</el-button>
           </section>
@@ -2138,137 +1793,14 @@ onUnmounted(() => {
       </section>
     </template>
 
-    <el-dialog
-      v-model="createDialog"
-      :title="t('workflowBatch.createGradeSheet2')"
-      width="620px"
-    >
-      <el-alert
-        :title="
-          t('gradesTemplate.thisCourseUsesMethod', {
-            method:
-              evaluationMethodLabels[
-                selectedTask?.gradeEvaluationMethod ?? 'Percentage'
-              ],
-          })
-        "
-        :description="
-          selectedTask?.gradeEvaluationMethod === 'LetterGrade'
-            ? t('gradesTemplate.aDPassAndEFailsABCDECountAs43210GPAPoints')
-            : selectedTask?.gradeEvaluationMethod === 'PassFail'
-              ? t('gradesTemplate.passFailCoursesAreExcludedFromGPA')
-              : t('gradesTemplate.gpaIsCalculatedFromThePercentageScore')
-        "
-        type="success"
-        :closable="false"
-        style="margin-bottom: 12px"
-      />
-      <el-alert
-        :title="
-          t(
-            'gradesTemplate.courseworkFinalExamAndAllComponentWeightsMustTotal100',
-          )
-        "
-        type="info"
-        :closable="false"
-      />
-      <el-form label-position="top" class="grade-weight-form">
-        <div class="form-grid three">
-          <el-form-item :label="t('workflowBatch.coursework')">
-            <el-input-number
-              v-model="createForm.regularWeight"
-              :min="0"
-              :max="100"
-            />
-          </el-form-item>
-          <el-form-item :label="t('workflowBatch.finalExam')">
-            <el-input-number
-              v-model="createForm.finalWeight"
-              :min="0"
-              :max="100"
-            />
-          </el-form-item>
-          <el-form-item :label="t('workflowBatch.currentTotal')">
-            <div class="weight-sum" :class="{ invalid: weightSum !== 100 }">
-              <b>{{ weightSum }}%</b>
-              <span v-if="weightSum !== 100">{{
-                t("workflowBatch.mustTotal100")
-              }}</span>
-              <span v-else class="valid">✓</span>
-            </div>
-          </el-form-item>
-        </div>
-
-        <el-divider>{{
-          t("workflowBatch.gradeComponentsLabsInternshipsCourseProjectsEtc")
-        }}</el-divider>
-
-        <div class="preset-items">
-          <span>{{ t("workflowBatch.quickAdd") }}</span>
-          <el-button
-            v-for="key in presetItems"
-            :key="key"
-            size="small"
-            @click="addPresetItem(t(`gradesScript.presets.${key}`))"
-            >{{ t(`gradesScript.presets.${key}`) }}</el-button
-          >
-        </div>
-
-        <div v-if="createForm.items.length" class="item-list">
-          <div
-            v-for="(item, index) in createForm.items"
-            :key="index"
-            class="item-row"
-          >
-            <span>{{ item.name }}</span>
-            <el-input-number
-              v-model="item.weight"
-              :min="0"
-              :max="100"
-              size="small"
-            />
-            <span>%</span>
-            <el-button
-              :icon="Delete"
-              link
-              type="danger"
-              @click="removeItem(index)"
-            />
-          </div>
-        </div>
-
-        <div class="add-item-row">
-          <el-input
-            v-model="newItemName"
-            :placeholder="t('workflowBatch.customName')"
-            size="small"
-            style="width: 160px"
-          />
-          <el-input-number
-            v-model="newItemWeight"
-            :min="0"
-            :max="100"
-            size="small"
-          />
-          <span>%</span>
-          <el-button size="small" :icon="Plus" @click="addItem">{{
-            t("repairManagement.add")
-          }}</el-button>
-        </div>
-      </el-form>
-      <template #footer>
-        <el-button @click="createDialog = false">{{
-          t("businessLabels.cancel")
-        }}</el-button>
-        <el-button
-          type="primary"
-          :disabled="weightSum !== 100"
-          :loading="registerBusy"
-          @click="withGradeRegister(createSheet)"
-          >{{ t("workflowBatch.createGradeSheet3") }}</el-button
-        >
-      </template>
-    </el-dialog>
+    <CreateGradeSheetDialog
+      ref="createSheetDialog"
+      :task="selectedTask"
+      :evaluation-method-labels="evaluationMethodLabels"
+      :busy="registerBusy"
+      :run="withGradeRegister"
+      :refresh="refreshTasks"
+    />
 
     <el-dialog
       v-model="partialSubmitDialog"
@@ -2451,68 +1983,6 @@ onUnmounted(() => {
 </template>
 
 <style scoped>
-.grade-weight-form {
-  margin-top: 16px;
-}
-.weight-sum {
-  display: flex;
-  align-items: baseline;
-  gap: 8px;
-  padding: 12px;
-  border-radius: var(--radius-sm);
-  background: var(--surface-muted);
-}
-.weight-sum b {
-  font:
-    700 22px/1 Consolas,
-    monospace;
-  color: var(--indigo);
-}
-.weight-sum.invalid b {
-  color: #b34e48;
-}
-.weight-sum span {
-  font-size: 11px;
-  color: var(--muted);
-}
-.weight-sum .valid {
-  color: #2d8975;
-  font-weight: 700;
-}
-.preset-items {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  flex-wrap: wrap;
-  margin-bottom: 12px;
-}
-.preset-items > span {
-  font-size: 11px;
-  color: var(--muted);
-}
-.item-list {
-  display: grid;
-  gap: 6px;
-  margin-bottom: 12px;
-}
-.item-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 6px 10px;
-  background: #eef5f0;
-  border-radius: var(--radius-xs);
-}
-.item-row > span:first-child {
-  flex: 1;
-  font-size: 13px;
-  font-weight: 650;
-}
-.add-item-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
 .partial-submit-items {
   display: grid;
   width: 100%;
@@ -2613,143 +2083,6 @@ onUnmounted(() => {
 .score-cell.is-failed :deep(input) {
   color: #b42318;
   font-weight: 700;
-}
-.transcript-result.is-failed {
-  color: #b42318;
-  background: #fdecec;
-  border: 1px solid #f4b8b2;
-  border-radius: var(--radius-xs);
-  padding: 8px;
-}
-.transcript-result.is-failed b {
-  color: #b42318;
-}
-.transcript-course-card {
-  transition:
-    transform 0.18s ease,
-    border-color 0.18s ease,
-    box-shadow 0.18s ease;
-}
-.transcript-course-card.clickable {
-  cursor: pointer;
-}
-.transcript-course-card.clickable:hover {
-  transform: translateY(-2px);
-  border-color: #91a8c8;
-  box-shadow: 0 10px 24px rgb(31 66 112 / 9%);
-}
-.transcript-course-card:focus-visible {
-  outline: 2px solid #315a9b;
-  outline-offset: 3px;
-}
-.card-entry {
-  display: inline-flex !important;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 4px;
-  margin-top: 8px;
-  color: #315a9b !important;
-  font-size: 10px !important;
-  font-weight: 700;
-}
-.grade-breakdown {
-  grid-column: 1 / -1;
-  display: grid;
-  grid-template-columns: 70px minmax(0, 1fr);
-  gap: 16px;
-  padding-top: 15px;
-  border-top: 1px solid #e7ebf1;
-}
-.grade-breakdown-label {
-  padding-top: 5px;
-  color: #657386;
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-}
-.grade-formula {
-  display: flex;
-  align-items: stretch;
-  gap: 8px;
-  min-width: 0;
-  overflow-x: auto;
-  padding-bottom: 2px;
-}
-.grade-formula-component {
-  flex: 0 0 auto;
-  min-width: 132px;
-  display: grid;
-  grid-template-rows: 1fr 1fr;
-  background: linear-gradient(#f7f9fc 50%, #fff 50%);
-  box-shadow:
-    inset 0 1px #d9e1eb,
-    inset 0 -1px #d9e1eb;
-}
-.component-name {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 6px 10px 5px;
-  color: #405875;
-  border-bottom: 1px solid #d9e1eb;
-  font-size: 11px;
-  font-weight: 700;
-  white-space: nowrap;
-}
-.grade-formula-component strong,
-.grade-formula-total strong {
-  color: #233d68;
-  font:
-    700 14px/1.25 Consolas,
-    "Courier New",
-    monospace;
-  white-space: nowrap;
-}
-.grade-formula-component strong {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 6px 10px;
-}
-.formula-operator {
-  flex: 0 0 26px;
-  align-self: center;
-  color: #8190a3;
-  font:
-    400 20px/1 Georgia,
-    serif;
-  text-align: center;
-}
-.formula-operator.equals {
-  color: #315a9b;
-}
-.grade-formula-total {
-  flex: 0 0 auto;
-  min-width: 88px;
-  display: grid;
-  grid-template-rows: 1fr 1fr;
-  background: #eaf5f3;
-  box-shadow:
-    inset 0 1px #9fcfc7,
-    inset 0 -1px #9fcfc7;
-}
-.grade-formula-total span {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 6px 10px 5px;
-  color: #176b70;
-  border-bottom: 1px solid #9fcfc7;
-  font-size: 11px;
-  font-weight: 700;
-}
-.grade-formula-total strong {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 6px 10px;
-  color: #176b70;
-  font-size: 19px;
 }
 
 /* Preview total score */
@@ -2871,13 +2204,6 @@ onUnmounted(() => {
   border-top: 1px solid var(--line);
 }
 @media (max-width: 760px) {
-  .grade-breakdown {
-    grid-template-columns: 1fr;
-    gap: 7px;
-  }
-  .grade-breakdown-label {
-    padding-top: 0;
-  }
   .grade-record-toolbar > span {
     width: 100%;
     margin-left: 0;

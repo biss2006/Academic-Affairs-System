@@ -350,7 +350,7 @@ const router = createRouter({
         {
           path: 'grades',
           name: 'grades',
-          component: () => import('../views/GradesView.vue'),
+          component: () => import('../modules/grades/views/GradesView.vue'),
           meta: {
             roles: ['SuperAdmin', 'AcademicAdmin', 'CollegeAdmin', 'Teacher', 'Student', 'Counselor'],
           },
