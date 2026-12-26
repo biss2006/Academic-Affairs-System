@@ -1,0 +1,67 @@
+import { expect, test } from '@playwright/test'
+import { moduleSession, switchLanguage } from './module-session'
+
+test.use({ serviceWorkers: 'block' })
+
+test.beforeEach(async ({ page }) => {
+  await moduleSession(page, 'Teacher', 'mingxu.experiments')
+  const project = {
+    id: 'project', code: 'P1', courseCode: 'CS', courseName: '课程', taskNumber: 'CS-01',
+    name: '实验一', arrangementMode: 'SelfScheduled', status: 'Draft', teachingTaskStatus: 'Published',
+    academicTermId: 'term', classNames: ['一班'], teacherNames: ['教师'], startDate: '2030-01-01',
+    sessions: [{ id: 'slot', canManage: true, sessionDate: '2030-01-02', startPeriod: 1, periodCount: 2, status: 'Open' }],
+  }
+  await page.route('**/api/experiments/options*', route => route.fulfill({ json: {
+    tasks: [], colleges: [], scheduleEntries: [], teachers: [], classrooms: [],
+    periods: [{ academicTermId: 'term', periodNumber: 1, name: '第一节' }],
+  } }))
+  await page.route('**/api/experiments/management*', route =>
+    route.fulfill({ json: { items: [project], total: 1 } }))
+})
+
+test('teacher can edit batch names and add a second time slot', async ({ page }) => {
+  const writes: unknown[] = []
+  await page.route('**/api/experiments/batch/names', route => {
+    writes.push(route.request().postDataJSON())
+    return route.fulfill({ status: 204 })
+  })
+  await page.goto('/experiments')
+  await page.locator('.project-table .el-checkbox').first().click()
+  await page.getByRole('button', { name: '批量改名' }).click()
+  const dialog = page.getByRole('dialog')
+  await dialog.locator('textarea').fill('新项目名')
+  await switchLanguage(page, true)
+  await expect(dialog.locator('textarea')).toHaveValue('新项目名')
+  await switchLanguage(page, false)
+  await dialog.getByRole('button', { name: '保存名称' }).click()
+  await expect(dialog).toBeHidden()
+  expect(writes).toEqual([{ projectIds: ['project'], names: ['新项目名'] }])
+  await page.getByRole('button', { name: '批量开放场次' }).click()
+  await dialog.locator('.el-select').first().click()
+  await page.getByRole('option', { name: /实验一/ }).click()
+  await dialog.getByText('批量安排实验场次', { exact: true }).click()
+  await dialog.getByRole('button', { name: '追加时段' }).click()
+  await expect(dialog.locator('.batch-session-row')).toHaveCount(2)
+})
+
+test('proxy booking posts the selected student and reloads participants', async ({ page }) => {
+  const student = { studentId: 'student', studentNumber: '001', name: '测试学生', className: '一班' }
+  const bookings: unknown[] = []
+  await page.route('**/api/experiments/sessions/slot/participants', route =>
+    route.fulfill({ json: bookings.length ? [student] : [] }))
+  await page.route('**/api/experiments/sessions/slot/eligible-students*', route =>
+    route.fulfill({ json: { items: [student], total: 1 } }))
+  await page.route('**/api/experiments/sessions/slot/proxy-bookings/batch', route => {
+    bookings.push(route.request().postDataJSON())
+    return route.fulfill({ json: { bookedCount: 1 } })
+  })
+  await page.goto('/experiments')
+  await page.getByRole('button', { name: '查看场次与名单' }).click()
+  await page.getByRole('button', { name: '预约名单' }).click()
+  await page.getByRole('button', { name: '教师代选' }).click()
+  await page.getByRole('dialog').filter({ hasText: '测试学生' }).locator('tbody .el-checkbox').first().click()
+  await page.getByRole('button', { name: /确认代选/ }).click()
+  await expect(page.getByRole('dialog')).toHaveCount(1)
+  await expect(page.getByRole('dialog')).toContainText('测试学生')
+  expect(bookings).toEqual([{ studentIds: ['student'] }])
+})

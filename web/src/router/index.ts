@@ -312,7 +312,7 @@ const router = createRouter({
         {
           path: 'experiments',
           name: 'experiments',
-          component: () => import('../views/ExperimentsView.vue'),
+          component: () => import('../modules/experiments/views/ExperimentsView.vue'),
           meta: {
             roles: ['SuperAdmin', 'AcademicAdmin', 'CollegeAdmin', 'Teacher', 'Student'],
             pluginId: 'mingxu.experiments',
