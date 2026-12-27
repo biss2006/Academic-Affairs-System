@@ -22,7 +22,7 @@ jobs:
     outputs:
       nuget: ${{ steps.setup.outputs.cache-status }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: ./.github/actions/setup-backend
         id: setup
       - name: Build solution once
@@ -44,14 +44,14 @@ jobs:
           test -f "$test_dir/Jiaowu.Api.Tests.dll"
           tar -C "$test_dir" -cf rc-tests.tar .
           tar -C artifacts/rc-api -cf rc-api.tar .
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: rc-tests
           path: rc-tests.tar
           compression-level: 1
           retention-days: 1
           if-no-files-found: error
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: rc-api
           path: rc-api.tar
@@ -68,11 +68,11 @@ jobs:
       report: ${{ steps.upload.outputs.artifact-url }}
       counts: ${{ steps.counts.outputs.counts }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
         with:
           global-json-file: global.json
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: rc-tests
       - name: Restore compiled test suite
@@ -99,7 +99,7 @@ jobs:
       - name: Upload test results
         id: upload
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: rc-${{ github.job }}-${{ github.run_attempt }}
           path: artifacts/test-results/*.trx
@@ -121,7 +121,7 @@ jobs:
       MYSQL_ROOT_PASSWORD: rc-acceptance-password
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Resolve current MySQL 8.4 image digest
         id: image
         shell: bash
@@ -137,7 +137,7 @@ jobs:
       - name: Cache MySQL image archive
         if: steps.image.outputs.digest != ''
         id: archive
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ${{ runner.temp }}/mysql-8.4.tar
           key: mysql-8.4-${{ runner.os }}-${{ runner.arch }}-${{ steps.image.outputs.digest }}
@@ -177,10 +177,10 @@ jobs:
             --env MYSQL_ROOT_PASSWORD --env MYSQL_ROOT_HOST=% \
             --publish 127.0.0.1:3306:3306 "$image"
 
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/setup-dotnet@v6
         with:
           global-json-file: global.json
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: rc-tests
       - name: Restore compiled test suite
@@ -221,7 +221,7 @@ jobs:
       - name: Upload test results
         id: upload
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: rc-${{ github.job }}-${{ github.run_attempt }}
           path: artifacts/test-results/*.trx
@@ -235,7 +235,7 @@ jobs:
     outputs:
       pnpm: ${{ steps.node.outputs.cache-status }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: ./.github/actions/setup-frontend
         id: node
       - name: Install frontend dependencies
@@ -250,7 +250,7 @@ jobs:
         working-directory: web
         run: pnpm run build
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: rc-wwwroot
           path: src/Jiaowu.Api/wwwroot
@@ -264,7 +264,7 @@ jobs:
     outputs:
       pnpm: ${{ steps.node.outputs.cache-status }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: ./.github/actions/setup-frontend
         id: node
       - name: Install frontend dependencies
@@ -287,20 +287,20 @@ jobs:
       chromium: ${{ steps.install.outputs.status }}
       chromium_seconds: ${{ steps.install.outputs.seconds }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: ./.github/actions/setup-frontend
         id: node
       - name: Install frontend dependencies
         working-directory: web
         run: pnpm install --frozen-lockfile --ignore-scripts
 
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/setup-dotnet@v6
         with:
           global-json-file: global.json
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: rc-api
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: rc-wwwroot
           path: src/Jiaowu.Api/wwwroot
@@ -322,7 +322,7 @@ jobs:
           echo "started=$(date +%s)" >> "$GITHUB_OUTPUT"
       - name: Cache Chromium binaries
         id: chromium
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ~/.cache/ms-playwright
           key: chromium-${{ runner.os }}-${{ runner.arch }}-${{ steps.playwright.outputs.version }}
@@ -344,7 +344,7 @@ jobs:
 
       - name: Upload publish output
         id: publish
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: rc-publish-${{ github.run_attempt }}
           path: artifacts/rc-api
@@ -354,7 +354,7 @@ jobs:
       - name: Upload browser evidence
         id: browser
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: rc-browser-${{ github.run_attempt }}
           path: |
@@ -412,7 +412,7 @@ jobs:
           PY
           cat report.md >> "$GITHUB_STEP_SUMMARY"
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: rc-acceptance-${{ github.run_number }}-${{ github.run_attempt }}
           path: report.md

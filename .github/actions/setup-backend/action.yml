@@ -16,13 +16,13 @@ runs:
       run: git submodule update --init --recursive packages/CaptchaKit
 
     - name: Set up .NET
-      uses: actions/setup-dotnet@v4
+      uses: actions/setup-dotnet@v6
       with:
         global-json-file: global.json
 
     - name: Cache NuGet packages
       id: nuget
-      uses: actions/cache@v4
+      uses: actions/cache@v6
       with:
         path: ~/.nuget/packages
         # versions.props only sets product versions. Do not hash generated obj files.
