@@ -296,3 +296,22 @@ test('student revises rejected evidence with an attachment, submits and withdraw
   await expect(withdraw).toHaveCount(0)
   expect(actions).toEqual(['PUT with-attachments', 'POST submit', 'POST withdraw'])
 })
+
+test('live results show the next milestone and no appeal action in either language', async ({ page }) => {
+  await moduleSession(page, 'Student', 'mingxu.comprehensive-assessment')
+  await page.route('**/api/comprehensive-assessments/mine/live', route => route.fulfill({ json: [{
+    id: 'live', batchName: '春季', estimatedTotalScore: 81, calculatedAt: '2026-01-01T00:00:00Z',
+    scheduleNodes: [{ nodeType: 1, scheduledAt: '2001-01-01T00:00:00Z' },
+      { nodeType: 9, scheduledAt: '2099-01-01T00:00:00Z' }],
+    details: [{ id: 'item', name: '学业', rawScore: 90, weightedScore: 81, weight: 90, isLocked: true, lockVersion: 2 }],
+  }] }))
+  await page.goto('/comprehensive-assessments')
+  const card = page.locator('.live-card')
+  await expect(card).toContainText('实时预估')
+  await expect(card.locator('.next-node')).toContainText('公示开始')
+  await expect(card.locator('button')).toHaveCount(0)
+  await switchLanguage(page, true)
+  await expect(card).toContainText('Live estimate')
+  await switchLanguage(page, false)
+  await expect(card).toContainText('实时预估')
+})

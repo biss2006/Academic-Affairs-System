@@ -9,18 +9,17 @@ import { useDeclarationWindow } from "../composables/useDeclarationWindow";
 import type { StudentDeclaration } from "../types/declarations";
 import type { AssessmentBatch } from "../types/batches";
 import AssessmentBatches from "../components/AssessmentBatches.vue";
-import AppealDialog from "../components/AppealDialog.vue";
+import StudentResults from "../components/StudentResults.vue";
 import AppealReview from "../components/AppealReview.vue";
 import type { AssessmentAppeal } from "../types/assessment";
-import { useBatchLabels, batchStatus } from "../composables/useBatchLabels";
-import { scheduleType } from "../schedule";
+import type { LiveResult, StudentResult } from "../types/studentResults";
 import { safe } from "../api/safe";
 import { getDisplayLocale } from "../../../i18n";
 import { useI18n } from "vue-i18n";
 const { t } = useI18n();
 import { computed, onMounted, ref, watch } from "vue";
 import { useRoute } from "vue-router";
-import { Clock, Plus, Refresh, Trophy } from "@element-plus/icons-vue";
+import { Plus, Refresh, Trophy } from "@element-plus/icons-vue";
 import http from "../../../api/http";
 
 import { useAuthStore } from "../../../stores/auth";
@@ -73,14 +72,12 @@ const appeals = ref<AssessmentAppeal[]>([]);
 const appealTotal = ref(0);
 const appealPage = ref(1);
 const appealKeyword = ref("");
-const myResults = ref<any[]>([]);
-const myLiveResults = ref<any[]>([]);
+const myResults = ref<StudentResult[]>([]);
+const myLiveResults = ref<LiveResult[]>([]);
 const myDeclarations = ref<StudentDeclaration[]>([]);
 const resultPanel = ref<InstanceType<typeof AssessmentResults>>();
-const appealEditor = ref<InstanceType<typeof AppealDialog>>();
 const declarationEditor = ref<InstanceType<typeof DeclarationDialog>>();
 const collectingBatches = useDeclarationWindow(batches, isStudent);
-const { batchStatusLabels, scheduleLabels } = useBatchLabels();
 const declarationStatusLabels = computed<Record<string | number, string>>(
   () => ({
     1: t("assessmentScript.draft"),
@@ -229,156 +226,11 @@ onMounted(async () => {
           t("businessLabels.refresh")
         }}</el-button>
       </section>
-      <section v-if="myLiveResults.length" class="result-grid live-grid">
-        <article
-          v-for="result in myLiveResults"
-          :key="result.id"
-          class="result-card live-card"
-        >
-          <div class="result-head">
-            <div>
-              <div class="eyebrow">
-                <span class="pulse-dot"></span
-                >{{ t("assessmentTemplate.liveEstimateNotFinal") }}
-              </div>
-              <h2>{{ result.batchName }}</h2>
-              <small>{{
-                t("assessmentTemplate.dataUpdatedDate", {
-                  date: formatDate(result.calculatedAt),
-                })
-              }}</small>
-            </div>
-            <strong>{{ result.estimatedTotalScore }}</strong>
-          </div>
-          <div
-            class="next-node"
-            v-if="
-              result.scheduleNodes?.find(
-                (x: any) => new Date(x.scheduledAt) > new Date(),
-              )
-            "
-          >
-            <Clock />{{
-              t("assessmentTemplate.nextMilestoneNameDate", {
-                name: scheduleLabels[
-                  scheduleType(
-                    result.scheduleNodes.find(
-                      (x: any) => new Date(x.scheduledAt) > new Date(),
-                    ).nodeType,
-                  )
-                ],
-                date: formatDate(
-                  result.scheduleNodes.find(
-                    (x: any) => new Date(x.scheduledAt) > new Date(),
-                  ).scheduledAt,
-                ),
-              })
-            }}
-          </div>
-          <div
-            v-for="detail in result.details"
-            :key="detail.id"
-            class="dimension-row"
-          >
-            <div>
-              <b
-                >{{ detail.name }}
-                <el-tag
-                  size="small"
-                  :type="detail.isLocked ? 'success' : 'info'"
-                  >{{
-                    detail.isLocked
-                      ? t("assessmentTemplate.lockedVVersion", {
-                          version: detail.lockVersion,
-                        })
-                      : t("assessmentTemplate.live")
-                  }}</el-tag
-                ></b
-              ><small>{{ detail.explanation }}</small>
-            </div>
-            <span>{{ detail.rawScore ?? "—" }} × {{ detail.weight }}%</span
-            ><strong>{{ detail.weightedScore }}</strong>
-          </div>
-          <el-alert
-            type="info"
-            :closable="false"
-            :title="
-              t(
-                'assessmentTemplate.estimatesUpdateWithAcademicFitnessDormitoryAndReviewDataLockedDimensionsNoLongerChange',
-              )
-            "
-          />
-        </article>
-      </section>
-      <section v-if="myResults.length" class="result-grid">
-        <article
-          v-for="result in myResults"
-          :key="result.id"
-          class="result-card"
-        >
-          <div class="result-head">
-            <div>
-              <small
-                >{{ result.academicYear }} ·
-                {{ batchStatusLabels[result.status] }}</small
-              >
-              <h2>{{ result.batchName }}</h2>
-            </div>
-            <strong>{{ result.totalScore }}</strong>
-          </div>
-          <div class="rank-row">
-            <span>{{
-              t("assessmentTemplate.classRankRank", {
-                rank: result.classRank ?? "—",
-              })
-            }}</span
-            ><span>{{
-              t("assessmentTemplate.majorRankRank", {
-                rank: result.majorRank ?? "—",
-              })
-            }}</span
-            ><span>{{
-              t("assessmentTemplate.collegeRankRank", {
-                rank: result.collegeRank ?? "—",
-              })
-            }}</span>
-          </div>
-          <div
-            v-for="detail in result.details"
-            :key="detail.id"
-            class="dimension-row"
-          >
-            <div>
-              <b>{{ detail.name }}</b
-              ><small>{{ detail.explanation }}</small>
-            </div>
-            <span>{{ detail.rawScore ?? "—" }} × {{ detail.weight }}%</span
-            ><strong>{{ detail.weightedScore }}</strong>
-            <el-button
-              v-if="batchStatus(result.status) === 4"
-              link
-              type="primary"
-              @click="appealEditor?.openAppeal(result, detail)"
-              >{{ t("assessmentTemplate.appealThisItem") }}</el-button
-            >
-          </div>
-          <el-alert
-            v-if="result.missingRequiredDimensionCount"
-            type="warning"
-            :closable="false"
-            :title="
-              t('assessmentTemplate.countRequiredDimensionsLackFinalData', {
-                count: result.missingRequiredDimensionCount,
-              })
-            "
-          />
-        </article>
-      </section>
-      <el-empty
-        v-if="!myResults.length && !myLiveResults.length"
-        :description="
-          t('assessmentTemplate.noOngoingOrPublishedAssessmentResults')
-        "
+      <StudentResults
+        :my-results="myResults"
+        :my-live-results="myLiveResults"
+        :format-date="formatDate"
+        @saved="load"
       />
       <StudentDeclarations
         :my-declarations="myDeclarations"
@@ -459,7 +311,6 @@ onMounted(async () => {
       />
     </template>
 
-    <AppealDialog v-if="isStudent" ref="appealEditor" @saved="load" />
   </main>
 </template>
 
