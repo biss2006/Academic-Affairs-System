@@ -2,10 +2,10 @@
 
 FROM --platform=$BUILDPLATFORM node:26.14.0-alpine AS frontend
 WORKDIR /source
-COPY versions.props ./
-COPY src/Jiaowu.Api/appsettings.json ./src/Jiaowu.Api/appsettings.json
 COPY web/package.json web/pnpm-lock.yaml web/pnpm-workspace.yaml ./web/
 RUN npm install --global pnpm@12.29.0 && pnpm --prefix web install --frozen-lockfile
+COPY versions.props ./
+COPY src/Jiaowu.Api/appsettings.json ./src/Jiaowu.Api/appsettings.json
 COPY web/ ./web/
 RUN pnpm --prefix web run build
 
@@ -14,15 +14,19 @@ ARG TARGETARCH
 WORKDIR /source
 COPY global.json ./
 COPY versions.props ./
-COPY .env.example ./
 COPY src/Jiaowu.Api/Jiaowu.Api.csproj ./src/Jiaowu.Api/
+COPY src/Jiaowu.Licensing/Jiaowu.Licensing.csproj ./src/Jiaowu.Licensing/
 COPY src/Jiaowu.Plugin.Abstractions/Jiaowu.Plugin.Abstractions.csproj ./src/Jiaowu.Plugin.Abstractions/
 COPY packages/CaptchaKit/src/CaptchaKit.Core/CaptchaKit.Core.csproj ./packages/CaptchaKit/src/CaptchaKit.Core/
 COPY packages/CaptchaKit/src/CaptchaKit.AspNetCore/CaptchaKit.AspNetCore.csproj ./packages/CaptchaKit/src/CaptchaKit.AspNetCore/
 RUN dotnet restore ./src/Jiaowu.Api/Jiaowu.Api.csproj --arch "$TARGETARCH"
+COPY .env.example ./
 COPY src/Jiaowu.Api/ ./src/Jiaowu.Api/
+COPY src/Jiaowu.Licensing/ ./src/Jiaowu.Licensing/
 COPY src/Jiaowu.Plugin.Abstractions/ ./src/Jiaowu.Plugin.Abstractions/
 COPY packages/CaptchaKit/ ./packages/CaptchaKit/
+# The API publish target checks for this manifest before including prebuilt wwwroot.
+COPY web/package.json ./web/
 COPY --from=frontend /source/src/Jiaowu.Api/wwwroot/ ./src/Jiaowu.Api/wwwroot/
 RUN dotnet publish ./src/Jiaowu.Api/Jiaowu.Api.csproj \
     --configuration Release \
@@ -32,7 +36,11 @@ RUN dotnet publish ./src/Jiaowu.Api/Jiaowu.Api.csproj \
     --output /app/publish \
     -p:BuildFrontendOnPublish=false \
     -p:DebugSymbols=false \
-    -p:DebugType=None
+    -p:DebugType=None \
+    && test -s /app/publish/Jiaowu.Licensing.dll \
+    && test -s /app/publish/CaptchaKit.Core.dll \
+    && test -s /app/publish/CaptchaKit.AspNetCore.dll \
+    && test -s /app/publish/wwwroot/index.html
 
 FROM mcr.microsoft.com/dotnet/aspnet:11.0-alpine AS final
 WORKDIR /app
