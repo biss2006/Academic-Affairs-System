@@ -31,7 +31,7 @@ const router = createRouter({
     {
       path: '/timetable',
       name: 'public-timetable',
-      component: () => import('../views/TimetableView.vue'),
+      component: () => import('../modules/scheduling/views/TimetableView.vue'),
       meta: { public: true },
     },
     {
@@ -181,24 +181,24 @@ const router = createRouter({
         {
           path: 'schedules',
           name: 'schedules',
-          component: () => import('../views/SchedulesView.vue'),
+          component: () => import('../modules/scheduling/views/SchedulesView.vue'),
           meta: { roles: ['SuperAdmin', 'AcademicAdmin'] },
         },
         {
           path: 'class-timetable',
           name: 'class-timetable',
-          component: () => import('../views/TimetableView.vue'),
+          component: () => import('../modules/scheduling/views/TimetableView.vue'),
         },
         {
           path: 'my-timetable',
           name: 'my-timetable',
-          component: () => import('../views/TimetableView.vue'),
+          component: () => import('../modules/scheduling/views/TimetableView.vue'),
           meta: { roles: ['Student', 'Teacher'], mine: true },
         },
         {
           path: 'teacher-timetable/:teacherId',
           name: 'teacher-timetable',
-          component: () => import('../views/TimetableView.vue'),
+          component: () => import('../modules/scheduling/views/TimetableView.vue'),
           meta: { teacherView: true },
         },
         {

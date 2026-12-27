@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import SchedulePlanDialogs from "../components/SchedulePlanDialogs.vue";
 import { useI18n } from "vue-i18n";
 const { t } = useI18n();
 import { computed, onBeforeUnmount, onMounted, reactive, ref } from "vue";
@@ -11,12 +12,12 @@ import {
   Search,
   Setting,
 } from "@element-plus/icons-vue";
-import http, { apiErrorMessage } from "../api/http";
+import http, { apiErrorMessage } from "../../../api/http";
 import {
   academicTermLabel,
   academicTermOptionClass,
   defaultAcademicTermId,
-} from "../utils/academicTerms";
+} from "../../../utils/academicTerms";
 
 const plans = ref<any[]>([]);
 const selected = ref<any | null>(null);
@@ -31,21 +32,16 @@ const loading = ref(false);
 const detailLoading = ref(false);
 const autoJob = ref<any | null>(null);
 const publishJob = ref<any | null>(null);
-const planDialog = ref(false);
-const cloneDialog = ref(false);
+const planEditor = ref<InstanceType<typeof SchedulePlanDialogs>>();
 const entryDialog = ref(false);
 const settingsDrawer = ref(false);
 const settingsTab = ref("time");
 const constraintDialog = ref(false);
 const constraintBatchDialog = ref(false);
 const constraintBatchSaving = ref(false);
-const editingPlanId = ref("");
 const editingEntryId = ref("");
 const keyword = ref("");
 const termId = ref<string | undefined>();
-const planForm = reactive<Record<string, any>>({});
-const cloneForm = reactive<Record<string, any>>({});
-const revisingPublishedPlan = ref(false);
 const entryForm = reactive<Record<string, any>>({});
 const constraintForm = reactive<Record<string, any>>({});
 const constraintBatchForm = reactive<Record<string, any>>({});
@@ -968,69 +964,9 @@ async function loadDetail(id: string, resumeJob = true) {
   }
 }
 
-function openPlan(plan?: any) {
-  editingPlanId.value = plan?.id ?? "";
-  Object.assign(planForm, {
-    academicTermId: plan?.academicTermId ?? termId.value,
-    name: plan?.name ?? "",
-    version: plan?.version ?? `V${plans.value.length + 1}`,
-    notes: plan?.notes ?? "",
-  });
-  planDialog.value = true;
-}
-
-async function savePlan() {
-  if (
-    !planForm.academicTermId ||
-    !planForm.name?.trim() ||
-    !planForm.version?.trim()
-  ) {
-    ElMessage.warning(
-      t("schedulesScript.enterTheTermVersionNameAndVersionNumber"),
-    );
-    return;
-  }
-  try {
-    if (editingPlanId.value) {
-      await http.put(`/schedules/plans/${editingPlanId.value}`, planForm);
-    } else {
-      await http.post("/schedules/plans", planForm);
-    }
-    planDialog.value = false;
-    await loadPlans(false);
-  } catch (error) {
-    ElMessage.error(apiErrorMessage(error));
-  }
-}
-
-function openClone() {
-  revisingPublishedPlan.value = selected.value.status === "Published";
-  Object.assign(cloneForm, {
-    name: t('businessDefaults.schedules.revisedPlan', { name: selected.value.name }),
-    version: `V${plans.value.length + 1}`,
-  });
-  cloneDialog.value = true;
-}
-
-async function clonePlan() {
-  try {
-    const { data } = await http.post(
-      `/schedules/plans/${selected.value.id}/clone`,
-      cloneForm,
-    );
-    cloneDialog.value = false;
-    ElMessage.success(
-      revisingPublishedPlan.value
-        ? t(
-            "schedulesScript.revisionDraftCreatedThePublishedTimetableRemainsActive",
-          )
-        : t("schedulesScript.copiedToAnEditableDraft"),
-    );
-    await loadPlans(false);
-    if (data.id && selected.value?.id !== data.id) await loadDetail(data.id);
-  } catch (error) {
-    ElMessage.error(apiErrorMessage(error));
-  }
+async function refreshPlans(id?: string) {
+  await loadPlans(false);
+  if (id && selected.value?.id !== id) await loadDetail(id);
 }
 
 async function publishPlan() {
@@ -1294,7 +1230,7 @@ onBeforeUnmount(() => {
         <el-button :icon="Setting" @click="settingsDrawer = true">{{
           t("schedulesTemplate.schedulingRulesAndPeriods")
         }}</el-button>
-        <el-button type="primary" :icon="Plus" @click="openPlan()">{{
+        <el-button type="primary" :icon="Plus" @click="planEditor?.openPlan()">{{
           t("schedulesTemplate.newTimetableVersion2")
         }}</el-button>
       </div>
@@ -1352,7 +1288,7 @@ onBeforeUnmount(() => {
           <el-button
             v-if="isDraft"
             :disabled="scheduleJobLoading"
-            @click="openPlan(selected)"
+            @click="planEditor?.openPlan(selected)"
             >{{ t("schedulesTemplate.editVersion") }}</el-button
           >
           <el-button
@@ -1360,7 +1296,7 @@ onBeforeUnmount(() => {
             type="warning"
             plain
             :icon="EditPen"
-            @click="openClone"
+            @click="planEditor?.openClone(selected)"
           >
             {{ t("schedulesTemplate.reviseAfterPublication") }}
           </el-button>
@@ -1368,7 +1304,7 @@ onBeforeUnmount(() => {
             v-else
             :icon="CopyDocument"
             :disabled="scheduleJobLoading"
-            @click="openClone"
+            @click="planEditor?.openClone(selected)"
           >
             {{ t("schedulesTemplate.copyAndRevise") }}
           </el-button>
@@ -1596,92 +1532,13 @@ onBeforeUnmount(() => {
       :description="t('schedulesTemplate.selectOrCreateATimetableVersion')"
     />
 
-    <el-dialog
-      v-model="planDialog"
-      :title="
-        editingPlanId
-          ? t('schedulesTemplate.editTimetableVersion')
-          : t('schedulesTemplate.newTimetableVersion2')
-      "
-      width="560px"
-    >
-      <el-form label-position="top">
-        <el-form-item :label="t('businessLabels.term')" required
-          ><el-select v-model="planForm.academicTermId"
-            ><el-option
-              v-for="item in terms"
-              :key="item.id"
-              :label="academicTermLabel(item)"
-              :value="item.id"
-              :class="academicTermOptionClass(item)" /></el-select
-        ></el-form-item>
-        <el-form-item :label="t('schedulesTemplate.versionName')" required
-          ><el-input
-            v-model="planForm.name"
-            :placeholder="
-              t('schedulesTemplate.forExampleFirstPublishedTimetable')
-            "
-        /></el-form-item>
-        <el-form-item :label="t('batchBusiness.version')" required
-          ><el-input
-            v-model="planForm.version"
-            :placeholder="t('schedulesDynamic.versionExample')"
-        /></el-form-item>
-        <el-form-item :label="t('businessLabels.notes')"
-          ><el-input v-model="planForm.notes" type="textarea" :rows="2"
-        /></el-form-item>
-      </el-form>
-      <template #footer
-        ><el-button @click="planDialog = false">{{
-          t("businessLabels.cancel")
-        }}</el-button
-        ><el-button type="primary" @click="savePlan">{{
-          t("businessLabels.save")
-        }}</el-button></template
-      >
-    </el-dialog>
-
-    <el-dialog
-      v-model="cloneDialog"
-      :title="
-        revisingPublishedPlan
-          ? t('schedulesTemplate.revisePublishedTimetable')
-          : t('schedulesTemplate.copyTimetableVersion')
-      "
-      width="520px"
-    >
-      <el-alert
-        v-if="revisingPublishedPlan"
-        :title="
-          t(
-            'schedulesTemplate.anEditableRevisionDraftIsCreatedTheOriginalTimetableRemainsInEffectForTeachersAndStudentsUntilTheRevisionIsPublished',
-          )
-        "
-        type="info"
-        :closable="false"
-        show-icon
-      />
-      <el-form label-position="top">
-        <el-form-item :label="t('schedulesTemplate.newVersionName')" required
-          ><el-input v-model="cloneForm.name"
-        /></el-form-item>
-        <el-form-item :label="t('batchBusiness.newVersion')" required
-          ><el-input v-model="cloneForm.version"
-        /></el-form-item>
-      </el-form>
-      <template #footer>
-        <el-button @click="cloneDialog = false">{{
-          t("businessLabels.cancel")
-        }}</el-button>
-        <el-button type="primary" @click="clonePlan">
-          {{
-            revisingPublishedPlan
-              ? t("schedulesTemplate.createRevisionDraft")
-              : t("venueManager.copy")
-          }}
-        </el-button>
-      </template>
-    </el-dialog>
+    <SchedulePlanDialogs
+      ref="planEditor"
+      :terms="terms"
+      :term-id="termId"
+      :plan-count="plans.length"
+      :refresh-plans="refreshPlans"
+    />
 
     <el-dialog
       v-model="entryDialog"
