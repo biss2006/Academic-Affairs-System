@@ -1,5 +1,13 @@
 name: Set up backend
 description: Prepare the Jiaowu backend toolchain and dependency cache
+inputs:
+  runtime:
+    description: Target runtime for platform-specific NuGet packages
+    default: host
+outputs:
+  cache-status:
+    description: NuGet restore result
+    value: ${{ steps.stats.outputs.status }}
 runs:
   using: composite
   steps:
@@ -13,9 +21,18 @@ runs:
         global-json-file: global.json
 
     - name: Cache NuGet packages
+      id: nuget
       uses: actions/cache@v4
       with:
         path: ~/.nuget/packages
-        key: nuget-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('**/*.csproj', '**/*.props', '**/*.targets', 'global.json', 'dotnet-tools.json', '**/NuGet.config') }}
+        # versions.props only sets product versions. Do not hash generated obj files.
+        key: nuget-v2-${{ runner.os }}-${{ runner.arch }}-${{ inputs.runtime }}-${{ hashFiles('**/*.csproj', '**/*.props', '**/*.targets', '**/packages.lock.json', 'global.json', 'dotnet-tools.json', '**/NuGet.Config', '**/NuGet.config', '**/nuget.config', '!versions.props', '!**/obj/**', '!**/bin/**', '!**/node_modules/**') }}
         restore-keys: |
-          nuget-${{ runner.os }}-${{ runner.arch }}-
+          nuget-v2-${{ runner.os }}-${{ runner.arch }}-${{ inputs.runtime }}-
+          nuget-v2-${{ runner.os }}-${{ runner.arch }}-host-
+    - id: stats
+      shell: bash
+      run: |
+        status="${{ steps.nuget.outputs.cache-hit == 'true' && 'hit' || steps.nuget.outputs.cache-hit == 'false' && 'partial' || 'miss' }}"
+        echo "status=$status" >> "$GITHUB_OUTPUT"
+        echo "NuGet cache: $status" >> "$GITHUB_STEP_SUMMARY"

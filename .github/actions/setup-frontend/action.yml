@@ -1,5 +1,9 @@
 name: Set up frontend
 description: Prepare the Jiaowu frontend toolchain and dependency cache
+outputs:
+  cache-status:
+    description: pnpm store restore result
+    value: ${{ steps.stats.outputs.status }}
 runs:
   using: composite
   steps:
@@ -9,8 +13,15 @@ runs:
         package_json_file: web/package.json
 
     - name: Set up Node.js
+      id: node
       uses: actions/setup-node@v4
       with:
         node-version: "26.14.0"
         cache: pnpm
         cache-dependency-path: web/pnpm-lock.yaml
+    - id: stats
+      shell: bash
+      run: |
+        status="${{ steps.node.outputs.cache-hit == 'true' && 'hit' || 'miss' }}"
+        echo "status=$status" >> "$GITHUB_OUTPUT"
+        echo "pnpm cache: $status" >> "$GITHUB_STEP_SUMMARY"

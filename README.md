@@ -902,8 +902,10 @@ SQLite 开发环境直接使用在线备份 API。MySQL 环境需要在服务器
 
 ### GitHub Actions
 
-- `.github/workflows/rc-acceptance.yml` 在 master 推送、向 master 提交 PR 或手动运行时验收。同一引用的新运行会取消旧运行。后端回归、MySQL、Web 和 Capacitor 分别运行。浏览器测试下载 Web 构建产物，使用独立 SQLite，并检查发布目录中的前端入口。MySQL 8.4 镜像拉取与测试项目编译并行，容器仅绑定回环地址。临时库会验证迁移、学费快照与排课约束等查询，无需提供共享数据库。
-- RC 汇总检查保留原名称 `MySQL, permission, browser and package acceptance`。五项检查必须全部成功，后端或 MySQL 测试执行数为零也会失败。运行摘要列出各项状态、TRX 统计、镜像额外等待时间和可用产物链接。报告和发布目录最多保留 14 天，Web 中间产物保留 1 天。
+- `.github/workflows/rc-acceptance.yml` 在 master 推送、向 master 提交 PR 或手动运行时验收。同一引用的新运行会取消旧运行。Release 解决方案只编译一次，与 Web 和 Capacitor 并行。后端回归和 MySQL 从同一次运行下载测试程序集。浏览器任务合并 API 与 Web 产物，设置 `PLAYWRIGHT_PUBLISHED_API=true` 启动已发布的 API，使用独立 SQLite。常规本地 Playwright 仍使用项目的 Release 构建。
+- MySQL 8.4 镜像按系统、架构和远端摘要缓存。摘要变化会重新拉取，无法解析摘要时直接拉取标签。只缓存镜像，不缓存数据库卷。容器仅绑定回环地址，临时库验证迁移、学费快照与排课约束等查询。Chromium 按系统、架构与 Playwright 版本缓存，命中后仍检查浏览器和系统依赖。
+- NuGet 缓存按系统、架构、目标运行时和依赖配置区分，排除仅包含产品版本的 `versions.props` 和生成目录。平台包可回退到主机构建的依赖缓存。pnpm 依赖按 `web/pnpm-lock.yaml` 恢复。RC 摘要统计本次运行中返回结果的缓存恢复次数，只有精确命中计入分子，部分命中计入分母。镜像与浏览器准备耗时包括恢复和必要的安装操作，不含任务结束时的缓存上传。
+- RC 汇总检查保留原名称 `MySQL, permission, browser and package acceptance`。构建及五项检查必须全部成功，后端或 MySQL 测试执行数为零也会失败。摘要包含各项状态、TRX 统计和可用产物链接。报告和发布目录最多保留 14 天，编译和 Web 中间产物保留 1 天。
 - `.github/workflows/build-packages.yml` 和 `sign-packages.yml` 仅供发布入口调用。前者负责版本校验、前端构建、正式流程的后端测试和六平台打包，后者使用对应环境签名、验签。工具链和缓存配置位于 `.github/actions/`。
 - `.github/workflows/publish.yml` 处理非 beta 的 `v` 前缀版本标签，程序包签名校验通过、GHCR 多架构镜像推送成功后才创建 GitHub Release。预发布标签会标记为 Prerelease。最终压缩包工作流产物保留 7 天。
 - `.github/workflows/beta.yml` 处理 `v*-beta*` 标签，仅打包签名，最终产物保留 14 天。两个流程的中间产物只保留 1 天，过期后需重新运行完整流程。
