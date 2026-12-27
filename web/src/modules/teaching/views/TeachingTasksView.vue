@@ -6,7 +6,8 @@ import { Plus, Refresh, Search } from "@element-plus/icons-vue";
 import http, { apiErrorMessage } from "../../../api/http";
 import MoodleBatchDialogs from "../components/MoodleBatchDialogs.vue";
 import { useCursorPaging } from "../../../composables/useCursorPaging";
-import { useEligibleTeachers } from "../composables/useEligibleTeachers";
+import TeachingTaskEditor from "../components/TeachingTaskEditor.vue";
+import PublicTaskGenerator from "../components/PublicTaskGenerator.vue";
 import { useAuthStore } from "../../../stores/auth";
 import {
   academicTermLabel,
@@ -30,7 +31,8 @@ const canGeneratePublic = computed(
 const loading = ref(false);
 const rows = ref<any[]>([]);
 const total = ref(0);
-const dialogVisible = ref(false);
+const editor = ref<InstanceType<typeof TeachingTaskEditor>>();
+const generator = ref<InstanceType<typeof PublicTaskGenerator>>();
 const moodleDialog = ref(false);
 const moodleBatch = ref<InstanceType<typeof MoodleBatchDialogs>>();
 const moodleSaving = ref(false);
@@ -39,9 +41,6 @@ const moodleTeacherSync = ref(false);
 const moodleStudentSync = ref(false);
 const moodleTask = ref<any>(null);
 const moodleUrl = ref("");
-const generationDialog = ref(false);
-const generating = ref(false);
-const editingId = ref("");
 const selectedRows = ref<any[]>([]);
 const terms = ref<any[]>([]);
 const courses = ref<any[]>([]);
@@ -57,46 +56,12 @@ const query = reactive({
   teacherKeyword: "",
   classKeyword: "",
 });
-const form = reactive<Record<string, any>>({});
-const generationForm = reactive<Record<string, any>>({});
-const manualCourseFilters = reactive({
-  keyword: "",
-  collegeId: undefined as string | undefined,
-  nature: undefined as string | undefined,
-});
-const manualClassFilters = reactive({
-  keyword: "",
-  collegeId: undefined as string | undefined,
-  majorId: undefined as string | undefined,
-  grade: undefined as number | undefined,
-});
-const generationCourseFilters = reactive({
-  keyword: "",
-  collegeId: undefined as string | undefined,
-});
-const generationClassFilters = reactive({
-  keyword: "",
-  collegeId: undefined as string | undefined,
-  majorId: undefined as string | undefined,
-  grade: undefined as number | undefined,
-});
 const { cursors, nextCursor, hasMore, nextPage, previousPage, resetCursor } =
   useCursorPaging(query, loading, load);
-const { teachers: eligibleTeachers, load: loadEligibleTeachers, clear: clearGenerationTeachers } =
-  useEligibleTeachers(() => generationForm);
-const { teachers: manualEligibleTeachers, load: loadManualEligibleTeachers, clear: clearManualTeachers } =
-  useEligibleTeachers(() => form);
 const statusLabels = computed<Record<string, string>>(() => ({
   Draft: t("teachingTasksScript.draft"),
   Published: t("teachingTasksScript.published"),
   Closed: t("teachingTasksScript.archived"),
-}));
-const courseNatureLabels = computed<Record<string, string>>(() => ({
-  GeneralRequired: t("teachingTasksScript.generalRequired"),
-  GeneralElective: t("teachingTasksScript.generalElective"),
-  MajorRequired: t("teachingTasksScript.majorRequired"),
-  MajorElective: t("teachingTasksScript.majorElective"),
-  Practice: t("teachingTasksScript.practicalCourse"),
 }));
 const availableClasses = computed(() => {
   const enabled = classes.value.filter((item) => item.isEnabled);
@@ -109,66 +74,6 @@ const availableClasses = computed(() => {
   );
   return enabled.filter((item) => ids.has(item.majorId));
 });
-const selectedCourse = computed(() =>
-  courses.value.find((item) => item.id === form.courseId),
-);
-const regularScheduleHours = (course: any) =>
-  Math.max(
-    0,
-    Number(course?.totalHours ?? 0) - Number(course?.practiceHours ?? 0),
-  );
-const targetCourseHours = (course: any) => Number(course?.totalHours ?? 0);
-const selectedCourseTargetHours = computed(() =>
-  targetCourseHours(selectedCourse.value),
-);
-const plannedHours = computed(() =>
-  form.startWeek &&
-  form.endWeek &&
-  form.weeklyHours &&
-  form.endWeek >= form.startWeek
-    ? (form.endWeek - form.startWeek + 1) * form.weeklyHours
-    : 0,
-);
-const hoursMatch = computed(
-  () =>
-    !selectedCourse.value ||
-    plannedHours.value === selectedCourseTargetHours.value,
-);
-const assignableTeachers = computed(() =>
-  manualEligibleTeachers.value.map((item) => ({
-    id: item.teacherId,
-    teacherNumber: item.teacherNumber,
-    name: item.name,
-    title: item.title,
-    collegeName: item.collegeName,
-  })),
-);
-const selectedTeachers = computed(() =>
-  assignableTeachers.value.filter((item) => form.teacherIds?.includes(item.id)),
-);
-const publicCourses = computed(() =>
-  courses.value.filter((item) =>
-    ["GeneralRequired", "GeneralElective"].includes(item.nature),
-  ),
-);
-const selectedGenerationCourse = computed(() =>
-  publicCourses.value.find((item) => item.id === generationForm.courseId),
-);
-const generationPlannedHours = computed(() =>
-  generationForm.startWeek &&
-  generationForm.endWeek &&
-  generationForm.weeklyHours &&
-  generationForm.endWeek >= generationForm.startWeek
-    ? (generationForm.endWeek - generationForm.startWeek + 1) *
-      generationForm.weeklyHours
-    : 0,
-);
-const generationHoursMatch = computed(
-  () =>
-    !selectedGenerationCourse.value ||
-    generationPlannedHours.value ===
-      Number(selectedGenerationCourse.value?.totalHours ?? 0),
-);
 const manageableCourses = computed(() => {
   if (isSuperAdmin.value) return courses.value;
   return courses.value.filter((item) => {
@@ -190,47 +95,6 @@ const courseColleges = computed(() => {
     .map(([id, name]) => ({ id, name }))
     .sort((a, b) => a.name.localeCompare(b.name, "zh-CN"));
 });
-const classColleges = computed(() => {
-  const result = new Map<string, string>();
-  majors.value.forEach((item) => result.set(item.collegeId, item.collegeName));
-  return [...result]
-    .map(([id, name]) => ({ id, name }))
-    .sort((a, b) => a.name.localeCompare(b.name, "zh-CN"));
-});
-const majorById = computed(
-  () => new Map(majors.value.map((item) => [item.id, item])),
-);
-const classGrades = computed(() =>
-  [...new Set(availableClasses.value.map((item) => item.grade))].sort(
-    (a, b) => b - a,
-  ),
-);
-const manualClassMajors = computed(() =>
-  filteredMajors(manualClassFilters.collegeId),
-);
-const generationClassMajors = computed(() =>
-  filteredMajors(generationClassFilters.collegeId),
-);
-const filteredManageableCourses = computed(() =>
-  manageableCourses.value.filter((item) =>
-    courseMatches(item, manualCourseFilters),
-  ),
-);
-const filteredPublicCourses = computed(() =>
-  publicCourses.value.filter((item) =>
-    courseMatches(item, generationCourseFilters),
-  ),
-);
-const filteredManualClasses = computed(() =>
-  availableClasses.value.filter((item) =>
-    classMatches(item, manualClassFilters),
-  ),
-);
-const filteredGenerationClasses = computed(() =>
-  availableClasses.value.filter((item) =>
-    classMatches(item, generationClassFilters),
-  ),
-);
 const selectedDraftRows = computed(() =>
   selectedRows.value.filter((item) => item.status === "Draft"),
 );
@@ -297,13 +161,6 @@ const responsibilityText = computed(() => {
     "teachingTasksScript.universityAcademicAdministrationManagesGeneralCoursesCollegesManageTheirMajorCourses",
   );
 });
-const generationGroupCount = computed(() =>
-  Math.ceil(
-    (generationForm.classIds?.length ?? 0) /
-      (generationForm.classesPerTask || 1),
-  ),
-);
-
 function canManageRow(row: any) {
   if (isSuperAdmin.value) return true;
   const isPublic = ["GeneralRequired", "GeneralElective"].includes(
@@ -395,72 +252,6 @@ async function saveMoodle() {
   }
 }
 
-function courseMatches(item: any, filters: Record<string, any>) {
-  const keyword = filters.keyword.trim().toLocaleLowerCase();
-  return (
-    (!keyword ||
-      item.code.toLocaleLowerCase().includes(keyword) ||
-      item.name.toLocaleLowerCase().includes(keyword)) &&
-    (!filters.collegeId || item.collegeId === filters.collegeId) &&
-    (!filters.nature || item.nature === filters.nature)
-  );
-}
-
-function filteredMajors(collegeId?: string) {
-  return majors.value
-    .filter(
-      (item) =>
-        item.isEnabled &&
-        (!collegeId || item.collegeId === collegeId) &&
-        availableClasses.value.some(
-          (administrativeClass) => administrativeClass.majorId === item.id,
-        ),
-    )
-    .sort((a, b) => a.code.localeCompare(b.code));
-}
-
-function classMatches(item: any, filters: Record<string, any>) {
-  const keyword = filters.keyword.trim().toLocaleLowerCase();
-  const major = majorById.value.get(item.majorId);
-  return (
-    (!keyword ||
-      item.code.toLocaleLowerCase().includes(keyword) ||
-      item.name.toLocaleLowerCase().includes(keyword) ||
-      item.majorName.toLocaleLowerCase().includes(keyword)) &&
-    (!filters.collegeId || major?.collegeId === filters.collegeId) &&
-    (!filters.majorId || item.majorId === filters.majorId) &&
-    (!filters.grade || item.grade === filters.grade)
-  );
-}
-
-function resetOptionFilters(filters: Record<string, any>) {
-  Object.keys(filters).forEach((key) => {
-    filters[key] = key === "keyword" ? "" : undefined;
-  });
-}
-
-function onClassCollegeChanged(filters: Record<string, any>) {
-  if (
-    filters.majorId &&
-    majorById.value.get(filters.majorId)?.collegeId !== filters.collegeId
-  ) {
-    filters.majorId = undefined;
-  }
-}
-
-function selectFilteredClasses(target: Record<string, any>, filtered: any[]) {
-  const selected = new Set<string>(target.classIds ?? []);
-  filtered.forEach((item) => selected.add(item.id));
-  target.classIds = [...selected];
-}
-
-function clearFilteredClasses(target: Record<string, any>, filtered: any[]) {
-  const filteredIds = new Set(filtered.map((item) => item.id));
-  target.classIds = (target.classIds ?? []).filter(
-    (id: string) => !filteredIds.has(id),
-  );
-}
-
 function rowSelectable(row: any) {
   return (
     canManageRow(row) && ["Draft", "Published", "Closed"].includes(row.status)
@@ -508,101 +299,6 @@ function resetFilters() {
   });
   resetCursor();
   load();
-}
-
-function resetForm(detail?: any) {
-  Object.keys(form).forEach((key) => delete form[key]);
-  Object.assign(
-    form,
-    {
-      taskNumber: "",
-      name: "",
-      academicTermId: defaultAcademicTermId(terms.value),
-      courseId: undefined,
-      capacity: 60,
-      startWeek: 1,
-      endWeek: 16,
-      weeklyHours: 2,
-      schedulingMode: "Standard",
-      teacherIds: [],
-      primaryTeacherId: undefined,
-      classIds: [],
-      notes: "",
-    },
-    detail ?? {},
-  );
-}
-
-function openCreate() {
-  editingId.value = "";
-  clearManualTeachers();
-  resetForm();
-  resetOptionFilters(manualCourseFilters);
-  resetOptionFilters(manualClassFilters);
-  dialogVisible.value = true;
-}
-
-async function openEdit(row: any) {
-  try {
-    const detail = (await http.get(`/teaching-tasks/${row.id}`)).data;
-    editingId.value = row.id;
-    resetForm(detail);
-    resetOptionFilters(manualCourseFilters);
-    resetOptionFilters(manualClassFilters);
-    await loadManualEligibleTeachers();
-    dialogVisible.value = true;
-  } catch (error) {
-    ElMessage.error(apiErrorMessage(error));
-  }
-}
-
-function onTeachersChanged(values: string[]) {
-  if (form.primaryTeacherId && !values.includes(form.primaryTeacherId)) {
-    form.primaryTeacherId = undefined;
-  }
-}
-
-async function save() {
-  if (
-    !form.taskNumber?.trim() ||
-    !form.name?.trim() ||
-    !form.academicTermId ||
-    !form.courseId
-  ) {
-    ElMessage.warning(
-      t("teachingTasksScript.enterTheTaskNumberNameTermAndCourse"),
-    );
-    return;
-  }
-  if (form.startWeek > form.endWeek) {
-    ElMessage.warning(
-      t("teachingTasksScript.theStartWeekCannotBeAfterTheEndWeek"),
-    );
-    return;
-  }
-  if (!hoursMatch.value) {
-    ElMessage.warning(
-      t("teachingTasksScript.hours", {
-        target: selectedCourseTargetHours.value,
-        planned: plannedHours.value,
-      }),
-    );
-    return;
-  }
-  try {
-    if (editingId.value)
-      await http.put(`/teaching-tasks/${editingId.value}`, form);
-    else await http.post("/teaching-tasks", form);
-    ElMessage.success(
-      editingId.value
-        ? t("teachingTasksScript.teachingTaskUpdated")
-        : t("teachingTasksScript.teachingTaskDraftCreated"),
-    );
-    dialogVisible.value = false;
-    await load();
-  } catch (error) {
-    ElMessage.error(apiErrorMessage(error));
-  }
 }
 
 async function remove(row: any) {
@@ -769,80 +465,6 @@ async function batchAction(
   }
 }
 
-function openGeneration() {
-  Object.assign(generationForm, {
-    academicTermId: query.academicTermId ?? defaultAcademicTermId(terms.value),
-    courseId: undefined,
-    classesPerTask: 3,
-    startWeek: 1,
-    endWeek: 16,
-    weeklyHours: 2,
-    classIds: [],
-  });
-  clearGenerationTeachers();
-  resetOptionFilters(generationCourseFilters);
-  resetOptionFilters(generationClassFilters);
-  generationDialog.value = true;
-}
-
-async function generatePublicTasks() {
-  if (
-    !generationForm.academicTermId ||
-    !generationForm.courseId ||
-    !generationForm.classIds?.length
-  ) {
-    ElMessage.warning(
-      t("teachingTasksScript.selectTheTermGeneralCourseAndClassesToCombine"),
-    );
-    return;
-  }
-  if (!eligibleTeachers.value.length) {
-    ElMessage.warning(
-      t("teachingTasksScript.thisCourseHasNoApprovedEligibleInstructors"),
-    );
-    return;
-  }
-  if (!generationHoursMatch.value) {
-    ElMessage.warning(
-      t("teachingTasksScript.hours", {
-        target: selectedGenerationCourse.value?.totalHours ?? 0,
-        planned: generationPlannedHours.value,
-      }),
-    );
-    return;
-  }
-  try {
-    await ElMessageBox.confirm(
-      t("teachingTasksScript.generate", {
-        classes: generationForm.classIds.length,
-        groups: generationGroupCount.value,
-        teachers: eligibleTeachers.value.length,
-      }),
-      t("teachingTasksScript.generateGeneralCourseTeachingTasks"),
-      {
-        type: "warning",
-        confirmButtonText: t("teachingTasksScript.generateDrafts"),
-        cancelButtonText: t("teachingTasksScript.cancel"),
-      },
-    );
-    generating.value = true;
-    const { data } = await http.post(
-      "/teaching-tasks/generate-public-course",
-      generationForm,
-    );
-    generationDialog.value = false;
-    ElMessage.success(
-      t("teachingTasksScript.generated", { count: data.createdCount }),
-    );
-    await load();
-  } catch (error: any) {
-    if (error !== "cancel" && error !== "close")
-      ElMessage.error(apiErrorMessage(error));
-  } finally {
-    generating.value = false;
-  }
-}
-
 onMounted(async () => {
   const [termRes, courseRes, classRes, majorRes] = await Promise.all([
     http.get("/base-data/terms"),
@@ -897,10 +519,10 @@ onMounted(async () => {
         <el-button @click="moodleBatch?.openMoodleCourseExport()">{{ t('moodle.courseExport') }}</el-button>
         <el-button @click="moodleBatch?.openMoodleLinkBatch()">{{ t('moodle.batchLink') }}</el-button>
         <el-button v-if="isSuperAdmin || isAcademicAdmin" @click="moodleBatch?.openMoodleCategories()">{{ t('moodle.categoryMapping') }}</el-button>
-        <el-button v-if="canGeneratePublic" @click="openGeneration">{{
+        <el-button v-if="canGeneratePublic" @click="generator?.openGeneration()">{{
           t("teachingTaskTemplate.generateMergedPublicClasses")
         }}</el-button>
-        <el-button type="primary" :icon="Plus" @click="openCreate">{{
+        <el-button type="primary" :icon="Plus" @click="editor?.openCreate()">{{
           t("teachingTaskTemplate.newTeachingTask")
         }}</el-button>
       </div>
@@ -1190,7 +812,7 @@ onMounted(async () => {
               v-if="canManageRow(row) && row.status === 'Draft'"
               link
               type="primary"
-              @click="openEdit(row)"
+              @click="editor?.openEdit(row.id)"
               >{{ t("businessLabels.edit") }}</el-button
             >
             <el-button
@@ -1269,583 +891,26 @@ onMounted(async () => {
       </div>
     </section>
 
-    <el-dialog
-      v-model="dialogVisible"
-      :title="
-        editingId
-          ? t('teachingTaskTemplate.editTeachingTask')
-          : t('teachingTaskTemplate.newTeachingTask')
-      "
-      width="720px"
-    >
-      <el-form label-position="top">
-        <div class="form-grid">
-          <el-form-item :label="t('teachingTaskTemplate.taskNumber')" required
-            ><el-input
-              v-model="form.taskNumber"
-              :placeholder="t('teachingTaskTemplate.forExample20261CS10101')"
-          /></el-form-item>
-          <el-form-item :label="t('batchBusiness.teachingClassName')" required
-            ><el-input v-model="form.name"
-          /></el-form-item>
-        </div>
-        <div class="form-grid">
-          <el-form-item :label="t('batchBusiness.offeringTerm')" required
-            ><el-select
-              v-model="form.academicTermId"
-              @change="loadManualEligibleTeachers"
-              ><el-option
-                v-for="item in terms"
-                :key="item.id"
-                :label="academicTermLabel(item)"
-                :value="item.id"
-                :class="academicTermOptionClass(item)" /></el-select
-          ></el-form-item>
-          <el-form-item :label="t('businessLabels.course')" required>
-            <el-select
-              v-model="form.courseId"
-              filterable
-              @change="
-                form.teacherIds = [];
-                form.primaryTeacherId = undefined;
-                loadManualEligibleTeachers();
-              "
-            >
-              <el-option
-                v-for="item in filteredManageableCourses"
-                :key="item.id"
-                :label="
-                  t(
-                    'teachingTaskTemplate.codeNameRegularRegularPracticalPracticeHours',
-                    {
-                      code: item.code,
-                      name: item.name,
-                      regular: regularScheduleHours(item),
-                      practice: item.practiceHours,
-                    },
-                  )
-                "
-                :value="item.id"
-              />
-            </el-select>
-          </el-form-item>
-        </div>
-        <div class="option-filter-panel">
-          <span class="option-filter-title">{{
-            t("teachingTaskTemplate.filterCourses")
-          }}</span>
-          <div class="option-filter-grid course">
-            <el-input
-              v-model="manualCourseFilters.keyword"
-              clearable
-              :placeholder="t('teachingTaskTemplate.courseCodeOrName')"
-            />
-            <el-select
-              v-model="manualCourseFilters.collegeId"
-              clearable
-              :placeholder="t('batchBusiness.allOfferingDepartments')"
-            >
-              <el-option
-                v-for="item in courseColleges"
-                :key="item.id"
-                :label="item.name"
-                :value="item.id"
-              />
-            </el-select>
-            <el-select
-              v-model="manualCourseFilters.nature"
-              clearable
-              :placeholder="t('courses.allNatures')"
-            >
-              <el-option
-                v-for="(label, value) in courseNatureLabels"
-                :key="value"
-                :label="label"
-                :value="value"
-              />
-            </el-select>
-          </div>
-          <small>{{
-            t("teachingTaskTemplate.showingCountMaintainableCourses", {
-              count: filteredManageableCourses.length,
-            })
-          }}</small>
-        </div>
-        <div class="form-grid three">
-          <el-form-item :label="t('businessLabels.capacity')"
-            ><el-input-number v-model="form.capacity" :min="1"
-          /></el-form-item>
-          <el-form-item :label="t('batchBusiness.startWeek')"
-            ><el-input-number v-model="form.startWeek" :min="1" :max="30"
-          /></el-form-item>
-          <el-form-item :label="t('batchBusiness.endWeek')"
-            ><el-input-number v-model="form.endWeek" :min="1" :max="30"
-          /></el-form-item>
-        </div>
-        <el-form-item :label="t('teachingTaskTemplate.hoursPerWeek')"
-          ><el-input-number v-model="form.weeklyHours" :min="1" :max="40"
-        /></el-form-item>
-        <div
-          v-if="selectedCourse"
-          :class="['hours-validation', { invalid: !hoursMatch }]"
-        >
-          <b>{{
-            hoursMatch
-              ? t("teachingTaskTemplate.hoursMatch")
-              : t("teachingTaskTemplate.hoursDoNotMatch")
-          }}</b>
-          <span>
-            {{
-              t(
-                "teachingTaskTemplate.weeksWeeksWeeklyHoursWeekTotalHoursTheSelectedTeachingModeRequiresExpectedHours",
-                {
-                  weeks: form.endWeek - form.startWeek + 1,
-                  weekly: form.weeklyHours,
-                  total: plannedHours,
-                  expected: selectedCourseTargetHours,
-                },
-              )
-            }}
-            <template v-if="form.schedulingMode === 'Standard'">
-              {{
-                t(
-                  "teachingTaskTemplate.theHoursPracticalHoursAreScheduledSeparatelyInLabManagement",
-                  { hours: selectedCourse.practiceHours },
-                )
-              }}
-            </template>
-          </span>
-        </div>
-        <el-form-item :label="t('batchBusiness.teachingMode')">
-          <el-radio-group v-model="form.schedulingMode">
-            <el-radio-button value="Standard">{{
-              t("workflowBatch.regularScheduling")
-            }}</el-radio-button>
-            <el-radio-button value="Flexible">{{
-              t("workflowBatch.flexibleCourse")
-            }}</el-radio-button>
-          </el-radio-group>
-          <small class="field-hint">
-            {{
-              t(
-                "teachingTaskTemplate.regularSchedulingIncludesLecturesAndLabsChooseFlexibleCourseOnlyWhenNoFixedDayPeriodOrVenueIsRequired",
-              )
-            }}
-          </small>
-        </el-form-item>
-        <el-form-item :label="t('teachingTaskTemplate.instructors')">
-          <el-select
-            v-model="form.teacherIds"
-            multiple
-            filterable
-            @change="onTeachersChanged"
-          >
-            <el-option
-              v-for="item in assignableTeachers"
-              :key="item.id"
-              :label="`${item.teacherNumber} · ${item.name}`"
-              :value="item.id"
-            />
-          </el-select>
-          <small v-if="selectedCourse" class="field-hint">{{
-            t(
-              "teachingTaskTemplate.onlyInstructorsApprovedOrDirectlyAssignedByTheCollegeForThisTermAreShown",
-            )
-          }}</small>
-        </el-form-item>
-        <el-form-item :label="t('teachingTaskTemplate.leadInstructor')">
-          <el-select
-            v-model="form.primaryTeacherId"
-            clearable
-            :disabled="!form.teacherIds?.length"
-          >
-            <el-option
-              v-for="item in selectedTeachers"
-              :key="item.id"
-              :label="item.name"
-              :value="item.id"
-            />
-          </el-select>
-        </el-form-item>
-        <el-form-item
-          :label="
-            t(
-              'teachingTaskTemplate.linkedAdministrativeClassesOptionalForElectives',
-            )
-          "
-        >
-          <div class="class-picker">
-            <div class="option-filter-grid classes">
-              <el-input
-                v-model="manualClassFilters.keyword"
-                clearable
-                :placeholder="t('teachingTaskTemplate.classCodeNameOrMajor')"
-              />
-              <el-select
-                v-model="manualClassFilters.collegeId"
-                clearable
-                :placeholder="t('businessLabels.allColleges')"
-                @change="onClassCollegeChanged(manualClassFilters)"
-              >
-                <el-option
-                  v-for="item in classColleges"
-                  :key="item.id"
-                  :label="item.name"
-                  :value="item.id"
-                />
-              </el-select>
-              <el-select
-                v-model="manualClassFilters.majorId"
-                clearable
-                :placeholder="t('businessLabels.allMajors')"
-              >
-                <el-option
-                  v-for="item in manualClassMajors"
-                  :key="item.id"
-                  :label="item.name"
-                  :value="item.id"
-                />
-              </el-select>
-              <el-select
-                v-model="manualClassFilters.grade"
-                clearable
-                :placeholder="t('businessLabels.allGrades')"
-              >
-                <el-option
-                  v-for="grade in classGrades"
-                  :key="grade"
-                  :label="t('timetableTemplate.enrolledYear', { year: grade })"
-                  :value="grade"
-                />
-              </el-select>
-            </div>
-            <div class="class-picker-actions">
-              <span>{{
-                t("teachingTaskTemplate.filteredClassesMatchSelectedSelected", {
-                  filtered: filteredManualClasses.length,
-                  selected: form.classIds?.length ?? 0,
-                })
-              }}</span>
-              <div>
-                <el-button
-                  link
-                  type="primary"
-                  @click="selectFilteredClasses(form, filteredManualClasses)"
-                  >{{ t("workflowBatch.selectFilteredResults") }}</el-button
-                >
-                <el-button
-                  link
-                  @click="clearFilteredClasses(form, filteredManualClasses)"
-                  >{{
-                    t("teachingTaskTemplate.clearFilteredSelection")
-                  }}</el-button
-                >
-              </div>
-            </div>
-          </div>
-          <el-select
-            v-model="form.classIds"
-            multiple
-            filterable
-            collapse-tags
-            collapse-tags-tooltip
-          >
-            <el-option
-              v-for="item in filteredManualClasses"
-              :key="item.id"
-              :label="`${item.code} · ${item.name}`"
-              :value="item.id"
-            />
-          </el-select>
-        </el-form-item>
-        <el-form-item :label="t('businessLabels.notes')"
-          ><el-input v-model="form.notes" type="textarea" :rows="2"
-        /></el-form-item>
-      </el-form>
-      <template #footer
-        ><el-button @click="dialogVisible = false">{{
-          t("businessLabels.cancel")
-        }}</el-button
-        ><el-button type="primary" @click="save">{{
-          t("workflowBatch.saveDraft")
-        }}</el-button></template
-      >
-    </el-dialog>
-
-    <el-dialog
-      v-model="generationDialog"
-      :title="
-        t('teachingTaskTemplate.generateTeachingTasksForMergedPublicClasses')
-      "
-      width="760px"
-    >
-      <div class="generation-notice">
-        {{
-          t(
-            "teachingTaskTemplate.administrativeClassesAreGroupedByCodeInstructorsAreSelectedFromTheCollegeApprovedListPrioritizingThoseWithFewerTeachingTasksThisTerm",
-          )
-        }}
-      </div>
-      <el-form label-position="top">
-        <div class="form-grid">
-          <el-form-item :label="t('batchBusiness.offeringTerm')" required>
-            <el-select
-              v-model="generationForm.academicTermId"
-              @change="loadEligibleTeachers"
-            >
-              <el-option
-                v-for="item in terms"
-                :key="item.id"
-                :label="academicTermLabel(item)"
-                :value="item.id"
-                :class="academicTermOptionClass(item)"
-              />
-            </el-select>
-          </el-form-item>
-          <el-form-item
-            :label="t('teachingTaskTemplate.publicCourse')"
-            required
-          >
-            <el-select
-              v-model="generationForm.courseId"
-              filterable
-              @change="loadEligibleTeachers"
-            >
-              <el-option
-                v-for="item in filteredPublicCourses"
-                :key="item.id"
-                :label="`${item.code} · ${item.name}`"
-                :value="item.id"
-              />
-            </el-select>
-          </el-form-item>
-        </div>
-        <div class="option-filter-panel">
-          <span class="option-filter-title">{{
-            t("teachingTaskTemplate.filterPublicCourses")
-          }}</span>
-          <div class="option-filter-grid course compact">
-            <el-input
-              v-model="generationCourseFilters.keyword"
-              clearable
-              :placeholder="t('teachingTaskTemplate.courseCodeOrName')"
-            />
-            <el-select
-              v-model="generationCourseFilters.collegeId"
-              clearable
-              :placeholder="t('batchBusiness.allOfferingDepartments')"
-            >
-              <el-option
-                v-for="item in courseColleges"
-                :key="item.id"
-                :label="item.name"
-                :value="item.id"
-              />
-            </el-select>
-          </div>
-          <small>{{
-            t("teachingTaskTemplate.showingCountPublicCourses", {
-              count: filteredPublicCourses.length,
-            })
-          }}</small>
-        </div>
-        <el-alert
-          :title="
-            eligibleTeachers.length
-              ? t('teachingTaskTemplate.countInstructorsApproved', {
-                  count: eligibleTeachers.length,
-                })
-              : t(
-                  'teachingTaskTemplate.selectACourseToViewAvailableInstructors',
-                )
-          "
-          :type="eligibleTeachers.length ? 'success' : 'warning'"
-          :closable="false"
-          show-icon
-        >
-          <template #default>
-            <span v-if="eligibleTeachers.length">{{
-              eligibleTeachers
-                .map((item) => item.name)
-                .join(t("academicPlanning.separator"))
-            }}</span>
-          </template>
-        </el-alert>
-        <el-form-item
-          :label="t('teachingTaskTemplate.administrativeClassesToMerge')"
-          required
-          style="margin-top: 16px"
-        >
-          <div class="class-picker">
-            <div class="option-filter-grid classes">
-              <el-input
-                v-model="generationClassFilters.keyword"
-                clearable
-                :placeholder="t('teachingTaskTemplate.classCodeNameOrMajor')"
-              />
-              <el-select
-                v-model="generationClassFilters.collegeId"
-                clearable
-                :placeholder="t('businessLabels.allColleges')"
-                @change="onClassCollegeChanged(generationClassFilters)"
-              >
-                <el-option
-                  v-for="item in classColleges"
-                  :key="item.id"
-                  :label="item.name"
-                  :value="item.id"
-                />
-              </el-select>
-              <el-select
-                v-model="generationClassFilters.majorId"
-                clearable
-                :placeholder="t('businessLabels.allMajors')"
-              >
-                <el-option
-                  v-for="item in generationClassMajors"
-                  :key="item.id"
-                  :label="item.name"
-                  :value="item.id"
-                />
-              </el-select>
-              <el-select
-                v-model="generationClassFilters.grade"
-                clearable
-                :placeholder="t('businessLabels.allGrades')"
-              >
-                <el-option
-                  v-for="grade in classGrades"
-                  :key="grade"
-                  :label="t('timetableTemplate.enrolledYear', { year: grade })"
-                  :value="grade"
-                />
-              </el-select>
-            </div>
-            <div class="class-picker-actions">
-              <span>{{
-                t("teachingTaskTemplate.filteredClassesMatchSelectedSelected", {
-                  filtered: filteredGenerationClasses.length,
-                  selected: generationForm.classIds?.length ?? 0,
-                })
-              }}</span>
-              <div>
-                <el-button
-                  link
-                  type="primary"
-                  @click="
-                    selectFilteredClasses(
-                      generationForm,
-                      filteredGenerationClasses,
-                    )
-                  "
-                  >{{ t("workflowBatch.selectFilteredResults") }}</el-button
-                >
-                <el-button
-                  link
-                  @click="
-                    clearFilteredClasses(
-                      generationForm,
-                      filteredGenerationClasses,
-                    )
-                  "
-                  >{{
-                    t("teachingTaskTemplate.clearFilteredSelection")
-                  }}</el-button
-                >
-              </div>
-            </div>
-          </div>
-          <el-select
-            v-model="generationForm.classIds"
-            multiple
-            filterable
-            collapse-tags
-          >
-            <el-option
-              v-for="item in filteredGenerationClasses"
-              :key="item.id"
-              :label="`${item.code} · ${item.name}`"
-              :value="item.id"
-            />
-          </el-select>
-        </el-form-item>
-        <div class="form-grid three">
-          <el-form-item
-            :label="
-              t('teachingTaskTemplate.administrativeClassesPerTeachingClass')
-            "
-          >
-            <el-input-number
-              v-model="generationForm.classesPerTask"
-              :min="1"
-              :max="10"
-            />
-          </el-form-item>
-          <el-form-item :label="t('batchBusiness.startWeek')">
-            <el-input-number
-              v-model="generationForm.startWeek"
-              :min="1"
-              :max="30"
-            />
-          </el-form-item>
-          <el-form-item :label="t('batchBusiness.endWeek')">
-            <el-input-number
-              v-model="generationForm.endWeek"
-              :min="1"
-              :max="30"
-            />
-          </el-form-item>
-        </div>
-        <el-form-item :label="t('teachingTaskTemplate.hoursPerWeek')">
-          <el-input-number
-            v-model="generationForm.weeklyHours"
-            :min="1"
-            :max="40"
-          />
-        </el-form-item>
-        <div
-          v-if="selectedGenerationCourse"
-          :class="['hours-validation', { invalid: !generationHoursMatch }]"
-        >
-          <b>{{
-            generationHoursMatch
-              ? t("teachingTaskTemplate.hoursMatch")
-              : t("teachingTaskTemplate.hoursDoNotMatch")
-          }}</b>
-          <span>
-            {{
-              t(
-                "teachingTaskTemplate.weeksWeeksWeeklyHoursWeekTotalHoursExpectedHoursBelongInTheRegularTimetableAndPracticePracticalHoursAreScheduledSeparately",
-                {
-                  weeks: generationForm.endWeek - generationForm.startWeek + 1,
-                  weekly: generationForm.weeklyHours,
-                  total: generationPlannedHours,
-                  expected: regularScheduleHours(selectedGenerationCourse),
-                  practice: selectedGenerationCourse.practiceHours,
-                },
-              )
-            }}
-          </span>
-        </div>
-        <div class="generation-preview">
-          {{
-            t("teachingTaskTemplate.estimatedCountTeachingTaskDrafts", {
-              count: generationGroupCount,
-            })
-          }}
-        </div>
-      </el-form>
-      <template #footer>
-        <el-button @click="generationDialog = false">{{
-          t("businessLabels.cancel")
-        }}</el-button>
-        <el-button
-          type="primary"
-          :loading="generating"
-          @click="generatePublicTasks"
-          >{{ t("teachingTaskTemplate.generateTeachingTaskDrafts") }}</el-button
-        >
-      </template>
-    </el-dialog>
+    <TeachingTaskEditor
+      ref="editor"
+      :terms="terms"
+      :courses="courses"
+      :manageable-courses="manageableCourses"
+      :course-colleges="courseColleges"
+      :available-classes="availableClasses"
+      :majors="majors"
+      @saved="load"
+    />
+    <PublicTaskGenerator
+      v-if="canGeneratePublic"
+      ref="generator"
+      :terms="terms"
+      :academic-term-id="query.academicTermId"
+      :courses="courses"
+      :course-colleges="courseColleges"
+      :available-classes="availableClasses"
+      :majors="majors"
+      @saved="load"
+    />
   </div>
 </template>

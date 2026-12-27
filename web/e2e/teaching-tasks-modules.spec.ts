@@ -83,3 +83,63 @@ test('switching public courses ignores a late teacher list from the previous cou
   await expect(dialog).not.toContainText('实验教师')
   await expect(dialog).toContainText('数学教师')
 })
+
+test('manual task draft preserves other classes when clearing filtered selection', async ({ page }) => {
+  const saves: unknown[] = []
+  await page.route('**/api/teaching-tasks*', route => {
+    if (route.request().method() === 'POST') saves.push(route.request().postDataJSON())
+    return route.fulfill({ json: { items: [], total: 0 } })
+  })
+  await page.route('**/api/courses/options', route => route.fulfill({ json: [
+    { ...course, totalHours: 32, practiceHours: 8 },
+  ] }))
+  await page.route('**/api/base-data/classes', route => route.fulfill({ json:
+    ['A', 'B'].map(code => ({ id: code, code, name: code, majorName: '设计', grade: 2026, isEnabled: true })),
+  }))
+  await page.goto('/teaching-tasks')
+  await page.getByRole('button', { name: '新建教学任务' }).click()
+  const dialog = page.getByRole('dialog')
+  await dialog.locator('input').nth(0).fill('LAB01')
+  await dialog.locator('input').nth(1).fill('实验一班')
+  await dialog.locator('.el-select').nth(1).click()
+  await page.getByRole('option', { name: /实验课/ }).click()
+  await dialog.locator('.class-picker-actions button').first().click()
+  await dialog.locator('.class-picker input').first().fill('A')
+  await dialog.locator('.class-picker-actions button').last().click()
+  await dialog.getByRole('button', { name: '保存草稿' }).click()
+  await expect.poll(() => saves).toEqual([expect.objectContaining({
+    taskNumber: 'LAB01', courseId: 'lab', academicTermId: 'spring', classIds: ['B'], weeklyHours: 2,
+  })])
+})
+
+test('editing a task validates total hours and keeps the lead instructor', async ({ page }) => {
+  const draft = {
+    id: 'lab01', taskNumber: 'LAB01', name: '实验一班', status: 'Draft', academicTermId: term.id,
+    courseId: course.id, teacherNames: ['教师甲'], teacherIds: ['t1'], primaryTeacherId: 't1',
+    classNames: [], classIds: [], startWeek: 1, endWeek: 16, weeklyHours: 1,
+  }
+  const updates: unknown[] = []
+  await page.route('**/api/teaching-tasks?*', route => route.fulfill({ json: { items: [draft], total: 1 } }))
+  await page.route('**/api/teaching-tasks/lab01', route => {
+    if (route.request().method() === 'PUT') updates.push(route.request().postDataJSON())
+    return route.fulfill({ json: draft })
+  })
+  await page.route('**/api/courses/options', route => route.fulfill({ json: [
+    { ...course, totalHours: 32, practiceHours: 8 },
+  ] }))
+  await page.route('**/api/teacher-course-applications/eligible*', route => route.fulfill({ json: [
+    { teacherId: 't1', name: '教师甲', teacherNumber: '01' },
+  ] }))
+  await page.goto('/teaching-tasks')
+  await page.getByRole('button', { name: '编辑', exact: true }).click()
+  const dialog = page.getByRole('dialog')
+  const save = dialog.getByRole('button', { name: '保存草稿' })
+  await save.click()
+  await expect(page.locator('.el-message--warning')).toContainText('当前安排合计 16 学时')
+  expect(updates).toEqual([])
+  await dialog.getByRole('spinbutton').last().press('ArrowUp')
+  await save.click()
+  await expect.poll(() => updates).toEqual([expect.objectContaining({
+    weeklyHours: 2, teacherIds: ['t1'], primaryTeacherId: 't1',
+  })])
+})
