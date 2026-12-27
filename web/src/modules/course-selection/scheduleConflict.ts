@@ -1,4 +1,4 @@
-interface CourseSchedule {
+export interface CourseSchedule {
   dayOfWeek: number;
   startPeriod: number;
   periodCount: number;

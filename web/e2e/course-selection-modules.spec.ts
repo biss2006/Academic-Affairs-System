@@ -26,3 +26,27 @@ test('manager opens the offering roster and filters both lists', async ({ page }
   expect(queries.at(-1)?.get('studentPage')).toBe('1')
   expect(queries.at(-1)?.get('waitlistPage')).toBe('1')
 })
+
+test('student previews a class and joins the waitlist when full', async ({ page }) => {
+  await moduleSession(page, 'Student')
+  const root = '**/api/course-selections/'
+  await page.route(root + 'rounds', route => route.fulfill({ json: [{
+    id: 'spring', academicTermId: 'term', name: '春季', status: 'Open', isAvailableNow: true, maxCredits: 30,
+  }] }))
+  const writes: unknown[] = []
+  await page.route(root + 'student/options*', route => route.fulfill({ json: { offerings: [{
+    id: 'lab', courseName: '实验课', courseCode: 'LAB', taskNumber: '01', teacherNames: [], credits: 2,
+    capacity: 10, enrolledCount: 10, enrollmentStatus: writes.length ? 'Waitlisted' : 'None',
+    schedules: [{ dayOfWeek: 1, startPeriod: 1, periodCount: 2, startWeek: 1, endWeek: 16, weekPattern: 'All' }],
+  }] } }))
+  await page.route(root + 'student/waitlist', route => {
+    writes.push(route.request().postDataJSON())
+    return route.fulfill({ json: { position: 1 } })
+  })
+  await page.goto('/course-selections')
+  await page.getByRole('button', { name: '课表试排' }).click()
+  await expect(page.locator('.offering-ticket.previewing')).toContainText('实验课')
+  await page.getByRole('button', { name: '加入候补' }).click()
+  await expect(page.locator('.offering-ticket.waitlisted')).toBeVisible()
+  expect(writes).toEqual([{ offeringId: 'lab' }])
+})
