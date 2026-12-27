@@ -4,7 +4,10 @@ import { useI18n } from "vue-i18n";
 import { useGradeRegister } from "../composables/useGradeRegister";
 import { useGradeReview } from "../composables/useGradeReview";
 const { t } = useI18n();
-import ArchiveDialog from "../../../components/ArchiveDialog.vue";
+import GradeTaskList from "../components/GradeTaskList.vue";
+import GradeTaskFilters from "../components/GradeTaskFilters.vue";
+import type { GradeTask, TaskFilters } from "../types/tasks";
+import { queryGradeTasks } from "../api/tasks";
 import CustomExportDialog from "../../../components/CustomExportDialog.vue";
 import GradeAppealPanel from "../../../components/GradeAppealPanel.vue";
 import { computed, onMounted, reactive, ref, watch } from "vue";
@@ -23,11 +26,7 @@ import http, { apiErrorMessage } from "../../../api/http";
 
 import { useAuthStore } from "../../../stores/auth";
 import { useRoute } from "vue-router";
-import {
-  academicTermLabel,
-  academicTermOptionClass,
-  defaultAcademicTermId,
-} from "../../../utils/academicTerms";
+import { defaultAcademicTermId, type AcademicTermLike } from "../../../utils/academicTerms";
 import GradeEntryTable from "../components/GradeEntryTable.vue";
 import StudentTranscript from "../components/StudentTranscript.vue";
 import CreateGradeSheetDialog from "../components/CreateGradeSheetDialog.vue";
@@ -46,35 +45,32 @@ const canExportGrades = computed(() =>
 const isStudent = computed(
   () => auth.user?.roles.includes("Student") && !canExportGrades.value,
 );
-const terms = ref<any[]>([]);
-const tasks = ref<any[]>([]);
-const selectedTask = ref<any | null>(null);
+const terms = ref<AcademicTermLike[]>([]);
+const tasks = ref<GradeTask[]>([]);
+const selectedTask = ref<GradeTask | null>(null);
 const detail = ref<any | null>(null);
 const transcript = ref<Transcript>({ student: null, records: [] });
 const createSheetDialog = ref<InstanceType<typeof CreateGradeSheetDialog>>();
 const loading = ref(false);
 const detailLoading = ref(false);
 const evaluationToolDialog = ref(false);
-const termId = ref<string | undefined>();
-const status = ref<string | undefined>();
-const archiveDialog = ref<InstanceType<typeof ArchiveDialog>>();
-const archiveFilter = ref<boolean | undefined>(false);
-const archiveSelection = ref<string[]>([]);
+function defaultFilters(): TaskFilters {
+  return {
+    termId: defaultAcademicTermId(terms.value),
+    archiveFilter: false,
+    taskKeyword: "",
+    teacherKeyword: "",
+    classKeyword: "",
+  };
+}
+const filters = ref(defaultFilters());
+if (typeof route.query.keyword === "string") filters.value.taskKeyword = route.query.keyword;
 const canArchive = computed(() =>
   auth.user?.roles.some((r) =>
     ["SuperAdmin", "AcademicAdmin", "CollegeAdmin"].includes(r),
   ),
 );
-const selectedArchiveRows = computed(() =>
-  archiveSelection.value.map((id) => ({ id })),
-);
-const taskKeyword = ref(
-  typeof route.query.keyword === "string" ? route.query.keyword : "",
-);
-const teacherKeyword = ref("");
-const classKeyword = ref("");
 const taskPage = ref(1);
-const taskPageSize = 12;
 const taskTotal = ref(0);
 const recordKeyword = ref("");
 const recordPage = ref(1);
@@ -171,34 +167,13 @@ async function refreshTasks(resetPage = false) {
   loading.value = true;
   try {
     if (isStudent.value) {
-      transcript.value = await loadTranscript(termId.value);
+      transcript.value = await loadTranscript(filters.value.termId);
       return;
     }
     if (resetPage) taskPage.value = 1;
-    const locatingTask = targetSheetId.value || targetTaskId.value;
-    const response = (
-      await http.get("/grades/sheets", {
-        params: {
-          academicTermId: locatingTask ? undefined : termId.value,
-          status: locatingTask ? undefined : status.value,
-          keyword: locatingTask
-            ? undefined
-            : taskKeyword.value.trim() || undefined,
-          teacherKeyword: locatingTask
-            ? undefined
-            : teacherKeyword.value.trim() || undefined,
-          classKeyword: locatingTask
-            ? undefined
-            : classKeyword.value.trim() || undefined,
-          sheetId: targetSheetId.value,
-          taskId: targetTaskId.value,
-          isArchived: locatingTask ? undefined : archiveFilter.value,
-          page: taskPage.value,
-          pageSize: taskPageSize,
-        },
-      })
-    ).data;
-    archiveSelection.value = [];
+    const response = await queryGradeTasks(
+      filters.value, taskPage.value, targetSheetId.value, targetTaskId.value,
+    );
     tasks.value = response.items;
     taskTotal.value = response.total;
     const preferred = tasks.value.find(
@@ -227,7 +202,7 @@ async function refreshTasks(resetPage = false) {
   }
 }
 
-async function selectTask(task: any) {
+async function selectTask(task: GradeTask) {
   await withGradeRegister(async () => {
     selectedTask.value = task;
     recordPage.value = 1;
@@ -298,12 +273,7 @@ async function changeTaskPage(page: number) {
 }
 
 function resetTaskFilters() {
-  archiveFilter.value = false;
-  taskKeyword.value = "";
-  teacherKeyword.value = "";
-  classKeyword.value = "";
-  status.value = undefined;
-  termId.value = defaultAcademicTermId(terms.value);
+  filters.value = defaultFilters();
   load(true);
 }
 
@@ -383,7 +353,7 @@ const { downloadTemplate, openGradeExport, exportGrades, chooseImportFile, handl
 onMounted(async () => {
   try {
     terms.value = (await http.get("/base-data/terms")).data;
-    termId.value = defaultAcademicTermId(terms.value);
+    filters.value.termId = defaultAcademicTermId(terms.value);
     await load();
   } catch (error) {
     ElMessage.error(apiErrorMessage(error));
@@ -434,194 +404,29 @@ onMounted(async () => {
 
     <template v-else>
       <GradeAppealPanel :student="false" />
-      <section class="grade-toolbar" :inert="registerBusy">
-        <el-input
-          v-model="taskKeyword"
-          clearable
-          :prefix-icon="Search"
-          :placeholder="
-            t('workflowBatch.searchCourseCourseNumberOrTeachingClassNumber')
-          "
-          @keyup.enter="load(true)"
-          @clear="load(true)"
-        />
-        <el-select
-          v-model="termId"
-          clearable
-          :placeholder="t('businessLabels.allTerms')"
-          @change="load(true)"
-        >
-          <el-option
-            v-for="term in terms"
-            :key="term.id"
-            :label="academicTermLabel(term)"
-            :value="term.id"
-            :class="academicTermOptionClass(term)"
-          />
-        </el-select>
-        <el-select
-          v-model="archiveFilter"
-          clearable
-          :placeholder="t('courses.allArchives')"
-          @change="load(true)"
-          ><el-option
-            :label="t('archive.notArchived')"
-            :value="false" /><el-option
-            :label="t('appUpdates.statuses.Archived')"
-            :value="true"
-        /></el-select>
-        <el-select
-          v-model="status"
-          clearable
-          :placeholder="t('businessLabels.allStatus')"
-          @change="load(true)"
-        >
-          <el-option
-            v-for="(label, value) in statusLabels"
-            :key="value"
-            :label="label"
-            :value="value"
-          />
-        </el-select>
-        <el-input
-          v-model="teacherKeyword"
-          clearable
-          :prefix-icon="Search"
-          :placeholder="t('batchBusiness.instructorNameOrEmployeeNumber')"
-          @keyup.enter="load(true)"
-          @clear="load(true)"
-        />
-        <el-input
-          v-model="classKeyword"
-          clearable
-          :prefix-icon="Search"
-          :placeholder="t('batchBusiness.administrativeClassMajorOrClassCode')"
-          @keyup.enter="load(true)"
-          @clear="load(true)"
-        />
-        <el-button :icon="Search" @click="load(true)">{{
-          t("businessLabels.search")
-        }}</el-button>
-        <el-button :icon="Refresh" @click="resetTaskFilters">{{
-          t("businessLabels.reset")
-        }}</el-button>
-        <span>{{
-          t("gradesTemplate.countTeachingClassesAvailableToManage", {
-            count: taskTotal,
-          })
-        }}</span>
-      </section>
-
-      <div
-        v-if="canArchive"
-        :inert="registerBusy"
-        style="display: flex; gap: 8px; flex-wrap: wrap; margin: 12px 0"
-      >
-        <el-select
-          v-model="archiveSelection"
-          multiple
-          collapse-tags
-          collapse-tags-tooltip
-          :placeholder="t('workflowBatch.selectGradeSheetsOnThisPage')"
-          style="width: 260px"
-        >
-          <el-option
-            v-for="task in tasks.filter((t) => t.sheet)"
-            :key="task.sheet.id"
-            :value="task.sheet.id"
-            :label="`${task.courseName} · ${task.taskNumber}`"
-          />
-        </el-select>
-        <el-button
-          :disabled="!archiveSelection.length"
-          @click="archiveDialog?.open('grades', selectedArchiveRows, true)"
-          >{{ t("courses.archiveMany") }}</el-button
-        >
-        <el-button
-          :disabled="!archiveSelection.length"
-          @click="archiveDialog?.open('grades', selectedArchiveRows, false)"
-          >{{ t("courses.restoreMany") }}</el-button
-        >
-        <template v-if="selectedTask?.sheet">
-          <el-button
-            @click="
-              archiveDialog?.open(
-                'grades',
-                [selectedTask.sheet],
-                !selectedTask.sheet.isArchived,
-              )
-            "
-            >{{
-              selectedTask.sheet.isArchived
-                ? t("gradesTemplate.restoreCurrentGradeSheet")
-                : t("gradesTemplate.archiveCurrentGradeSheet")
-            }}</el-button
-          >
-          <el-button
-            @click="archiveDialog?.showHistory('grades', selectedTask.sheet.id)"
-            >{{ t("courses.archiveHistory") }}</el-button
-          >
-        </template>
-      </div>
+      <GradeTaskFilters
+        v-model="filters"
+        :terms="terms"
+        :tasks="tasks"
+        :selected-task="selectedTask"
+        :task-total="taskTotal"
+        :status-labels="statusLabels"
+        :can-archive="!!canArchive"
+        :register-busy="registerBusy"
+        @search="load(true)"
+        @reset="resetTaskFilters"
+        @changed="load()"
+      />
       <section class="grade-workspace" v-loading="loading" :inert="registerBusy">
-        <aside class="grade-sheet-list">
-          <button
-            v-for="task in tasks"
-            :key="task.id"
-            type="button"
-            :class="{ active: selectedTask?.id === task.id }"
-            @click="selectTask(task)"
-          >
-            <span>{{ task.courseCode }} · {{ task.taskNumber }}</span>
-            <b>{{ task.courseName }}</b>
-            <small
-              >{{ task.teacherNames.join(t("academicPlanning.separator")) }} ·
-              {{ task.classNames.join(t("academicPlanning.separator")) }}</small
-            >
-            <i :class="task.sheet?.status?.toLowerCase()">
-              {{
-                task.sheet
-                  ? statusLabels[task.sheet.status]
-                  : t("gradesTemplate.noGradeSheet")
-              }}{{ task.sheet?.isArchived ? t("gradesTemplate.archived") : "" }}
-              <template v-if="task.sheet?.pendingBatchCount">{{
-                t("gradesTemplate.countBatchesPendingReview", {
-                  count: task.sheet.pendingBatchCount,
-                })
-              }}</template>
-              <template v-else-if="task.sheet?.approvedBatchCount">{{
-                t("gradesTemplate.countBatchesAwaitingPublication", {
-                  count: task.sheet.approvedBatchCount,
-                })
-              }}</template>
-              <template
-                v-else-if="
-                  task.sheet?.partialPublishedStudentCount &&
-                  task.sheet.status !== 'Published'
-                "
-                >{{
-                  t("gradesTemplate.countStudentsPublishedEarly", {
-                    count: task.sheet.partialPublishedStudentCount,
-                  })
-                }}</template
-              >
-            </i>
-          </button>
-          <el-empty
-            v-if="!tasks.length"
-            :description="t('workflowBatch.noTeachingClassesAvailableToManage')"
-          />
-          <el-pagination
-            v-if="taskTotal > taskPageSize"
-            class="grade-task-pagination"
-            small
-            layout="prev, pager, next"
-            :current-page="taskPage"
-            :page-size="taskPageSize"
-            :total="taskTotal"
-            @current-change="changeTaskPage"
-          />
-        </aside>
+        <GradeTaskList
+          :tasks="tasks"
+          :selected-task="selectedTask"
+          :task-page="taskPage"
+          :task-total="taskTotal"
+          :status-labels="statusLabels"
+          @select="selectTask"
+          @page="changeTaskPage"
+        />
 
         <main class="grade-register" v-loading="detailLoading">
           <el-empty
@@ -1225,7 +1030,6 @@ onMounted(async () => {
       </template>
     </el-dialog>
   </div>
-  <ArchiveDialog ref="archiveDialog" @changed="load()" />
   <CustomExportDialog ref="exportDialog" :hint="t('gradesScript.teachingClassExportHint')" @export="exportGrades" />
 </template>
 
@@ -1362,17 +1166,6 @@ onMounted(async () => {
 }
 .experiment-import .el-select {
   width: 165px;
-}
-.grade-toolbar {
-  flex-wrap: wrap;
-}
-.grade-toolbar > .el-input {
-  width: min(260px, 100%);
-}
-.grade-task-pagination {
-  justify-content: center;
-  padding: 14px 8px;
-  border-top: 1px solid var(--line);
 }
 .grade-record-toolbar {
   display: flex;

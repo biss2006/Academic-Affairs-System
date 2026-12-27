@@ -71,3 +71,24 @@ test('review and confirmed publication refresh the sheet permissions', async ({ 
   await expect(publish).toHaveCount(0)
   expect(writes).toEqual(['POST approve', 'POST publish'])
 })
+
+test('grade task search trims the three filters and resets pagination', async ({ page }) => {
+  await moduleSession(page, 'Teacher')
+  await page.route('**/api/grades/sheets*', route => {
+    const query = new URL(route.request().url()).searchParams
+    const name = [query.get('page'), query.get('keyword'), query.get('teacherKeyword'), query.get('classKeyword')].join('-')
+    return route.fulfill({ json: { items: [{ id: 'task', courseName: name, classNames: [], teacherNames: [] }], total: 15 } })
+  })
+  await page.goto('/grades')
+  const list = page.locator('.grade-sheet-list')
+  await list.locator('.btn-next').click()
+  await expect(list).toContainText('2---')
+  const inputs = page.locator('.grade-toolbar input.el-input__inner')
+  await inputs.nth(0).fill(' CS ')
+  await inputs.nth(1).fill(' 张老师 ')
+  await inputs.nth(2).fill(' 一班 ')
+  await inputs.nth(2).press('Enter')
+  await expect(list).toContainText('1-CS-张老师-一班')
+  await page.locator('.grade-toolbar').getByRole('button', { name: '重置' }).click()
+  await expect(list).toContainText('1---')
+})
