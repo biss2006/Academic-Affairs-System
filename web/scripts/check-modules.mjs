@@ -15,7 +15,10 @@ function checkReference(file, specifier, lazy) {
   if (root !== 'src') return
   if (source[0] === 'modules' && directory === 'views') return 'module imports a legacy page'
   if (directory !== 'modules') return
-  if (source[0] === 'modules' && source[1] === module) return
+  if (source[0] === 'modules' && source[1] === module) {
+    if (layer === 'views' && target.toLowerCase().endsWith('.vue')) return 'module views are router entry points'
+    return
+  }
   if (source[0] === 'router' && layer === 'views' && lazy && target.endsWith('.vue')) return
   return source[0] === 'modules' ? 'direct dependency on another module' : 'only the router may lazy-load module views'
 }

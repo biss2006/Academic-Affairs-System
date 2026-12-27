@@ -76,7 +76,7 @@ const router = createRouter({
         {
           path: 'my-profile',
           name: 'my-profile',
-          component: () => import('../views/StudentProfileView.vue'),
+          component: () => import('../modules/students/views/StudentProfileView.vue'),
           meta: { roles: ['Student'] },
         },
         {
@@ -126,7 +126,7 @@ const router = createRouter({
         {
           path: 'teachers',
           name: 'teachers',
-          component: () => import('../views/PersonnelView.vue'),
+          component: () => import('../modules/personnel/views/PersonnelView.vue'),
           meta: {
             roles: ['SuperAdmin', 'AcademicAdmin', 'CollegeAdmin', 'Counselor'],
             registry: 'teachers',
@@ -135,7 +135,7 @@ const router = createRouter({
         {
           path: 'students',
           name: 'students',
-          component: () => import('../views/PersonnelView.vue'),
+          component: () => import('../modules/personnel/views/PersonnelView.vue'),
           meta: {
             roles: ['SuperAdmin', 'AcademicAdmin', 'CollegeAdmin', 'Counselor'],
             registry: 'students',
@@ -452,13 +452,13 @@ const router = createRouter({
         {
           path: 'student-disciplines',
           name: 'student-disciplines',
-          component: () => import('../views/StudentDisciplinesView.vue'),
+          component: () => import('../modules/students/views/StudentDisciplinesView.vue'),
           meta: { roles: ['SuperAdmin', 'AcademicAdmin', 'StudentAffairsAdmin', 'CollegeAdmin', 'Counselor'] },
         },
         {
           path: 'student-status-changes',
           name: 'student-status-changes',
-          component: () => import('../views/StudentStatusChangesView.vue'),
+          component: () => import('../modules/students/views/StudentStatusChangesView.vue'),
           meta: {
             roles: ['SuperAdmin', 'AcademicAdmin', 'CollegeAdmin', 'Counselor', 'Student'],
             pluginId: 'mingxu.student-services',

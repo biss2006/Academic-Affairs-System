@@ -33,3 +33,13 @@ test('shared code cannot depend on modules and routing does not expose internals
     ['modules/grades/api/data.ts', "import '../../../views/Legacy.vue'"],
   ]) assert.equal(checkSource(file, source).length, 1, file)
 })
+
+test('even local components and composables cannot import a page', () => {
+  assert.deepEqual(checkSource('modules/personnel/views/PersonnelView.vue',
+    '<template><main /></template><style scoped src="./registry.css"></style>'), [])
+  for (const file of ['components/Grid.vue', 'composables/useGrid.ts']) {
+    const code = "const page = import('../views/PersonnelView.vue')"
+    const source = file.endsWith('.vue') ? `<script setup>${code}</script>` : code
+    assert.match(checkSource('modules/personnel/' + file, source)[0], /router entry points/)
+  }
+})

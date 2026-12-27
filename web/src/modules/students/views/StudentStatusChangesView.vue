@@ -2,16 +2,12 @@
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Check, Close, Plus, RefreshRight, Stamp } from '@element-plus/icons-vue'
-import http, { apiErrorMessage } from '../api/http'
-import { useAuthStore } from '../stores/auth'
+import http, { apiErrorMessage } from '../../../api/http'
+import { useAuthStore } from '../../../stores/auth'
 
-type ChangeState =
-  | 'Submitted'
-  | 'CounselorApproved'
-  | 'CollegeApproved'
-  | 'Approved'
-  | 'Rejected'
-  | 'Cancelled'
+import { useStatusReview } from '../composables/useStatusReview'
+
+const { stepClass, stateTagType, canReview, canReviewReceivingCollege } = useStatusReview()
 
 const auth = useAuthStore()
 const { locale, t } = useI18n()
@@ -87,44 +83,6 @@ function dateText(value?: string) {
     hour: '2-digit', minute: '2-digit', hour12: false,
   }).format(new Date(value))
 }
-function stageIndex(state: ChangeState) {
-  if (state === 'Submitted') return 0
-  if (state === 'CounselorApproved') return 1
-  if (state === 'CollegeApproved') return 2
-  if (state === 'Approved') return 3
-  return -1
-}
-function stepClass(change: any, index: number) {
-  const current = stageIndex(change.state)
-  return {
-    done: change.state === 'Approved' || current > index,
-    active: current === index,
-    stopped: ['Rejected', 'Cancelled'].includes(change.state) && index === Math.max(current, 0),
-  }
-}
-function canReview(change: any) {
-  const roles = auth.user?.roles ?? []
-  return (
-    (change.state === 'Submitted' && roles.includes('Counselor')) ||
-    (change.state === 'CounselorApproved' && roles.includes('CollegeAdmin')) ||
-    (change.state === 'CollegeApproved' &&
-      roles.some((role) => ['AcademicAdmin', 'SuperAdmin'].includes(role)))
-  )
-}
-function canReviewReceivingCollege(change: any) {
-  const user = auth.user
-  return Boolean(user?.roles.includes('CollegeAdmin') && change.type === 'MajorTransfer' &&
-    change.state === 'CollegeApproved' && !change.receivingCollegeReviewedAt &&
-    change.originalCollegeId !== change.targetCollegeId &&
-    (user.effectiveDataScope === 'All' || user.collegeId === change.targetCollegeId))
-}
-function stateTagType(state: ChangeState) {
-  if (state === 'Approved') return 'success'
-  if (state === 'Rejected') return 'danger'
-  if (state === 'Cancelled') return 'info'
-  return 'warning'
-}
-
 async function load(resetPage = false) {
   if (resetPage) page.value = 1
   loading.value = true

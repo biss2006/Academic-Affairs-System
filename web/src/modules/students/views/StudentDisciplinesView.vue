@@ -1,12 +1,12 @@
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n'
-import CustomExportDialog from '../components/CustomExportDialog.vue'
-import { downloadApiFile } from '../api/excel'
+import CustomExportDialog from '../../../components/CustomExportDialog.vue'
+import { downloadApiFile } from '../../../api/excel'
 import { onMounted, reactive, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import http, { apiErrorMessage } from '../api/http'
-import { useAuthStore } from '../stores/auth'
+import http, { apiErrorMessage } from '../../../api/http'
+import { useAuthStore } from '../../../stores/auth'
 
 const { t } = useI18n()
 const auth = useAuthStore()

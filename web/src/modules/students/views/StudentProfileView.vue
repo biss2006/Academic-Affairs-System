@@ -2,11 +2,11 @@
 import { onMounted, reactive, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Check, EditPen, HomeFilled, Refresh } from '@element-plus/icons-vue'
-import http, { apiErrorMessage } from '../api/http'
-import NativePlaceCascader from '../components/NativePlaceCascader.vue'
-import ChinesePostalCodeInput from '../components/ChinesePostalCodeInput.vue'
-import StudentIdentityChangePanel from '../components/StudentIdentityChangePanel.vue'
-import { ethnicityOptions, isChineseNationality, nationalityOptions, politicalStatusOptions, specialTagOptions } from '../data/studentIdentityOptions'
+import http, { apiErrorMessage } from '../../../api/http'
+import NativePlaceCascader from '../../../components/NativePlaceCascader.vue'
+import ChinesePostalCodeInput from '../../../components/ChinesePostalCodeInput.vue'
+import StudentIdentityChangePanel from '../../../components/StudentIdentityChangePanel.vue'
+import { splitSpecialTags, ethnicityOptions, isChineseNationality, nationalityOptions, politicalStatusOptions, specialTagOptions } from '../../../data/studentIdentityOptions'
 
 const loading = ref(true)
 const { t } = useI18n()
@@ -26,12 +26,6 @@ const editableFields = [
   'emergencyContactName', 'emergencyContactRelationship',
   'emergencyContactPhone', 'specialTags', 'specialNeeds', 'biography',
 ]
-
-function splitSpecialTags(value: unknown) {
-  return typeof value === 'string'
-    ? value.split(/[,，;；、]/).map((item) => item.trim()).filter(Boolean)
-    : []
-}
 
 function copyToForm() {
   for (const key of editableFields) {

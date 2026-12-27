@@ -1,19 +1,19 @@
 <script setup lang="ts">
-import CustomExportDialog from '../components/CustomExportDialog.vue'
+import CustomExportDialog from '../../../components/CustomExportDialog.vue'
 import { useI18n } from 'vue-i18n'
 const { t } = useI18n()
-import ArchiveDialog from '../components/ArchiveDialog.vue'
+import ArchiveDialog from '../../../components/ArchiveDialog.vue'
 import { computed, h, onMounted, reactive, ref, watch } from 'vue'
 import { Calendar, Document, Download, Key, Plus, Refresh, Search, Upload } from '@element-plus/icons-vue'
 import { useRoute, useRouter } from 'vue-router'
-import http, { apiErrorMessage } from '../api/http'
-import { downloadApiFile, importExcel } from '../api/excel'
-import { useAuthStore } from '../stores/auth'
-import NativePlaceCascader from '../components/NativePlaceCascader.vue'
-import ChinesePostalCodeInput from '../components/ChinesePostalCodeInput.vue'
-import { defaultNationality, ethnicityOptions, isChineseNationality, nationalityOptions, politicalStatusOptions, specialTagOptions } from '../data/studentIdentityOptions'
+import http, { apiErrorMessage } from '../../../api/http'
+import { downloadApiFile, importExcel } from '../../../api/excel'
+import { useAuthStore } from '../../../stores/auth'
+import NativePlaceCascader from '../../../components/NativePlaceCascader.vue'
+import ChinesePostalCodeInput from '../../../components/ChinesePostalCodeInput.vue'
+import { splitSpecialTags, defaultNationality, ethnicityOptions, isChineseNationality, nationalityOptions, politicalStatusOptions, specialTagOptions } from '../../../data/studentIdentityOptions'
+import { registryFilters, type Registry } from '../registryFilters'
 
-type Registry = 'teachers' | 'students'
 interface PageResult {
   items: any[]
   total: number
@@ -121,12 +121,6 @@ const studentStatusLabels = computed<Record<string, string>>(() => ({
   Active: t('personnel.activeStudent'), Suspended: t('personnel.suspended'), Retained: t('statusChangeImpact.retained'), Graduated: t('personnel.graduated'), Withdrawn: t('personnel.withdrawn'),
 }))
 
-function splitSpecialTags(value: unknown) {
-  return typeof value === 'string'
-    ? value.split(/[,，;；、]/).map((item) => item.trim()).filter(Boolean)
-    : []
-}
-
 function resetForm(row?: any) {
   Object.keys(form).forEach((key) => delete form[key])
   if (active.value === 'teachers') {
@@ -195,34 +189,21 @@ watch(() => form.nationality, () => {
   clearChinaOnlyFields()
 })
 
+let listRequest = 0
 async function load() {
+  const request = ++listRequest
   archiveSelection.value = []
   loading.value = true
   try {
-    const params: Record<string, any> = {
-      page: query.page,
-      pageSize: query.pageSize,
-      isArchived: query.isArchived,
-      keyword: query.keyword || undefined,
-      collegeId: query.collegeId,
-    }
-    if (active.value === 'teachers') {
-      params.teacherStatus = query.status
-    } else {
-      Object.assign(params, {
-        majorId: query.majorId,
-        classId: query.classId,
-        enrollmentYear: query.enrollmentYear,
-        studentStatus: query.status,
-      })
-    }
+    const params = { page: query.page, pageSize: query.pageSize, ...registryFilters(active.value, query) }
     const { data } = await http.get<PageResult>(`/personnel/${active.value}`, { params })
+    if (request !== listRequest) return
     rows.value = data.items
     total.value = data.total
   } catch (error) {
-    ElMessage.error(apiErrorMessage(error))
+    if (request === listRequest) ElMessage.error(apiErrorMessage(error))
   } finally {
-    loading.value = false
+    if (request === listRequest) loading.value = false
   }
 }
 
@@ -252,24 +233,6 @@ function resetFilters() {
   load()
 }
 
-function exportParams() {
-  const params: Record<string, any> = {
-    isArchived: query.isArchived,
-      keyword: query.keyword || undefined,
-    collegeId: query.collegeId,
-  }
-  if (active.value === 'teachers') params.teacherStatus = query.status
-  else {
-    Object.assign(params, {
-      majorId: query.majorId,
-      classId: query.classId,
-      enrollmentYear: query.enrollmentYear,
-      studentStatus: query.status,
-    })
-  }
-  return params
-}
-
 async function downloadTemplate() {
   try {
     await downloadApiFile(
@@ -294,7 +257,7 @@ async function exportRows(columns: number[], filename: string, format: string) {
     await downloadApiFile(
       `/personnel/${active.value}/export`,
       `${pageTitle.value}.xlsx`,
-      { params: { ...exportParams(), columns: columns.join(','), format } },
+      { params: { ...registryFilters(active.value, query), columns: columns.join(','), format } },
       filename,
     )
     ElMessage.success(t('personnel.exported', { title: pageTitle.value }))
