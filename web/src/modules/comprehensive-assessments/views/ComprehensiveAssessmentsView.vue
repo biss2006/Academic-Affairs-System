@@ -3,7 +3,11 @@ import AssessmentResults from "../components/AssessmentResults.vue";
 import AssessmentSchemes from "../components/AssessmentSchemes.vue";
 import DeclarationReview from "../components/DeclarationReview.vue";
 import type { AssessmentScheme, PendingDeclaration } from "../types/assessment";
-import { declarationStatus } from "../declarationStatus";
+import DeclarationDialog from "../components/DeclarationDialog.vue";
+import StudentDeclarations from "../components/StudentDeclarations.vue";
+import { useDeclarationWindow } from "../composables/useDeclarationWindow";
+import type { StudentDeclaration } from "../types/declarations";
+import type { AssessmentBatch } from "../types/batches";
 import AssessmentBatches from "../components/AssessmentBatches.vue";
 import AppealDialog from "../components/AppealDialog.vue";
 import AppealReview from "../components/AppealReview.vue";
@@ -14,14 +18,12 @@ import { safe } from "../api/safe";
 import { getDisplayLocale } from "../../../i18n";
 import { useI18n } from "vue-i18n";
 const { t } = useI18n();
-import { computed, onMounted, reactive, ref, watch } from "vue";
+import { computed, onMounted, ref, watch } from "vue";
 import { useRoute } from "vue-router";
-import { ElMessage, ElMessageBox } from "element-plus";
 import { Clock, Plus, Refresh, Trophy } from "@element-plus/icons-vue";
-import http, { apiErrorMessage } from "../../../api/http";
+import http from "../../../api/http";
 
 import { useAuthStore } from "../../../stores/auth";
-import AttachmentPicker from "../../../components/AttachmentPicker.vue";
 
 const auth = useAuthStore();
 const route = useRoute();
@@ -60,9 +62,8 @@ watch(() => route.query.tab, (tab) => {
   if (tab === "reviews" || tab === "appeals") activeTab.value = tab;
 }, { immediate: true });
 const loading = ref(false);
-const saving = ref(false);
 const schemes = ref<AssessmentScheme[]>([]);
-const batches = ref<any[]>([]);
+const batches = ref<AssessmentBatch[]>([]);
 const terms = ref<any[]>([]);
 const pending = ref<PendingDeclaration[]>([]);
 const pendingTotal = ref(0);
@@ -74,12 +75,11 @@ const appealPage = ref(1);
 const appealKeyword = ref("");
 const myResults = ref<any[]>([]);
 const myLiveResults = ref<any[]>([]);
-const myDeclarations = ref<any[]>([]);
+const myDeclarations = ref<StudentDeclaration[]>([]);
 const resultPanel = ref<InstanceType<typeof AssessmentResults>>();
 const appealEditor = ref<InstanceType<typeof AppealDialog>>();
-const declarationDialog = ref(false);
-const declarationAttachments = ref<File[]>([]);
-const editingDeclarationId = ref("");
+const declarationEditor = ref<InstanceType<typeof DeclarationDialog>>();
+const collectingBatches = useDeclarationWindow(batches, isStudent);
 const { batchStatusLabels, scheduleLabels } = useBatchLabels();
 const declarationStatusLabels = computed<Record<string | number, string>>(
   () => ({
@@ -97,14 +97,6 @@ const declarationStatusLabels = computed<Record<string | number, string>>(
     Withdrawn: t("assessmentScript.withdrawn"),
   }),
 );
-const declarationForm = reactive({
-  batchId: "",
-  ruleId: "",
-  title: "",
-  occurredOn: "",
-  evidenceDescription: "",
-  evidenceUrl: "",
-});
 const formatDate = (value?: string) =>
   value
     ? new Date(value).toLocaleString(getDisplayLocale(), {
@@ -115,27 +107,6 @@ const formatDate = (value?: string) =>
         hour12: false,
       })
     : t("assessmentScript.notSet");
-function isDeclarationOpen(batch: any) {
-  const nodes = batch.scheduleNodes ?? [];
-  const open = nodes.find(
-    (x: any) => scheduleType(x.nodeType) === 4,
-  )?.scheduledAt;
-  const close = nodes.find(
-    (x: any) => scheduleType(x.nodeType) === 5,
-  )?.scheduledAt;
-  const now = Date.now();
-  return open || close
-    ? (!open || now >= new Date(open).getTime()) &&
-        (!close || now <= new Date(close).getTime())
-    : batchStatus(batch.status) === 2;
-}
-const collectingBatches = computed(() =>
-  batches.value.filter(isDeclarationOpen),
-);
-const declarationRules = computed(
-  () =>
-    batches.value.find((x) => x.id === declarationForm.batchId)?.rules ?? [],
-);
 async function load() {
   loading.value = true;
   await safe(async () => {
@@ -199,102 +170,6 @@ async function loadTerms() {
     terms.value = (await http.get("/base-data/terms")).data ?? [];
   });
 }
-function openDeclaration(row?: any) {
-  declarationAttachments.value = [];
-  editingDeclarationId.value = row?.id ?? "";
-  Object.assign(
-    declarationForm,
-    row
-      ? {
-          batchId: row.comprehensiveAssessmentBatchId,
-          ruleId: row.comprehensiveAssessmentRuleId,
-          title: row.title,
-          occurredOn: row.occurredOn,
-          evidenceDescription: row.evidenceDescription ?? "",
-          evidenceUrl: row.evidenceUrl ?? "",
-        }
-      : {
-          batchId: collectingBatches.value[0]?.id ?? "",
-          ruleId: "",
-          title: "",
-          occurredOn: "",
-          evidenceDescription: "",
-          evidenceUrl: "",
-        },
-  );
-  declarationDialog.value = true;
-}
-async function createDeclaration() {
-  if (
-    !declarationForm.evidenceDescription.trim() &&
-    !declarationForm.evidenceUrl.trim() &&
-    !declarationAttachments.value.length && !editingDeclarationId.value
-  )
-    return ElMessage.warning(
-      t("assessmentScript.enterADescriptionOrALinkToEvidence"),
-    );
-  saving.value = true;
-  await safe(async () => {
-    const body = new FormData();
-    body.append('batchId', declarationForm.batchId); body.append('ruleId', declarationForm.ruleId); body.append('title', declarationForm.title);
-    body.append('occurredOn', declarationForm.occurredOn); body.append('evidenceDescription', declarationForm.evidenceDescription); body.append('evidenceUrl', declarationForm.evidenceUrl);
-    declarationAttachments.value.forEach(file => body.append('files', file));
-    if (editingDeclarationId.value)
-      await http.put(`/comprehensive-assessments/declarations/${editingDeclarationId.value}/with-attachments`, body, { timeout: 120000 });
-    else {
-      await http.post('/comprehensive-assessments/declarations-with-attachments', body, { timeout: 120000 });
-    }
-    declarationDialog.value = false;
-    ElMessage.success(
-      editingDeclarationId.value
-        ? t("assessmentScript.evidenceDraftUpdated")
-        : t("assessmentScript.evidenceDraftSaved"),
-    );
-    await load();
-  });
-  saving.value = false;
-}
-async function submitDeclaration(row: any) {
-  await safe(async () => {
-    await http.post(`/comprehensive-assessments/declarations/${row.id}/submit`);
-    ElMessage.success(t("assessmentScript.evidenceSubmittedForReview"));
-    await load();
-  });
-}
-async function withdrawDeclaration(row: any) {
-  try {
-    await ElMessageBox.confirm(
-      t(
-        "assessmentScript.withdrawnEvidenceWillNotBeReviewedItsRecordWillBeRetained",
-      ),
-      t("assessmentScript.withdrawEvidence"),
-      { type: "warning" },
-    );
-    await http.post(
-      `/comprehensive-assessments/declarations/${row.id}/withdraw`,
-    );
-    ElMessage.success(t("assessmentScript.evidenceWithdrawn"));
-    await load();
-  } catch (error: any) {
-    if (error !== "cancel" && error !== "close")
-      ElMessage.error(apiErrorMessage(error));
-  }
-}
-async function deleteDeclaration(row: any) {
-  try {
-    await ElMessageBox.confirm(
-      t("assessmentScript.deleteThisDraftThisCannotBeUndone"),
-      t("assessmentScript.deleteDraft"),
-      { type: "warning" },
-    );
-    await http.delete(`/comprehensive-assessments/declarations/${row.id}`);
-    ElMessage.success(t("assessmentScript.draftDeleted"));
-    await load();
-  } catch (error: any) {
-    if (error !== "cancel" && error !== "close")
-      ElMessage.error(apiErrorMessage(error));
-  }
-}
 onMounted(async () => {
   await Promise.all([load(), loadTerms()]);
 });
@@ -348,7 +223,7 @@ onMounted(async () => {
           type="primary"
           :icon="Plus"
           :disabled="!collectingBatches.length"
-          @click="openDeclaration()"
+          @click="declarationEditor?.openDeclaration()"
           >{{ t("assessmentTemplate.submitBonusPointEvidence") }}</el-button
         ><el-button :icon="Refresh" @click="load">{{
           t("businessLabels.refresh")
@@ -505,91 +380,18 @@ onMounted(async () => {
           t('assessmentTemplate.noOngoingOrPublishedAssessmentResults')
         "
       />
-      <section class="panel">
-        <div class="title">
-          <div>
-            <h2>{{ t("assessmentTemplate.myEvidenceSubmissions") }}</h2>
-            <p>
-              {{
-                t(
-                  "assessmentTemplate.submittedDraftsAreReviewedByTheCounselorAndCollegeRejectedEvidenceCanBeEditedAndResubmitted",
-                )
-              }}
-            </p>
-          </div>
-        </div>
-        <el-table :data="myDeclarations"
-          ><el-table-column
-            prop="title"
-            :label="t('batchBusiness.item')"
-            min-width="180"
-          /><el-table-column
-            prop="category"
-            :label="t('batchBusiness.category')"
-          /><el-table-column
-            prop="level"
-            :label="t('batchBusiness.level')"
-          /><el-table-column
-            prop="claimedScore"
-            :label="t('batchBusiness.claimedScore')"
-            width="90"
-          /><el-table-column :label="t('businessLabels.status')" width="140"
-            ><template #default="{ row }">{{
-              declarationStatusLabels[row.status]
-            }}</template></el-table-column
-          ><el-table-column
-            :label="t('businessLabels.reviewComment')"
-            min-width="180"
-            ><template #default="{ row }">{{
-              row.collegeComment || row.counselorComment || "—"
-            }}</template></el-table-column
-          ><el-table-column :label="t('businessLabels.actions')" width="260"
-            ><template #default="{ row }"
-              ><el-button
-                link
-                type="primary"
-                @click="
-                  $router.push({
-                    path: '/approvals',
-                    query: {
-                      progressType: 'AssessmentDeclaration',
-                      progressId: row.id,
-                    },
-                  })
-                "
-                >{{ t("approvalProgress.title") }}</el-button
-              ><template v-if="declarationStatus(row.status) === 1"
-                ><el-button link @click="openDeclaration(row)">{{
-                  t("businessLabels.edit")
-                }}</el-button
-                ><el-button
-                  link
-                  type="primary"
-                  @click="submitDeclaration(row)"
-                  >{{ t("businessLabels.submit") }}</el-button
-                ><el-button
-                  link
-                  type="danger"
-                  @click="deleteDeclaration(row)"
-                  >{{ t("businessLabels.delete") }}</el-button
-                ></template
-              ><el-button
-                v-else-if="declarationStatus(row.status) === 2"
-                link
-                type="warning"
-                @click="withdrawDeclaration(row)"
-                >{{ t("teachingPreferences.withdraw") }}</el-button
-              ><el-button
-                v-else-if="declarationStatus(row.status) === 5"
-                link
-                type="primary"
-                @click="openDeclaration(row)"
-                >{{ t("assessmentTemplate.editAndResubmit") }}</el-button
-              ></template
-            ></el-table-column
-          ></el-table
-        >
-      </section>
+      <StudentDeclarations
+        :my-declarations="myDeclarations"
+        :declaration-status-labels="declarationStatusLabels"
+        :load="load"
+        @edit="declarationEditor?.openDeclaration($event)"
+      />
+      <DeclarationDialog
+        ref="declarationEditor"
+        :batches="batches"
+        :collecting-batches="collectingBatches"
+        :load="load"
+      />
     </template>
 
     <template v-else>
@@ -657,83 +459,6 @@ onMounted(async () => {
       />
     </template>
 
-    <el-dialog
-      v-model="declarationDialog"
-      :title="
-        editingDeclarationId
-          ? t('assessmentTemplate.editEvidenceSubmission')
-          : t('assessmentTemplate.submitBonusPointEvidence')
-      "
-      width="620px"
-      ><el-form label-width="100px"
-        ><el-form-item :label="t('batchBusiness.assessmentBatch')"
-          ><el-select
-            v-model="declarationForm.batchId"
-            :disabled="Boolean(editingDeclarationId)"
-            style="width: 100%"
-            ><el-option
-              v-for="x in collectingBatches"
-              :key="x.id"
-              :label="x.name"
-              :value="x.id" /></el-select></el-form-item
-        ><el-form-item :label="t('batchBusiness.itemRule')"
-          ><el-select v-model="declarationForm.ruleId" style="width: 100%"
-            ><el-option
-              v-for="x in declarationRules"
-              :key="x.id"
-              :label="
-                t('assessmentTemplate.categoryLevelScorePoints', {
-                  category: x.category,
-                  level: x.level,
-                  score: x.score,
-                })
-              "
-              :value="x.id" /></el-select></el-form-item
-        ><el-form-item :label="t('batchBusiness.itemName')"
-          ><el-input v-model="declarationForm.title" /></el-form-item
-        ><el-form-item :label="t('batchBusiness.dateOfOccurrence')"
-          ><el-date-picker
-            v-model="declarationForm.occurredOn"
-            type="date"
-            value-format="YYYY-MM-DD" /></el-form-item
-        ><el-form-item :label="t('batchBusiness.evidenceDescription')"
-          ><el-input
-            v-model="declarationForm.evidenceDescription"
-            type="textarea"
-            :rows="3"
-            :placeholder="
-              t(
-                'assessmentTemplate.evidenceDetailsCertificateNumberOrInformationForReview',
-              )
-            " /></el-form-item
-        ><el-form-item :label="t('batchBusiness.evidenceLink')"
-          ><el-input
-            v-model="declarationForm.evidenceUrl"
-            :placeholder="
-              t(
-                'assessmentTemplate.httpHTTPSLinkToInstitutionalMaterialsOrTrustedEvidence',
-              )
-            " /></el-form-item
-        ><el-form-item v-if="declarationDialog" :label="t('assessmentTemplate.editEvidenceAttachments')">
-          <AttachmentPicker policy-endpoint="/approval-attachments/policy/AssessmentDeclaration" @change="declarationAttachments = $event" />
-        </el-form-item><el-alert
-          type="info"
-          :closable="false"
-          :title="
-            t('assessmentTemplate.evidenceRequired')
-          " /></el-form
-      ><template #footer
-        ><el-button @click="declarationDialog = false">{{
-          t("businessLabels.cancel")
-        }}</el-button
-        ><el-button
-          type="primary"
-          :loading="saving"
-          @click="createDeclaration"
-          >{{ t("workflowBatch.saveDraft") }}</el-button
-        ></template
-      ></el-dialog
-    >
     <AppealDialog v-if="isStudent" ref="appealEditor" @saved="load" />
   </main>
 </template>

@@ -1,6 +1,8 @@
+import type { DeclarationBatch } from "./declarations";
 import type { AssessmentSchedule } from "../schedule";
 
 export interface AssessmentBatch extends AssessmentSchedule {
+  rules: DeclarationBatch["rules"];
   status: string | number;
   academicYear: string;
   schemeVersion: number;

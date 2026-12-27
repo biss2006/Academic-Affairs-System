@@ -240,3 +240,59 @@ test('final publication requires confirmation and never requests a forced releas
   await expect(publish).toHaveCount(0)
   expect(writes).toEqual([expect.objectContaining({ force: false })])
 })
+
+test('student revises rejected evidence with an attachment, submits and withdraws', async ({ page }) => {
+  await moduleSession(page, 'Student', 'mingxu.comprehensive-assessment')
+  await page.route('**/api/licenses/status', route => route.fulfill({ json: { isLicensed: true } }))
+  await page.route(batches, route => route.fulfill({ json: [
+    { id: 'spring', name: '春季', status: 'Collecting', rules: [{ id: 'award', category: '竞赛', level: '校级', score: 3 }] },
+    { id: 'fall', name: '秋季', status: 2, rules: [] },
+    { id: 'closed', name: '已结束', status: 'Collecting',
+      scheduleNodes: [{ nodeType: 'DeclarationClose', scheduledAt: '2000-01-01T00:00:00Z' }] },
+  ] }))
+  const root = '**/api/comprehensive-assessments/declarations/'
+  const actions: string[] = []
+  let body = ''
+  await page.route('**/api/approval-attachments/policy/AssessmentDeclaration', route =>
+    route.fulfill({ json: { allowedExtensions: '.pdf', maxFileBytes: 1048576, maxFileCount: 2 } }))
+  await page.route(root + 'mine', route => route.fulfill({ json: [{
+    id: 'entry', comprehensiveAssessmentBatchId: 'spring', comprehensiveAssessmentRuleId: 'award',
+    title: '竞赛材料', occurredOn: '2026-01-01', status: ['Rejected', 'Draft', 'Submitted', 'Withdrawn'][actions.length],
+  }] }))
+  await page.route(root + 'entry/*', route => {
+    const request = route.request()
+    if (request.method() === 'PUT') body = request.postDataBuffer()?.toString() ?? ''
+    actions.push(request.method() + ' ' + request.url().split('/').pop())
+    return route.fulfill({ status: 204 })
+  })
+  await page.goto('/comprehensive-assessments')
+  const dialog = page.getByRole('dialog')
+  await page.getByRole('button', { name: '申报加分材料' }).click()
+  const selects = dialog.locator('.el-select')
+  await selects.nth(1).click()
+  await page.getByRole('option', { name: /竞赛/ }).click()
+  await selects.first().click()
+  await expect(page.getByRole('option', { name: '已结束' })).toHaveCount(0)
+  await page.getByRole('option', { name: '秋季' }).click()
+  await expect(selects.nth(1)).not.toContainText('竞赛')
+  await dialog.getByRole('button', { name: '取消' }).click()
+  await expect(dialog).toBeHidden()
+  await page.getByRole('button', { name: '修改后重报' }).click()
+  await expect(selects.first().getByRole('combobox')).toBeDisabled()
+  await dialog.locator('textarea').fill('补充证明')
+  const file = dialog.locator('input[type=file]')
+  await expect(file).toBeEnabled()
+  await file.setInputFiles({ name: 'award.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4') })
+  await switchLanguage(page, true)
+  await expect(dialog.locator('textarea')).toHaveValue('补充证明')
+  await switchLanguage(page, false)
+  await dialog.getByRole('button', { name: '保存草稿' }).click()
+  await expect(dialog).toBeHidden()
+  for (const value of ['award.pdf', '补充证明', 'spring', '竞赛材料', '2026-01-01']) expect(body).toContain(value)
+  await page.getByRole('button', { name: '提交', exact: true }).click()
+  const withdraw = page.getByRole('button', { name: '撤回', exact: true })
+  await withdraw.click()
+  await dialog.getByRole('button', { name: '确定' }).click()
+  await expect(withdraw).toHaveCount(0)
+  expect(actions).toEqual(['PUT with-attachments', 'POST submit', 'POST withdraw'])
+})
