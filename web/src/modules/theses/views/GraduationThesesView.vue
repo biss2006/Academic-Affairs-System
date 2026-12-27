@@ -7,14 +7,14 @@ import ThesisWorkflowDialog from '../components/ThesisWorkflowDialog.vue'
 import ThesisDefenseBatchDialog from '../components/ThesisDefenseBatchDialog.vue'
 import ThesisSelectionDialog from '../components/ThesisSelectionDialog.vue'
 import ThesisProcessDialog from '../components/ThesisProcessDialog.vue'
-import http, { apiErrorMessage } from '../api/http'
-import { downloadApiFile } from '../api/excel'
-import { useAuthStore } from '../stores/auth'
+import ThesisAssignmentDialog from '../components/ThesisAssignmentDialog.vue'
+import http, { apiErrorMessage } from '../../../api/http'
+import { downloadApiFile } from '../../../api/excel'
+import { useAuthStore } from '../../../stores/auth'
 import type { ProposalStatus, ThesisArchiveStatus, ThesisBatch, ThesisProgress, ThesisProject } from '../types/graduationTheses'
 
 type Mode = 'manage' | 'student' | 'advisor' | 'review' | 'defense'
 interface ReferenceItem { id: string; name: string; isEnabled?: boolean; isArchived?: boolean; isCurrent?: boolean }
-interface Advisor { id: string; name: string; teacherNumber?: string }
 interface ImportRow { studentNumber: string; status: string }
 interface ProjectPage { items: ThesisProject[]; page: number; pageSize: number; total: number }
 
@@ -82,11 +82,7 @@ const importDialog = ref(false)
 const studentNumbers = ref('')
 const importRows = ref<ImportRow[]>([])
 const importCount = computed(() => importRows.value.filter(row => row.status === 'Imported').length)
-const assignment = ref<ThesisProject>()
-const advisorOptions = ref<Advisor[]>([])
-const advisorsLoading = ref(false)
-const assignmentForm = reactive({ title: '', advisorId: '', changeReason: '' })
-let advisorRequest = 0
+const assignmentEditor = ref<InstanceType<typeof ThesisAssignmentDialog>>()
 
 async function navigate(tab: Mode, project?: string, workflow?: string) {
   await router.replace({ query: { ...route.query, tab, project, workflow, selection: undefined, process: undefined } })
@@ -326,47 +322,6 @@ async function importStudents() {
   }, '')
 }
 
-function openAssignment(row: ThesisProject) {
-  assignment.value = row
-  assignmentForm.title = row.title ?? ''
-  assignmentForm.advisorId = row.advisorId ?? ''
-  assignmentForm.changeReason = ''
-  advisorOptions.value = row.advisorId && row.advisorName ? [{ id: row.advisorId, name: row.advisorName }] : []
-  void loadAdvisors('')
-}
-
-async function loadAdvisors(keyword: string) {
-  const project = assignment.value
-  if (!project) return
-  const request = ++advisorRequest
-  advisorsLoading.value = true
-  try {
-    const { data } = await http.get<Advisor[]>(`${base}/batches/${project.batchId}/advisors`, { params: { keyword } })
-    if (request !== advisorRequest || assignment.value?.id !== project.id) return
-    const selected = advisorOptions.value.find(item => item.id === assignmentForm.advisorId)
-    advisorOptions.value = selected && !data.some(item => item.id === selected.id) ? [selected, ...data] : data
-  } catch (cause) {
-    if (request === advisorRequest) ElMessage.error(apiErrorMessage(cause))
-  } finally {
-    if (request === advisorRequest) advisorsLoading.value = false
-  }
-}
-
-async function saveAssignment() {
-  const row = assignment.value
-  if (!row) return
-  if (!assignmentForm.title.trim() || !assignmentForm.advisorId ||
-    (row.title && (row.title !== assignmentForm.title.trim() || row.advisorId !== assignmentForm.advisorId) && !assignmentForm.changeReason.trim())) {
-    ElMessage.warning(t('thesis.required'))
-    return
-  }
-  await mutate(async () => {
-    await http.put(`${base}/projects/${row.id}/assignment`, { ...assignmentForm, revision: row.revision })
-    assignment.value = undefined
-    await refresh()
-  })
-}
-
 async function removeStudent(row: ThesisProject) {
   await mutate(async () => {
     await ElMessageBox.confirm(t('thesis.removeConfirm', { name: row.studentName }), t('thesis.remove'), { type: 'warning' })
@@ -485,7 +440,7 @@ async function removeStudent(row: ThesisProject) {
                 {{ row.archiveStatus ? t(`thesisArchive.status.${row.archiveStatus}`) : t('thesisDefense.workflow') }}
               </el-button>
               <template v-if="mode === 'manage'">
-                <el-button v-if="row.proposalStatus === 'NotSubmitted' || row.proposalStatus === 'Returned'" link type="primary" @click="openAssignment(row as ThesisProject)">
+                <el-button v-if="row.proposalStatus === 'NotSubmitted' || row.proposalStatus === 'Returned'" link type="primary" @click="assignmentEditor?.openAssignment(row as ThesisProject)">
                   {{ t(row.title ? 'thesis.reassign' : 'thesis.assign') }}
                 </el-button>
                 <el-button v-if="row.proposalStatus === 'NotSubmitted'" link type="danger" :disabled="saving" @click="removeStudent(row as ThesisProject)">{{ t('thesis.remove') }}</el-button>
@@ -569,29 +524,7 @@ async function removeStudent(row: ThesisProject) {
       </div>
     </el-dialog>
 
-    <el-dialog :model-value="Boolean(assignment)" :title="t(assignment?.title ? 'thesis.reassign' : 'thesis.assign')"
-      width="min(540px, 94vw)" @close="assignment = undefined">
-      <p v-if="assignment">{{ assignment.studentName }}（{{ assignment.studentNumber }}）</p>
-      <el-form label-position="top" @submit.prevent="saveAssignment">
-        <el-form-item :label="t('thesis.thesisTitle')" required>
-          <el-input v-model="assignmentForm.title" maxlength="200" />
-        </el-form-item>
-        <el-form-item :label="t('thesis.supervisor')" required>
-          <el-select v-model="assignmentForm.advisorId" filterable remote :remote-method="loadAdvisors"
-            :loading="advisorsLoading" :placeholder="t('thesis.searchAdvisor')">
-            <el-option v-for="item in advisorOptions" :key="item.id" :value="item.id"
-              :label="item.teacherNumber ? `${item.name} · ${item.teacherNumber}` : item.name" />
-          </el-select>
-        </el-form-item>
-        <el-form-item v-if="assignment?.title" :label="t('thesis.reason')">
-          <el-input v-model="assignmentForm.changeReason" type="textarea" :rows="3" maxlength="500" />
-        </el-form-item>
-        <div class="thesis-dialog-actions">
-          <el-button @click="assignment = undefined">{{ t('thesis.cancel') }}</el-button>
-          <el-button type="primary" native-type="submit" :loading="saving">{{ t('thesis.save') }}</el-button>
-        </div>
-      </el-form>
-    </el-dialog>
+    <ThesisAssignmentDialog v-if="mode === 'manage'" ref="assignmentEditor" :saving="saving" :refresh="refresh" :mutate="mutate" />
 
     <ThesisProposalDialog v-if="proposalMode" :project-id="projectId" :mode="proposalMode" @close="navigate(mode)" @changed="refresh" />
     <ThesisWorkflowDialog :project-id="workflowId" @close="navigate(mode)" @changed="refresh" />

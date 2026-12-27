@@ -2,7 +2,7 @@
 import { reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import ThesisTeacherPicker from './ThesisTeacherPicker.vue'
-import http, { apiErrorMessage } from '../api/http'
+import http, { apiErrorMessage } from '../../../api/http'
 import type { DefensePanel, DefenseResult, ThesisProgress } from '../types/graduationTheses'
 
 interface BatchResult {

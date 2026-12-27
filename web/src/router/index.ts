@@ -476,7 +476,7 @@ const router = createRouter({
         {
           path: 'graduation-theses',
           name: 'graduation-theses',
-          component: () => import('../views/GraduationThesesView.vue'),
+          component: () => import('../modules/theses/views/GraduationThesesView.vue'),
           meta: {
             roles: ['SuperAdmin', 'AcademicAdmin', 'CollegeAdmin', 'Teacher', 'Student'],
             pluginId: 'mingxu.graduation',

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import http, { apiErrorMessage } from '../api/http'
+import http, { apiErrorMessage } from '../../../api/http'
 import ThesisTeacherPicker from './ThesisTeacherPicker.vue'
 
 interface Topic { id: string; title: string; requirements: string; capacity: number; occupied: number; status: string; reviewNote: string | null; revision: string; isMine: boolean; advisorName: string }

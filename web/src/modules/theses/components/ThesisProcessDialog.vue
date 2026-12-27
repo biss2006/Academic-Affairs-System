@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import http, { apiErrorMessage } from '../api/http'
+import http, { apiErrorMessage } from '../../../api/http'
 import ThesisTeacherPicker from './ThesisTeacherPicker.vue'
 
 type Kind = 'TaskBook' | 'Guidance' | 'Midterm' | 'Extension' | 'AssignmentChange'

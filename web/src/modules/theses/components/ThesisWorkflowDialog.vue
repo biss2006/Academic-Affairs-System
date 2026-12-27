@@ -1,12 +1,12 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import AttachmentFileList from './AttachmentFileList.vue'
-import AttachmentPicker from './AttachmentPicker.vue'
+import AttachmentFileList from '../../../components/AttachmentFileList.vue'
+import AttachmentPicker from '../../../components/AttachmentPicker.vue'
 import ThesisArchiveSection from './ThesisArchiveSection.vue'
 import ThesisTeacherPicker from './ThesisTeacherPicker.vue'
-import http, { apiErrorMessage } from '../api/http'
-import { downloadApiFile } from '../api/excel'
+import http, { apiErrorMessage } from '../../../api/http'
+import { downloadApiFile } from '../../../api/excel'
 import type { DefenseDecision, DefensePanel, ProposalFile, ThesisManuscript, ThesisWorkflow } from '../types/graduationTheses'
 
 const props = defineProps<{ projectId: string | null }>()

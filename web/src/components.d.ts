@@ -90,13 +90,6 @@ declare module 'vue' {
     SmartLaunchScreen: typeof import('./components/SmartLaunchScreen.vue')['default']
     StudentIdentityChangePanel: typeof import('./components/StudentIdentityChangePanel.vue')['default']
     StudentLeavePanel: typeof import('./components/StudentLeavePanel.vue')['default']
-    ThesisArchiveSection: typeof import('./components/ThesisArchiveSection.vue')['default']
-    ThesisDefenseBatchDialog: typeof import('./components/ThesisDefenseBatchDialog.vue')['default']
-    ThesisProcessDialog: typeof import('./components/ThesisProcessDialog.vue')['default']
-    ThesisProposalDialog: typeof import('./components/ThesisProposalDialog.vue')['default']
-    ThesisSelectionDialog: typeof import('./components/ThesisSelectionDialog.vue')['default']
-    ThesisTeacherPicker: typeof import('./components/ThesisTeacherPicker.vue')['default']
-    ThesisWorkflowDialog: typeof import('./components/ThesisWorkflowDialog.vue')['default']
     VacantBedPicker: typeof import('./components/VacantBedPicker.vue')['default']
   }
   export interface GlobalDirectives {
