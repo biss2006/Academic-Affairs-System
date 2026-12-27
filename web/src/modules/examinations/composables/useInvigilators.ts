@@ -1,7 +1,7 @@
 import { ref } from "vue";
 import http, { apiErrorMessage } from "../../../api/http";
 
-interface Invigilator {
+export interface Invigilator {
   id: string;
   teacherNumber?: string;
   name: string;
