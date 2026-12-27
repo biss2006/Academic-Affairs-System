@@ -74,7 +74,6 @@ declare module 'vue' {
     ElUpload: typeof import('element-plus/es')['ElUpload']
     FilePreviewSettings: typeof import('./components/FilePreviewSettings.vue')['default']
     GradeAppealPanel: typeof import('./components/GradeAppealPanel.vue')['default']
-    GraduationRetakeGradeReminder: typeof import('./components/GraduationRetakeGradeReminder.vue')['default']
     LocaleSwitcher: typeof import('./components/LocaleSwitcher.vue')['default']
     LoginCaptcha: typeof import('./components/LoginCaptcha.vue')['default']
     NativePlaceCascader: typeof import('./components/NativePlaceCascader.vue')['default']

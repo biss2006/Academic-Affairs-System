@@ -2,8 +2,8 @@
 import { ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Bell } from '@element-plus/icons-vue'
-import http, { apiErrorMessage } from '../api/http'
-import { defaultAcademicTermId, type AcademicTermLike } from '../utils/academicTerms'
+import http, { apiErrorMessage } from '../../../api/http'
+import { defaultAcademicTermId, type AcademicTermLike } from '../../../utils/academicTerms'
 
 interface Reminder {
   academicTermId: string
