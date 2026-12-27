@@ -1,12 +1,12 @@
 <script setup lang="ts">
-import CustomExportDialog from '../components/CustomExportDialog.vue'
+import CustomExportDialog from '../../../components/CustomExportDialog.vue'
 import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Download, Refresh } from '@element-plus/icons-vue'
-import http, { apiErrorMessage } from '../api/http'
-import { downloadApiFile } from '../api/excel'
-import { academicTermLabel, academicTermOptionClass, defaultAcademicTermId } from '../utils/academicTerms'
-import { useAuthStore } from '../stores/auth'
+import http, { apiErrorMessage } from '../../../api/http'
+import { downloadApiFile } from '../../../api/excel'
+import { academicTermLabel, academicTermOptionClass, defaultAcademicTermId } from '../../../utils/academicTerms'
+import { useAuthStore } from '../../../stores/auth'
 
 const loading = ref(false)
 const detailLoading = ref(false)
@@ -88,12 +88,16 @@ async function syncMoodleStudents() {
 }
 let rosterRequest = 0
 
+let taskRequest = 0
 async function loadTasks() {
+  const request = ++taskRequest
   loading.value = true
   try {
-    tasks.value = (await http.get('/course-selections/my-teaching-tasks', {
+    const tasksResponse = (await http.get('/course-selections/my-teaching-tasks', {
       params: { academicTermId: termId.value || undefined },
     })).data
+    if (request !== taskRequest) return
+    tasks.value = tasksResponse
     const preferred = tasks.value.find((item: any) => item.id === selectedTask.value?.id)
       ?? tasks.value[0]
     if (preferred) await selectTask(preferred)
@@ -104,9 +108,9 @@ async function loadTasks() {
       detailLoading.value = false
     }
   } catch (error) {
-    ElMessage.error(apiErrorMessage(error))
+    if (request === taskRequest) ElMessage.error(apiErrorMessage(error))
   } finally {
-    loading.value = false
+    if (request === taskRequest) loading.value = false
   }
 }
 

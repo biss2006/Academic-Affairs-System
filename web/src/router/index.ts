@@ -204,7 +204,7 @@ const router = createRouter({
         {
           path: 'teacher-roster',
           name: 'teacher-roster',
-          component: () => import('../views/TeacherRosterView.vue'),
+          component: () => import('../modules/course-selection/views/TeacherRosterView.vue'),
           meta: { roles: ['SuperAdmin', 'Teacher'] },
         },
         {

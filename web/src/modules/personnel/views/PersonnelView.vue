@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import CustomExportDialog from '../../../components/CustomExportDialog.vue'
+import TeacherActivationDialog from '../components/TeacherActivationDialog.vue'
 import { useI18n } from 'vue-i18n'
 const { t } = useI18n()
 import ArchiveDialog from '../../../components/ArchiveDialog.vue'
@@ -33,9 +34,7 @@ const fileInput = ref<HTMLInputElement>()
 const rows = ref<any[]>([])
 const total = ref(0)
 const dialogVisible = ref(false)
-const activationDialog = ref(false)
-const activationLoading = ref(false)
-const activatingTeacher = ref<any | null>(null)
+const activation = ref<InstanceType<typeof TeacherActivationDialog>>()
 const editingId = ref('')
 const colleges = ref<any[]>([])
 const majors = ref<any[]>([])
@@ -54,11 +53,6 @@ const query = reactive({
   status: undefined as string | undefined,
 })
 const form = reactive<Record<string, any>>({})
-const activationForm = reactive({
-  password: '',
-  confirmPassword: '',
-})
-
 const canManage = computed(() =>
   auth.user?.roles.some((role) =>
     ['SuperAdmin', 'AcademicAdmin', 'CollegeAdmin'].includes(role),
@@ -357,47 +351,6 @@ async function issueStudentTicket(row: any) {
   }
 }
 
-function openActivation(row: any) {
-  activatingTeacher.value = row
-  activationForm.password = ''
-  activationForm.confirmPassword = ''
-  activationDialog.value = true
-}
-
-async function activateTeacherAccount() {
-  if (!activationForm.password) {
-    ElMessage.warning(t('personnel.setPassword'))
-    return
-  }
-  if (activationForm.password.length < 8 ||
-      !/[a-z]/.test(activationForm.password) ||
-      !/[A-Z]/.test(activationForm.password) ||
-      !/\d/.test(activationForm.password) ||
-      !/[^A-Za-z0-9]/.test(activationForm.password)) {
-    ElMessage.warning(t('personnel.passwordInvalid'))
-    return
-  }
-  if (activationForm.password !== activationForm.confirmPassword) {
-    ElMessage.warning(t('auth.activation.mismatch'))
-    return
-  }
-
-  activationLoading.value = true
-  try {
-    const { data } = await http.post(
-      `/personnel/teachers/${activatingTeacher.value.id}/activate-account`,
-      { password: activationForm.password },
-    )
-    activationDialog.value = false
-    ElMessage.success(t('personnel.accountActivated', { name: data.userName }))
-    await load()
-  } catch (error) {
-    ElMessage.error(apiErrorMessage(error))
-  } finally {
-    activationLoading.value = false
-  }
-}
-
 function viewTimetable(teacher: any) {
   router.push({ name: 'teacher-timetable', params: { teacherId: teacher.id } })
 }
@@ -569,7 +522,7 @@ watch(active, async () => {
               type="success"
               :icon="Key"
               :disabled="row.status !== 'Active'"
-              @click="openActivation(row)"
+              @click="activation?.open({ id: row.id, name: row.name, teacherNumber: row.teacherNumber })"
             >
               {{ t('personnel.activateAccount') }}
             </el-button>
@@ -724,64 +677,8 @@ watch(active, async () => {
       </template>
     </el-dialog>
 
-    <el-dialog
-      v-model="activationDialog"
-      :title="t('personnel.activationTitle')"
-      width="520px"
-      @closed="activatingTeacher = null"
-    >
-      <el-alert
-        :title="t('personnel.activationHint')"
-        type="info"
-        :closable="false"
-        show-icon
-      />
-      <el-form v-if="activatingTeacher" label-position="top" class="entity-form activation-account-form">
-        <div class="form-grid">
-          <el-form-item :label="t('businessLabels.teacher')">
-            <el-input :model-value="activatingTeacher.name" disabled />
-          </el-form-item>
-          <el-form-item :label="t('auth.account.username')">
-            <el-input :model-value="activatingTeacher.teacherNumber" disabled />
-          </el-form-item>
-        </div>
-        <el-form-item :label="t('personnel.initialPassword')" required>
-          <el-input
-            v-model="activationForm.password"
-            type="password"
-            show-password
-            autocomplete="new-password"
-            :placeholder="t('personnel.passwordHint')"
-          />
-        </el-form-item>
-        <el-form-item :label="t('personnel.confirmPassword')" required>
-          <el-input
-            v-model="activationForm.confirmPassword"
-            type="password"
-            show-password
-            autocomplete="new-password"
-            @keyup.enter="activateTeacherAccount"
-          />
-        </el-form-item>
-      </el-form>
-      <template #footer>
-        <el-button @click="activationDialog = false">{{ t('businessLabels.cancel') }}</el-button>
-        <el-button
-          type="primary"
-          :loading="activationLoading"
-          @click="activateTeacherAccount"
-        >
-          {{ t('personnel.confirmActivate') }}
-        </el-button>
-      </template>
-    </el-dialog>
+    <TeacherActivationDialog v-if="active === 'teachers' && canManage" ref="activation" @activated="load" />
   </div>
 <ArchiveDialog ref="archiveDialog" @changed="load()" />
   <CustomExportDialog ref="exportDialog" @export="exportRows" />
 </template>
-
-<style scoped>
-.activation-account-form {
-  margin-top: 20px;
-}
-</style>
