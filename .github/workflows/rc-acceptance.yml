@@ -111,7 +111,7 @@ jobs:
       - name: Run disposable MySQL 8.4 migration and query acceptance
         env:
           JIAOWU_REQUIRE_MYSQL_TESTS: "1"
-          JIAOWU_TEST_MYSQL: Server=127.0.0.1;Port=3306;User=root;Password=${{ env.MYSQL_ROOT_PASSWORD }};SslMode=None;AllowPublicKeyRetrieval=True;
+          JIAOWU_TEST_MYSQL: Server=127.0.0.1;Port=3306;User=root;Password=${{ env.MYSQL_ROOT_PASSWORD }};SslMode=Disabled;AllowPublicKeyRetrieval=True;
         run: dotnet test tests/Jiaowu.Api.Tests/Jiaowu.Api.Tests.csproj --configuration Release --no-build --no-restore --filter Category=LiveMySql --logger "trx;LogFilePrefix=mysql" --results-directory artifacts/test-results
 
       - name: Remove disposable MySQL

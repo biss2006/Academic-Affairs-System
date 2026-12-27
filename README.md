@@ -1125,7 +1125,7 @@ git diff --check
 
 ```powershell
 ./scripts/rc-acceptance.ps1 `
-  -MySqlConnectionString 'Server=127.0.0.1;Port=3306;User=root;Password=***;SslMode=None;'
+  -MySqlConnectionString 'Server=127.0.0.1;Port=3306;User=root;Password=***;SslMode=Disabled;'
 ```
 
 未传 MySQL 连接或使用 `-SkipBrowser` 时，报告结果为 `PARTIAL`，不能作为生产放行依据。Gitea 的 `RC production acceptance` 工作流会在 MySQL 8.4 服务上强制执行真实迁移/查询验收，同时运行关键接口服务端权限矩阵、Chromium 公共页面与鉴权跳转冒烟、Web/Capacitor 构建、依赖审计和发布打包，并将证据作为工作流产物保留。构建和自动化验收仍不等同于生产部署后的 HTTPS、反向代理、外部身份源与真实业务数据验收。
