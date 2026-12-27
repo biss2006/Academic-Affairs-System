@@ -39,3 +39,33 @@ test('student enables personal timetable subscription', async ({ page }) => {
   await expect(dialog).toContainText('订阅已启用')
   await expect(dialog.locator('input')).toHaveValue(/\/api\/timetables\/test\.ics$/)
 })
+
+test('draft resumes automatic scheduling and edits the selected task constraint', async ({ page }) => {
+  await moduleSession(page, 'SuperAdmin')
+  const root = '**/api/schedules/'
+  const plan = { id: 'draft', name: '春季排课', status: 'Draft', entries: [] }
+  await page.route('**/api/base-data/terms', route => route.fulfill({ json: [term] }))
+  await page.route(root + 'plans?*', route => route.fulfill({ json: [plan] }))
+  await page.route(root + 'plans/draft', route => route.fulfill({ json: plan }))
+  await page.route(root + 'plans/draft/publish-job', route => route.fulfill({ status: 204 }))
+  await page.route(root + 'plans/draft/auto-schedule-job', route => route.fulfill({ json: { id: 'job', status: 'Queued' } }))
+  await page.route(root + 'auto-schedule-jobs/job', route => route.fulfill({ json: {
+    id: 'job', status: 'Succeeded', createdEntries: 2, messages: [],
+  } }))
+  await page.route(root + 'constraints?*', route => route.fulfill({ json: [{
+    id: 'lab', name: '实验课', taskNumber: '001', teacherNames: [], schedulingMode: 'Standard',
+    allowedDayOfWeeks: [2], allowedExperimentVenueNatures: 6, allowedClassroomIds: [], allowedExperimentClassroomIds: [],
+  }] }))
+  const writes: unknown[] = []
+  await page.route(root + 'constraints/lab', route => {
+    writes.push(route.request().postDataJSON())
+    return route.fulfill({ status: 204 })
+  })
+  await page.goto('/schedules')
+  await expect(page.locator('.auto-schedule-progress.is-succeeded')).toBeVisible()
+  await page.getByRole('button', { name: '排课规则与作息' }).click()
+  await page.getByRole('tab', { name: '课程排课约束' }).click()
+  await page.getByRole('button', { name: '设置约束' }).click()
+  await page.locator('.el-dialog:visible .el-dialog__footer .el-button--primary').click()
+  await expect.poll(() => writes).toEqual([expect.objectContaining({ allowedDayOfWeeks: [2], allowedExperimentVenueNatures: 6 })])
+})
