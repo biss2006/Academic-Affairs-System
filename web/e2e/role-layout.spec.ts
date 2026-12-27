@@ -4,7 +4,11 @@ import { expect, test } from '@playwright/test'
 test.use({ serviceWorkers: 'block' })
 
 const routes: Record<string, string[]> = {
-  SuperAdmin: ['/teaching-monitoring', '/campus-registrations', '/plugins', '/official-documents'],
+  SuperAdmin: [
+    '/teaching-monitoring', '/campus-registrations', '/plugins', '/official-documents',
+    '/teachers', '/students', '/student-status-changes', '/student-disciplines',
+    '/curriculum', '/teaching-tasks', '/approvals',
+  ],
   Teacher: ['/dashboard', '/account', '/teaching-preferences', '/my-timetable', '/teacher-roster', '/teacher-attendance', '/classroom-reservations', '/experiments', '/experiment-grades', '/grades', '/grade-analytics', '/exams', '/makeup-exams', '/course-adjustments', '/notifications', '/academic-calendar', '/approvals', '/evaluations'],
   Student: ['/dashboard', '/account', '/my-profile', '/my-curriculum', '/academic-planning', '/my-timetable', '/my-attendance', '/free-classrooms', '/classroom-reservations', '/campus-registrations', '/tuition', '/dormitory-services', '/dormitory-hygiene', '/experiments', '/experiment-grades', '/course-selections', '/grades', '/academic-overview', '/other-exams', '/physical-fitness', '/comprehensive-assessments', '/exams', '/makeup-exams', '/notifications', '/academic-calendar', '/approvals', '/warnings', '/student-status-changes', '/official-documents', '/graduation-audits', '/degree-awards', '/graduation-clearance', '/evaluations'],
 }
