@@ -2,8 +2,8 @@
 import { ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { ElMessage } from "element-plus";
-import { apiErrorMessage } from "../../api/http";
-import { acceptsApprovalComment, submitReview, type PendingApproval } from "../../api/approvalReviews";
+import { apiErrorMessage } from "../../../api/http";
+import { acceptsApprovalComment, submitReview, type PendingApproval } from "../api/approvalReviews";
 
 const emit = defineEmits<{ reviewed: [item: PendingApproval] }>();
 const { t } = useI18n();

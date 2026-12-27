@@ -2,15 +2,16 @@
 import { ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { ElMessage } from "element-plus";
-import http, { apiErrorMessage } from "../../api/http";
-import { getDisplayLocale } from "../../i18n";
+import http, { apiErrorMessage } from "../../../api/http";
+import { getDisplayLocale } from "../../../i18n";
 
-import type { AuditItem, AuditDetail, ApprovalPage } from "../../api/approvalQueries";
+import type { AuditItem, AuditDetail, ApprovalPage } from "../api/approvalQueries";
 
+import { useApprovalLabels } from "../approvalRegistry";
+
+const { approvalCountLabel, progressLabel } = useApprovalLabels();
 const props = defineProps<{
   auditTypes: string[];
-  approvalCountLabel: (type: string) => string;
-  progressLabel: (kind: string) => string;
 }>();
 const { t, te, locale } = useI18n();
 let listVersion = 0;

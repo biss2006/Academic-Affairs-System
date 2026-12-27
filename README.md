@@ -120,8 +120,9 @@
 - `personnel` 管理师生名册，查询和导出共用筛选参数。
 - `students` 管理个人资料、学籍异动和处分。身份变更面板仍由个人资料和审批中心共用。
 - `teaching` 管理培养方案、课程组、学生方案、学业规划和教学任务。培养方案与教学任务共用游标分页，手工建班和合班生成分别维护授课教师查询状态。模拟请求会在课程安排变化后失效。
+- `approvals` 管理待办、已审记录、申请、进度、设置、请假和审计。查询、提交和审批类型映射在模块内维护。
 
-Web 与 Capacitor 构建都会运行 `pnpm --dir web modules:check`。业务模块可以使用自身和公共代码，不能直接导入其他模块或旧的 `src/views` 页面。模块外仅允许路由动态加载模块的 `views/*.vue` 页面。共享能力放在现有公共目录，避免反向引用业务模块。
+Web 与 Capacitor 构建都会运行 `pnpm --dir web modules:check`。业务模块可以使用自身和公共代码，不能直接导入其他模块。模块和公共代码都不能直接导入页面。仅 `web/src/router/index.ts` 可动态加载模块的 `views/*.vue` 页面，不能附带资源查询参数。模块内的 `api` 和 `types` 不依赖本模块的组件或组合函数，`types` 可通过纯类型引用复用组合函数的返回类型。共享能力放在现有公共目录，避免反向引用业务模块。
 
 检查范围包括 `web/src` 中 JS、TS 和 Vue 脚本的静态路径引用、字面量动态导入及 Vue 单文件组件的外部 `src`。运行时拼接路径、自动导入和 CSS 内的引用不在检查范围内。规则回归可在仓库根目录运行 `node --test web/scripts/check-modules.test.mjs`。
 
@@ -224,7 +225,7 @@ Web 与 Capacitor 构建都会运行 `pnpm --dir web modules:check`。业务模�
 
 审批进度接口、审批表下载和审计详情共用进度查询。审计另行检查事项类型及数据范围。HTTP 路由和字段保持兼容，直接引用 API 程序集的 C# 调用方需从 `Jiaowu.Api.Modules.Approvals.Contracts` 引用审批查询响应类型。
 
-审批中心前端在 `web/src/views/approvals/approvalRegistry.ts` 维护事项名称、审计选项、业务跳转和进度弹窗支持的功能。新增事项时同步核对后端进度、审计、表单与附件权限。页面展示规则不授予访问权限。已办记录、学生申请和教师成绩选项由 `useApprovalRecords.ts` 分别加载，已办翻页只刷新已办记录。
+审批中心前端在 `web/src/modules/approvals/approvalRegistry.ts` 维护事项名称、审计选项、业务跳转和进度弹窗支持的功能。新增事项时同步核对后端进度、审计、表单与附件权限。页面展示规则不授予访问权限。已办记录、学生申请和教师成绩选项由 `web/src/modules/approvals/composables/useApprovalRecords.ts` 分别加载，已办翻页只刷新已办记录。
 
 #### 个人申请与审批设置
 

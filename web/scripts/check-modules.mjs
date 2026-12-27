@@ -14,6 +14,8 @@ function checkReference(file, specifier, lazy, typeOnly) {
   const [, root, directory, module, layer] = target.toLowerCase().split('/')
   if (root !== 'src') return
   if (source[0] === 'modules' && directory === 'views') return 'module imports a legacy page'
+  if (directory === 'views' && target.toLowerCase().endsWith('.vue') && source[0] !== 'views'
+      && !(file === 'router/index.ts' && lazy)) return 'shared code cannot depend on legacy pages'
   if (directory !== 'modules') return
   if (source[0] === 'modules' && source[1] === module) {
     if (['api', 'types'].includes(source[2]) && ['components', 'composables'].includes(layer)) {

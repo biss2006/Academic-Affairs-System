@@ -2,10 +2,10 @@
 import { computed, reactive, ref, toRefs } from "vue";
 import { useI18n } from "vue-i18n";
 import { ElMessage } from "element-plus";
-import http, { apiErrorMessage } from "../../api/http";
+import http, { apiErrorMessage } from "../../../api/http";
 import { Check, Clock, DocumentChecked, Search } from "@element-plus/icons-vue";
-import AttachmentPicker from "../../components/AttachmentPicker.vue";
-import type { CourseOption, GradeOption, GradeRecordOption } from "../../api/approvalQueries";
+import AttachmentPicker from "../../../components/AttachmentPicker.vue";
+import type { CourseOption, GradeOption, GradeRecordOption } from "../api/approvalQueries";
 
 const { t } = useI18n();
 const props = defineProps<{ enrolledCourses: CourseOption[]; myGrades: GradeOption[]; gradeRecords: GradeRecordOption[] }>();
@@ -555,7 +555,7 @@ defineExpose({ openDialog, passedCount: computed(() => passedGrades.value.length
   </el-dialog>
 </template>
 
-<style scoped src="./approvalCards.css"></style>
+<style scoped src="../approvalCards.css"></style>
 
 <style scoped>
 .dialog-lead {

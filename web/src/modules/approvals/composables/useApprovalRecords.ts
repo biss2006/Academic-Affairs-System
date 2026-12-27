@@ -1,7 +1,7 @@
 import { computed, onBeforeUnmount, ref, shallowRef } from "vue";
 import { ElMessage } from "element-plus";
-import { apiErrorMessage } from "../../api/http";
-import { getGradeRecords, getReviewed, getStudentApplications } from "../../api/approvalQueries";
+import { apiErrorMessage } from "../../../api/http";
+import { getGradeRecords, getReviewed, getStudentApplications } from "../api/approvalQueries";
 
 // Each list owns its request so changing the reviewed page cannot cancel a student's course options.
 function useApprovalQuery<T>(query: (signal: AbortSignal) => Promise<T>) {

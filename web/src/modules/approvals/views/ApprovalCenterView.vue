@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { getDisplayLocale } from "../i18n";
 import { useI18n } from "vue-i18n";
 const { t, locale } = useI18n();
 import { computed, onMounted, ref, watch } from "vue";
@@ -11,21 +10,19 @@ import {
   Refresh,
   Switch,
 } from "@element-plus/icons-vue";
-import { approvalPageSize } from "../api/approvalQueries";
-import { useAuthStore } from "../stores/auth";
-import { usePluginStore } from "../stores/plugins";
+import ReviewedApprovals from "../components/ReviewedApprovals.vue";
+import { useAuthStore } from "../../../stores/auth";
+import { usePluginStore } from "../../../stores/plugins";
 import StudentLeavePanel from "../components/StudentLeavePanel.vue";
-import ApprovalProgressDialog from "./approvals/ApprovalProgressDialog.vue";
+import ApprovalProgressDialog from "../components/ApprovalProgressDialog.vue";
 
-import ApprovalPendingList from "./approvals/ApprovalPendingList.vue";
-import ApprovalApplicationDialog from "./approvals/ApprovalApplicationDialog.vue";
-import ApprovalSettingsDialogs from "./approvals/ApprovalSettingsDialogs.vue";
-import ApprovalAuditDialog from "./approvals/ApprovalAuditDialog.vue";
-import { useApprovalRecords } from "./approvals/useApprovalRecords";
+import ApprovalPendingList from "../components/ApprovalPendingList.vue";
+import ApprovalApplicationDialog from "../components/ApprovalApplicationDialog.vue";
+import ApprovalSettingsDialogs from "../components/ApprovalSettingsDialogs.vue";
+import ApprovalAuditDialog from "../components/ApprovalAuditDialog.vue";
+import { useApprovalRecords } from "../composables/useApprovalRecords";
 
-import { approvalDefinition, approvalRoute, auditOptions, useApprovalLabels } from "./approvals/approvalRegistry";
-
-const { approvalCountLabel } = useApprovalLabels();
+import { approvalDefinition, auditOptions } from "../approvalRegistry";
 const pendingList = ref<InstanceType<typeof ApprovalPendingList>>();
 const application = ref<InstanceType<typeof ApprovalApplicationDialog>>();
 const settings = ref<InstanceType<typeof ApprovalSettingsDialogs>>();
@@ -123,31 +120,6 @@ async function load() {
   ]);
 }
 
-function progressLabel(kind: string) {
-  const labels: Record<string, string> = {
-    submitted: "submitted",
-    started: "started",
-    created: "created",
-    approved: "approved",
-    rejected: "rejected",
-    returned: "returned",
-    published: "published",
-    cancelled: "cancelled",
-    counselorApproved: "counselorApproved",
-    counselorRejected: "counselorRejected",
-    legacyReviewed: "legacyReviewed",
-    collegeApproved: "collegeApproved",
-    collegeRejected: "collegeRejected",
-    receivingCollegeApproved: "receivingCollegeApproved",
-    receivingCollegeRejected: "receivingCollegeRejected",
-    finalApproved: "finalApproved",
-    finalRejected: "finalRejected",
-    dormitoryApproved: "dormitoryApproved",
-    dormitoryRejected: "dormitoryRejected",
-  };
-  return t(`approvalProgress.${labels[kind] ?? "submitted"}`);
-}
-
 function statusText(status: string) {
   return status === "Submitted"
     ? t("approvalBatch.pendingReview")
@@ -221,10 +193,9 @@ onMounted(async () => {
       </div>
     </section>
 
-    <ApprovalSettingsDialogs v-if="isSuperAdmin" ref="settings" :approval-count-label="approvalCountLabel" />
-    <ApprovalAuditDialog v-if="auditTypes.length" ref="audit" :audit-types="auditTypes"
-      :approval-count-label="approvalCountLabel" :progress-label="progressLabel" />
-    <ApprovalProgressDialog ref="progressDialog" :approval-label="approvalCountLabel" :progress-label="progressLabel" />
+    <ApprovalSettingsDialogs v-if="isSuperAdmin" ref="settings" />
+    <ApprovalAuditDialog v-if="auditTypes.length" ref="audit" :audit-types="auditTypes" />
+    <ApprovalProgressDialog ref="progressDialog" />
 
     <div id="student-leave-panel"><StudentLeavePanel v-if="isStudent || isManager" ref="leavePanel" :student="!!isStudent" :manager="isManager" @reviewed="load" /></div>
 
@@ -379,24 +350,14 @@ onMounted(async () => {
       @progress="openProgress" @leave="showLeave" @reviewed="load" />
 
     <section v-if="tab === 'mine'" v-loading="recordsLoading">
-      <div v-if="isApprover" class="appr-list">
-        <article v-for="(item, index) in reviewed" :key="`${item.type}-${item.id}-${item.time}-${index}`" class="appr-card">
-          <el-tag size="small">{{ approvalCountLabel(item.type) }}</el-tag>
-          <el-tag v-if="item.approved != null" size="small" :type="item.approved ? 'success' : 'danger'">{{ item.approved ? t('approvalCenter.reviewed.approved') : t('approvalCenter.reviewed.returned') }}</el-tag>
-          <div class="appr-body">
-            <b>{{ item.title }}</b>
-            <p v-if="item.comment">{{ item.comment }}</p>
-            <small>{{ new Date(item.time).toLocaleString(getDisplayLocale()) }}</small>
-          </div>
-          <div class="appr-actions">
-            <el-button v-if="approvalDefinition(item.type)?.progress" size="small" text type="primary" @click="openProgress(item.type, item.id)">{{ t('approvalProgress.title') }}</el-button>
-            <el-button v-if="approvalRoute(item.type)" size="small" text type="primary" @click="$router.push({ path: approvalRoute(item.type), query: item.type === 'StudentDiscipline' ? { id: item.id } : {} })">{{ t('approvalBatch.view') }}</el-button>
-          </div>
-        </article>
-        <el-empty v-if="!reviewed.length" :description="t('approvalCenter.reviewed.empty')" />
-        <el-pagination v-if="reviewedTotal > approvalPageSize" v-model:current-page="reviewedPage" class="approval-pagination" layout="prev, pager, next" :page-size="approvalPageSize" :total="reviewedTotal" @current-change="loadReviewed" />
-        <small>{{ t('approvalCenter.reviewed.hint') }}</small>
-      </div>
+      <ReviewedApprovals
+        v-if="isApprover"
+        v-model:page="reviewedPage"
+        :reviewed="reviewed"
+        :reviewed-total="reviewedTotal"
+        @progress="openProgress"
+        @reload="loadReviewed"
+      />
       <template v-if="isStudent">
         <div v-if="recordCount" class="record-columns">
           <section class="record-group">
@@ -529,7 +490,7 @@ onMounted(async () => {
   </div>
 </template>
 
-<style scoped src="./approvals/approvalCards.css"></style>
+<style scoped src="../approvalCards.css"></style>
 <style scoped>
 .application-directory { margin: 20px 0; }
 .application-directory h3 { margin: 0 0 10px; font-size: 16px; }

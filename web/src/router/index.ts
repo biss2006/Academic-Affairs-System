@@ -438,7 +438,7 @@ const router = createRouter({
         {
           path: 'approvals',
           name: 'approvals',
-          component: () => import('../views/ApprovalCenterView.vue'),
+          component: () => import('../modules/approvals/views/ApprovalCenterView.vue'),
           meta: {
             roles: ['SuperAdmin', 'AcademicAdmin', 'CollegeAdmin', 'Counselor', 'Teacher', 'Student', 'DormitoryAdmin', 'StudentAffairsAdmin', 'Leader'],
           },

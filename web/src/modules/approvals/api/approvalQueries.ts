@@ -1,4 +1,4 @@
-import http from "./http";
+import http from "../../../api/http";
 
 export interface CourseOption {
   teachingTaskId: string;
@@ -59,7 +59,7 @@ export interface ApprovalPage<T> {
   total: number;
 }
 
-interface ReviewedApproval {
+export interface ReviewedApproval {
   id: string;
   type: string;
   title: string;

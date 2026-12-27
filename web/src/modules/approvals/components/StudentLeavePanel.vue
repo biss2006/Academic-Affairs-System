@@ -2,10 +2,10 @@
 import { onMounted, reactive, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import http, { apiErrorMessage } from '../api/http'
-import AttachmentPicker from './AttachmentPicker.vue'
-import RecordAttachmentList from './RecordAttachmentList.vue'
-import { downloadApiFile } from '../api/excel'
+import http, { apiErrorMessage } from '../../../api/http'
+import AttachmentPicker from '../../../components/AttachmentPicker.vue'
+import RecordAttachmentList from '../../../components/RecordAttachmentList.vue'
+import { downloadApiFile } from '../../../api/excel'
 
 const props = defineProps<{ student: boolean; manager: boolean }>()
 const emit = defineEmits<{ reviewed: [] }>()

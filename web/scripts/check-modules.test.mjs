@@ -58,3 +58,8 @@ test('only the router entry loads Vue pages, without raw source or URL queries',
     assert.equal(checkSource('router/index.ts', `import('${view}${query}')`).length, 1)
   }
 })
+
+test('shared code cannot use legacy pages to bypass the router', () => {
+  assert.equal(checkSource('api/load.ts', "import('../views/OldView.vue')").length, 1)
+  assert.deepEqual(checkSource('router/index.ts', "import('../views/OldView.vue')"), [])
+})

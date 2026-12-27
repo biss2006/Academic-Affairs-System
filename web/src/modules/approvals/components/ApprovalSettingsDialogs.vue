@@ -2,10 +2,12 @@
 import { ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { ElMessage } from "element-plus";
-import http, { apiErrorMessage } from "../../api/http";
+import http, { apiErrorMessage } from "../../../api/http";
+
+import { useApprovalLabels } from "../approvalRegistry";
 
 const { t } = useI18n();
-defineProps<{ approvalCountLabel: (type: string) => string }>();
+const { approvalCountLabel } = useApprovalLabels();
 const workflowDialog = ref(false);
 const archiveSettingsDialog = ref(false);
 const applicationWindowsDialog = ref(false);

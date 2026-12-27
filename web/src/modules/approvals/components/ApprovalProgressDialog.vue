@@ -2,19 +2,16 @@
 import { computed, onBeforeUnmount, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { ElMessage } from "element-plus";
-import { getDisplayLocale } from "../../i18n";
-import http, { apiErrorMessage } from "../../api/http";
-import { downloadApiFile } from "../../api/excel";
-import RecordAttachmentList from "../../components/RecordAttachmentList.vue";
+import { getDisplayLocale } from "../../../i18n";
+import http, { apiErrorMessage } from "../../../api/http";
+import { downloadApiFile } from "../../../api/excel";
+import RecordAttachmentList from "../../../components/RecordAttachmentList.vue";
 
-import { approvalDefinition } from "./approvalRegistry";
+import { approvalDefinition, useApprovalLabels } from "../approvalRegistry";
 
-import type { Progress } from "../../api/approvalQueries";
+import type { Progress } from "../api/approvalQueries";
 
-defineProps<{
-  approvalLabel: (type: string) => string;
-  progressLabel: (kind: string) => string;
-}>();
+const { approvalCountLabel, progressLabel } = useApprovalLabels();
 const { t } = useI18n();
 const progressDialog = ref(false);
 const progressSteps = ref<Progress["steps"]>([]);
@@ -67,7 +64,7 @@ defineExpose({ open });
 <template>
   <el-dialog
     v-model="progressDialog"
-    :title="`${approvalLabel(progressType)} · ${t('approvalProgress.title')}`"
+    :title="`${approvalCountLabel(progressType)} · ${t('approvalProgress.title')}`"
     width="min(520px, 95vw)"
   >
     <el-alert

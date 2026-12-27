@@ -2,17 +2,17 @@
 import { computed, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { ElMessage } from "element-plus";
-import http, { apiErrorMessage } from "../../api/http";
-import { approvalPageSize, type ApprovalPage } from "../../api/approvalQueries";
+import http, { apiErrorMessage } from "../../../api/http";
+import { approvalPageSize, type ApprovalPage } from "../api/approvalQueries";
 import { isAxiosError } from "axios";
 import { useRoute, useRouter } from "vue-router";
 import { Check, Close } from "@element-plus/icons-vue";
-import { getDisplayLocale } from "../../i18n";
-import { isActionable, type PendingApproval } from "../../api/approvalReviews";
-import StudentIdentityChangePanel from "../../components/StudentIdentityChangePanel.vue";
+import { getDisplayLocale } from "../../../i18n";
+import { isActionable, type PendingApproval } from "../api/approvalReviews";
+import StudentIdentityChangePanel from "../../../components/StudentIdentityChangePanel.vue";
 import ApprovalReviewDialog from "./ApprovalReviewDialog.vue";
 
-import { approvalDefinition, approvalRoute, useApprovalLabels } from "./approvalRegistry";
+import { approvalDefinition, approvalRoute, useApprovalLabels } from "../approvalRegistry";
 
 const { approvalLabel, approvalCountLabel } = useApprovalLabels();
 const { t } = useI18n();
@@ -356,7 +356,7 @@ defineExpose({ load, reset });
   <ApprovalReviewDialog ref="reviewDialog" @reviewed="afterReview" />
 </template>
 
-<style scoped src="./approvalCards.css"></style>
+<style scoped src="../approvalCards.css"></style>
 
 <style scoped>
 .approval-monitor {

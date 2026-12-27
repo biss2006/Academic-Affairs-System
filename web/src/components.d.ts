@@ -88,7 +88,6 @@ declare module 'vue' {
     SiteFooter: typeof import('./components/SiteFooter.vue')['default']
     SmartLaunchScreen: typeof import('./components/SmartLaunchScreen.vue')['default']
     StudentIdentityChangePanel: typeof import('./components/StudentIdentityChangePanel.vue')['default']
-    StudentLeavePanel: typeof import('./components/StudentLeavePanel.vue')['default']
     VacantBedPicker: typeof import('./components/VacantBedPicker.vue')['default']
   }
   export interface GlobalDirectives {
