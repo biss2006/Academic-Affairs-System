@@ -1,0 +1,35 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { checkSource } from './check-modules.mjs'
+
+test('router loads views lazily, modules use local and shared code', () => {
+  assert.deepEqual(checkSource('router/index.ts', "const view = () => import('../modules/grades/views/GradesView.vue')"), [])
+  assert.deepEqual(checkSource('modules/grades/views/GradesView.vue', `
+    <script setup lang="ts">
+    import http from '../../../api/http'
+    import { local } from '../api/sheets'
+    // import ignored from '../../experiments/api'
+    </script>
+    <style scoped src="../styles.css"></style>`), [])
+})
+
+test('type imports, re-exports, dynamic imports and Vue sources cannot cross modules', () => {
+  const issues = checkSource('modules/grades/views/A.vue', `<script setup lang="ts">
+import type { A } from '../../experiments/types'
+export { B } from '/src/modules/experiments/api'
+type C = import('../../experiments/types').C
+const panel = import('../../experiments/components/P.vue?raw')
+</script>
+<style src="../../experiments/panel.css"></style>`)
+  assert.equal(issues.length, 5)
+  assert.match(issues[0], /A.vue:2: direct dependency/)
+})
+
+test('shared code cannot depend on modules and routing does not expose internals', () => {
+  for (const [file, source] of [
+    ['components/Shared.ts', "import '../modules/grades/api'"],
+    ['router/index.ts', "import '../modules/grades/views/GradesView.vue'"],
+    ['router/index.ts', "import('../modules/grades/components/Grid.vue')"],
+    ['modules/grades/api/data.ts', "import '../../../views/Legacy.vue'"],
+  ]) assert.equal(checkSource(file, source).length, 1, file)
+})
