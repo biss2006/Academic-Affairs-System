@@ -23,7 +23,7 @@ function checkReference(file, specifier, lazy, typeOnly) {
     if (layer === 'views' && target.toLowerCase().endsWith('.vue')) return 'module views are router entry points'
     return
   }
-  if (source[0] === 'router' && layer === 'views' && lazy && target.endsWith('.vue')) return
+  if (file === 'router/index.ts' && layer === 'views' && lazy && target.endsWith('.vue') && path === specifier) return
   return source[0] === 'modules' ? 'direct dependency on another module' : 'only the router may lazy-load module views'
 }
 

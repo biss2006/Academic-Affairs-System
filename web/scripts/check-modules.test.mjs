@@ -50,3 +50,11 @@ test('data access is independent of UI and type-only contracts remain usable', (
   assert.deepEqual(checkSource('modules/grades/types/actions.ts', "import type { useReview } from '../composables/useReview'"), [])
   assert.equal(checkSource('modules/teaching/types/task.ts', "import '../composables/useTasks'").length, 1)
 })
+
+test('only the router entry loads Vue pages, without raw source or URL queries', () => {
+  const view = '../modules/teaching/views/TeachingTasksView.vue'
+  assert.equal(checkSource('router/helpers.ts', `import('${view}')`).length, 1)
+  for (const query of ['?raw', '?url', '#fragment']) {
+    assert.equal(checkSource('router/index.ts', `import('${view}${query}')`).length, 1)
+  }
+})

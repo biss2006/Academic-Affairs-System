@@ -167,7 +167,7 @@ const router = createRouter({
         {
           path: 'teaching-tasks',
           name: 'teaching-tasks',
-          component: () => import('../views/TeachingTasksView.vue'),
+          component: () => import('../modules/teaching/views/TeachingTasksView.vue'),
           meta: { roles: ['SuperAdmin', 'AcademicAdmin', 'CollegeAdmin'] },
         },
         {

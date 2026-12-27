@@ -3,14 +3,16 @@ import { useI18n } from "vue-i18n";
 const { t } = useI18n();
 import { computed, onMounted, reactive, ref } from "vue";
 import { Plus, Refresh, Search } from "@element-plus/icons-vue";
-import http, { apiErrorMessage } from "../api/http";
-import { downloadApiFile } from "../api/excel";
-import { useAuthStore } from "../stores/auth";
+import http, { apiErrorMessage } from "../../../api/http";
+import MoodleBatchDialogs from "../components/MoodleBatchDialogs.vue";
+import { useCursorPaging } from "../composables/useCursorPaging";
+import { useEligibleTeachers } from "../composables/useEligibleTeachers";
+import { useAuthStore } from "../../../stores/auth";
 import {
   academicTermLabel,
   academicTermOptionClass,
   defaultAcademicTermId,
-} from "../utils/academicTerms";
+} from "../../../utils/academicTerms";
 
 const auth = useAuthStore();
 const isSuperAdmin = computed(
@@ -28,89 +30,9 @@ const canGeneratePublic = computed(
 const loading = ref(false);
 const rows = ref<any[]>([]);
 const total = ref(0);
-const cursors = ref<string[]>([]);
-const nextCursor = ref<string>();
-const hasMore = ref(false);
 const dialogVisible = ref(false);
 const moodleDialog = ref(false);
-const moodleCategoryDialog = ref(false);
-const moodleCategoryMappings = ref<any[]>([]);
-const moodleCategoryForm = reactive<{ collegeId: string; academicTermId: string; moodleCategoryId: number | undefined }>({ collegeId: '', academicTermId: '', moodleCategoryId: undefined });
-const moodleCategorySaving = ref(false);
-const moodleLinkBatchDialog = ref(false);
-const moodleLinkBatchForm = reactive({ academicTermId: '', courseId: '', url: '' });
-const moodleLinkBatchSaving = ref(false);
-const moodleCourseExportDialog = ref(false);
-const moodleCourseExportLoading = ref(false);
-const moodleCourseExportForm = reactive({ academicTermId: '', courseId: '', courseShortName: '', includeTeachers: false, teacherRole: 'teacher' });
-
-function openMoodleCourseExport() {
-  Object.assign(moodleCourseExportForm, { academicTermId: query.academicTermId ?? '', courseId: '', courseShortName: '', includeTeachers: false, teacherRole: 'teacher' });
-  moodleCourseExportDialog.value = true;
-}
-async function exportMoodleCourseRoster() {
-  const { academicTermId, courseId, courseShortName, includeTeachers, teacherRole } = moodleCourseExportForm;
-  if (!academicTermId || !courseId || !courseShortName.trim() || (includeTeachers && !teacherRole.trim())) {
-    ElMessage.warning(t('moodle.courseExportRequired')); return;
-  }
-  moodleCourseExportLoading.value = true;
-  try {
-    await downloadApiFile(`/course-selections/courses/${courseId}/roster/moodle.csv`, 'moodle-course-roster.csv', { params: { academicTermId, courseShortName: courseShortName.trim(), includeTeachers, teacherRole: teacherRole.trim() } });
-    moodleCourseExportDialog.value = false;
-  } catch (error) { ElMessage.error(apiErrorMessage(error)); }
-  finally { moodleCourseExportLoading.value = false; }
-}
-
-function openMoodleLinkBatch() {
-  Object.assign(moodleLinkBatchForm, { academicTermId: query.academicTermId ?? '', courseId: '', url: '' });
-  moodleLinkBatchDialog.value = true;
-}
-async function bindMoodleCourseBatch() {
-  const { academicTermId, courseId, url } = moodleLinkBatchForm;
-  if (!academicTermId || !courseId || !url.trim()) { ElMessage.warning(t('moodle.batchLinkRequired')); return; }
-  moodleLinkBatchSaving.value = true;
-  try {
-    const { data } = await http.get('/teaching-tasks/moodle-course/batch-preview', { params: { academicTermId, courseId } });
-    if (!data.eligible) { ElMessage.info(t('moodle.batchLinkNone', { total: data.total, skipped: data.skipped })); return; }
-    const course = manageableCourses.value.find(item => item.id === courseId);
-    const term = terms.value.find(item => item.id === academicTermId);
-    await ElMessageBox.confirm(t('moodle.batchLinkConfirm', { course: course?.name ?? '', term: term ? academicTermLabel(term) : '', url: url.trim(), total: data.total, count: data.eligible, skipped: data.skipped }), t('moodle.batchLink'), { type: 'warning' });
-    const result = await http.put('/teaching-tasks/moodle-course/batch', { academicTermId, courseId, url });
-    ElMessage.success(t('moodle.batchLinkDone', { count: result.data.updated }));
-    moodleLinkBatchDialog.value = false;
-    await load();
-  } catch (error) { if (error !== 'cancel' && error !== 'close') ElMessage.error(apiErrorMessage(error)); }
-  finally { moodleLinkBatchSaving.value = false; }
-}
-
-async function loadMoodleCategories() {
-  try { moodleCategoryMappings.value = (await http.get('/moodle-courses/category-mappings')).data; }
-  catch (error) { ElMessage.error(apiErrorMessage(error)); }
-}
-async function openMoodleCategories() {
-  moodleCategoryDialog.value = true;
-  moodleCategoryForm.academicTermId = query.academicTermId ?? '';
-  await loadMoodleCategories();
-}
-async function saveMoodleCategory() {
-  if (!moodleCategoryForm.collegeId || !moodleCategoryForm.academicTermId || !moodleCategoryForm.moodleCategoryId) {
-    ElMessage.warning(t('moodle.categoryRequired')); return;
-  }
-  moodleCategorySaving.value = true;
-  try {
-    await http.put('/moodle-courses/category-mappings', moodleCategoryForm);
-    ElMessage.success(t('moodle.saved'));
-    await loadMoodleCategories();
-  } catch (error) { ElMessage.error(apiErrorMessage(error)); }
-  finally { moodleCategorySaving.value = false; }
-}
-async function deleteMoodleCategory(row: any) {
-  try {
-    await ElMessageBox.confirm(t('moodle.categoryDeleteConfirm'), t('moodle.categoryMapping'), { type: 'warning' });
-    await http.delete(`/moodle-courses/category-mappings/${row.id}`);
-    await loadMoodleCategories();
-  } catch (error) { if (error !== 'cancel' && error !== 'close') ElMessage.error(apiErrorMessage(error)); }
-}
+const moodleBatch = ref<InstanceType<typeof MoodleBatchDialogs>>();
 const moodleSaving = ref(false);
 const moodleAvailable = ref(false);
 const moodleTeacherSync = ref(false);
@@ -158,8 +80,12 @@ const generationClassFilters = reactive({
   majorId: undefined as string | undefined,
   grade: undefined as number | undefined,
 });
-const eligibleTeachers = ref<any[]>([]);
-const manualEligibleTeachers = ref<any[]>([]);
+const { cursors, nextCursor, hasMore, nextPage, previousPage, resetCursor } =
+  useCursorPaging(query, loading, load);
+const { teachers: eligibleTeachers, load: loadEligibleTeachers, clear: clearGenerationTeachers } =
+  useEligibleTeachers(() => generationForm);
+const { teachers: manualEligibleTeachers, load: loadManualEligibleTeachers, clear: clearManualTeachers } =
+  useEligibleTeachers(() => form);
 const statusLabels = computed<Record<string, string>>(() => ({
   Draft: t("teachingTasksScript.draft"),
   Published: t("teachingTasksScript.published"),
@@ -570,26 +496,6 @@ async function load() {
   }
 }
 
-async function nextPage() {
-  if (nextCursor.value && !loading.value) {
-    cursors.value.push(nextCursor.value);
-    query.page++;
-    await load();
-  }
-}
-async function previousPage() {
-  if (cursors.value.length && !loading.value) {
-    cursors.value.pop();
-    query.page--;
-    await load();
-  }
-}
-function resetCursor() {
-  query.page = 1;
-  cursors.value = [];
-  nextCursor.value = undefined;
-}
-
 function resetFilters() {
   Object.assign(query, {
     page: 1,
@@ -629,6 +535,7 @@ function resetForm(detail?: any) {
 
 function openCreate() {
   editingId.value = "";
+  clearManualTeachers();
   resetForm();
   resetOptionFilters(manualCourseFilters);
   resetOptionFilters(manualClassFilters);
@@ -644,23 +551,6 @@ async function openEdit(row: any) {
     resetOptionFilters(manualClassFilters);
     await loadManualEligibleTeachers();
     dialogVisible.value = true;
-  } catch (error) {
-    ElMessage.error(apiErrorMessage(error));
-  }
-}
-
-async function loadManualEligibleTeachers() {
-  manualEligibleTeachers.value = [];
-  if (!form.academicTermId || !form.courseId) return;
-  try {
-    manualEligibleTeachers.value = (
-      await http.get("/teacher-course-applications/eligible", {
-        params: {
-          academicTermId: form.academicTermId,
-          courseId: form.courseId,
-        },
-      })
-    ).data;
   } catch (error) {
     ElMessage.error(apiErrorMessage(error));
   }
@@ -889,27 +779,10 @@ function openGeneration() {
     weeklyHours: 2,
     classIds: [],
   });
-  eligibleTeachers.value = [];
+  clearGenerationTeachers();
   resetOptionFilters(generationCourseFilters);
   resetOptionFilters(generationClassFilters);
   generationDialog.value = true;
-}
-
-async function loadEligibleTeachers() {
-  eligibleTeachers.value = [];
-  if (!generationForm.academicTermId || !generationForm.courseId) return;
-  try {
-    eligibleTeachers.value = (
-      await http.get("/teacher-course-applications/eligible", {
-        params: {
-          academicTermId: generationForm.academicTermId,
-          courseId: generationForm.courseId,
-        },
-      })
-    ).data;
-  } catch (error) {
-    ElMessage.error(apiErrorMessage(error));
-  }
 }
 
 async function generatePublicTasks() {
@@ -988,21 +861,14 @@ onMounted(async () => {
 
 <template>
   <div class="page-stack">
-    <el-dialog v-model="moodleCategoryDialog" :title="t('moodle.categoryMapping')" width="min(760px, 95vw)">
-      <p>{{ t('moodle.categoryMappingHint') }}</p>
-      <el-form label-position="top">
-        <el-form-item :label="t('moodle.categoryCollege')"><el-select v-model="moodleCategoryForm.collegeId" filterable><el-option v-for="item in courseColleges" :key="item.id" :value="item.id" :label="item.name" /></el-select></el-form-item>
-        <el-form-item :label="t('moodle.categoryTerm')"><el-select v-model="moodleCategoryForm.academicTermId" filterable><el-option v-for="item in terms" :key="item.id" :value="item.id" :label="academicTermLabel(item)" /></el-select></el-form-item>
-        <el-form-item :label="t('moodle.categoryId')"><el-input-number v-model="moodleCategoryForm.moodleCategoryId" :min="1" :precision="0" /></el-form-item>
-        <el-button type="primary" :loading="moodleCategorySaving" @click="saveMoodleCategory">{{ t('moodle.save') }}</el-button>
-      </el-form>
-      <el-table :data="moodleCategoryMappings">
-        <el-table-column :label="t('moodle.categoryCollege')"><template #default="{ row }">{{ courseColleges.find(item => item.id === row.collegeId)?.name ?? row.collegeId }}</template></el-table-column>
-        <el-table-column :label="t('moodle.categoryTerm')"><template #default="{ row }">{{ terms.find(item => item.id === row.academicTermId)?.name ?? row.academicTermId }}</template></el-table-column>
-        <el-table-column prop="moodleCategoryId" :label="t('moodle.categoryId')" />
-        <el-table-column :label="t('businessLabels.actions')"><template #default="{ row }"><el-button link type="danger" @click="deleteMoodleCategory(row)">{{ t('businessLabels.delete') }}</el-button></template></el-table-column>
-      </el-table>
-    </el-dialog>
+    <MoodleBatchDialogs
+      ref="moodleBatch"
+      :terms="terms"
+      :academic-term-id="query.academicTermId"
+      :course-colleges="courseColleges"
+      :manageable-courses="manageableCourses"
+      :reload="load"
+    />
     <el-dialog v-model="moodleDialog" :title="t('moodle.manage')" width="min(560px, 95vw)">
       <p>{{ t('moodle.hint') }}</p>
       <el-input v-model="moodleUrl" maxlength="2048" :placeholder="t('moodle.placeholder')" clearable />
@@ -1028,9 +894,9 @@ onMounted(async () => {
         </p>
       </div>
       <div class="page-actions">
-        <el-button @click="openMoodleCourseExport">{{ t('moodle.courseExport') }}</el-button>
-        <el-button @click="openMoodleLinkBatch">{{ t('moodle.batchLink') }}</el-button>
-        <el-button v-if="isSuperAdmin || isAcademicAdmin" @click="openMoodleCategories">{{ t('moodle.categoryMapping') }}</el-button>
+        <el-button @click="moodleBatch?.openMoodleCourseExport()">{{ t('moodle.courseExport') }}</el-button>
+        <el-button @click="moodleBatch?.openMoodleLinkBatch()">{{ t('moodle.batchLink') }}</el-button>
+        <el-button v-if="isSuperAdmin || isAcademicAdmin" @click="moodleBatch?.openMoodleCategories()">{{ t('moodle.categoryMapping') }}</el-button>
         <el-button v-if="canGeneratePublic" @click="openGeneration">{{
           t("teachingTaskTemplate.generateMergedPublicClasses")
         }}</el-button>
@@ -1039,27 +905,6 @@ onMounted(async () => {
         }}</el-button>
       </div>
     </section>
-
-    <el-dialog v-model="moodleCourseExportDialog" :title="t('moodle.courseExport')" width="560px" append-to-body>
-      <p>{{ t('moodle.courseExportHint') }}</p>
-      <el-form label-position="top">
-        <el-form-item :label="t('moodle.batchLinkTerm')" required><el-select v-model="moodleCourseExportForm.academicTermId" filterable><el-option v-for="item in terms" :key="item.id" :label="academicTermLabel(item)" :value="item.id" /></el-select></el-form-item>
-        <el-form-item :label="t('moodle.batchLinkCourse')" required><el-select v-model="moodleCourseExportForm.courseId" filterable><el-option v-for="item in manageableCourses" :key="item.id" :label="`${item.code} · ${item.name}`" :value="item.id" /></el-select></el-form-item>
-        <el-form-item :label="t('teacherRoster.moodleCourseShortName')" required><el-input v-model="moodleCourseExportForm.courseShortName" maxlength="255" /></el-form-item>
-        <el-checkbox v-model="moodleCourseExportForm.includeTeachers">{{ t('teacherRoster.moodleIncludeTeachers') }}</el-checkbox>
-        <el-form-item v-if="moodleCourseExportForm.includeTeachers" :label="t('teacherRoster.moodleTeacherRole')" required><el-input v-model="moodleCourseExportForm.teacherRole" maxlength="100" /></el-form-item>
-      </el-form>
-      <template #footer><el-button @click="moodleCourseExportDialog = false">{{ t('moodle.cancel') }}</el-button><el-button type="primary" :loading="moodleCourseExportLoading" @click="exportMoodleCourseRoster">{{ t('moodle.courseExport') }}</el-button></template>
-    </el-dialog>
-    <el-dialog v-model="moodleLinkBatchDialog" :title="t('moodle.batchLink')" width="560px" append-to-body>
-      <p>{{ t('moodle.batchLinkHint') }}</p>
-      <el-form label-position="top">
-        <el-form-item :label="t('moodle.batchLinkTerm')" required><el-select v-model="moodleLinkBatchForm.academicTermId" filterable><el-option v-for="item in terms" :key="item.id" :label="academicTermLabel(item)" :value="item.id" /></el-select></el-form-item>
-        <el-form-item :label="t('moodle.batchLinkCourse')" required><el-select v-model="moodleLinkBatchForm.courseId" filterable><el-option v-for="item in manageableCourses" :key="item.id" :label="`${item.code} · ${item.name}`" :value="item.id" /></el-select></el-form-item>
-        <el-form-item :label="t('moodle.batchLinkUrl')" required><el-input v-model="moodleLinkBatchForm.url" :placeholder="t('moodle.placeholder')" maxlength="2048" /></el-form-item>
-      </el-form>
-      <template #footer><el-button @click="moodleLinkBatchDialog = false">{{ t('moodle.cancel') }}</el-button><el-button type="primary" :loading="moodleLinkBatchSaving" @click="bindMoodleCourseBatch">{{ t('moodle.batchLinkReview') }}</el-button></template>
-    </el-dialog>
 
     <section class="task-summary">
       <div>
