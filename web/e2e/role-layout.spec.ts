@@ -7,6 +7,7 @@ const routes: Record<string, string[]> = {
   SuperAdmin: [
     '/teaching-monitoring', '/campus-registrations', '/plugins', '/official-documents',
     '/teachers', '/students', '/student-status-changes', '/student-disciplines',
+    '/courses', '/course-equivalency-rules', '/course-enrollments',
     '/curriculum', '/teaching-tasks', '/approvals',
   ],
   Teacher: ['/dashboard', '/account', '/teaching-preferences', '/my-timetable', '/teacher-roster', '/teacher-attendance', '/classroom-reservations', '/experiments', '/experiment-grades', '/grades', '/grade-analytics', '/exams', '/makeup-exams', '/course-adjustments', '/notifications', '/academic-calendar', '/approvals', '/evaluations'],
