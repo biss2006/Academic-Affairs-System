@@ -173,7 +173,7 @@ const router = createRouter({
         {
           path: 'teaching-preferences',
           name: 'teaching-preferences',
-          component: () => import('../views/TeachingPreferencesView.vue'),
+          component: () => import('../modules/teaching/views/TeachingPreferencesView.vue'),
           meta: {
             roles: ['SuperAdmin', 'AcademicAdmin', 'CollegeAdmin', 'Teacher'],
           },
