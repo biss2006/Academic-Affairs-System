@@ -1,26 +1,33 @@
 <script setup lang="ts">
-import CustomExportDialog from '../components/CustomExportDialog.vue'
+import CustomExportDialog from '../../../components/CustomExportDialog.vue'
+import CourseEditor from '../components/CourseEditor.vue'
+import { useCursorPaging } from '../composables/useCursorPaging'
 import { useI18n } from 'vue-i18n'
 const { t } = useI18n()
-import ArchiveDialog from '../components/ArchiveDialog.vue'
+import ArchiveDialog from '../../../components/ArchiveDialog.vue'
 import { computed, onMounted, reactive, ref } from 'vue'
 import { Document, Download, Plus, Refresh, Search, Upload } from '@element-plus/icons-vue'
-import http, { apiErrorMessage } from '../api/http'
-import { downloadApiFile, importExcel } from '../api/excel'
-import { useAuthStore } from '../stores/auth'
+import http, { apiErrorMessage } from '../../../api/http'
+import { downloadApiFile, importExcel } from '../../../api/excel'
+import { useAuthStore } from '../../../stores/auth'
 
 const auth = useAuthStore()
 const loading = ref(false)
-const rows = ref<any[]>([])
+type CourseRow = NonNullable<Parameters<InstanceType<typeof CourseEditor>['open']>[0]> & {
+  isArchived: boolean
+  prerequisites?: { code: string }[]
+}
+const rows = ref<CourseRow[]>([])
 const total = ref(0)
-const cursors = ref<string[]>([])
-const nextCursor = ref<string>()
-const hasMore = ref(false)
+function editCourse(id: string) {
+  const course = rows.value.find(item => item.id === id)
+  if (course) editor.value?.open(course)
+}
+
 const colleges = ref<any[]>([])
 const categories = ref<any[]>([])
 const courseOptions = ref<any[]>([])
-const dialogVisible = ref(false)
-const editingId = ref('')
+const editor = ref<InstanceType<typeof CourseEditor>>()
 const importing = ref(false)
 const importInput = ref<HTMLInputElement>()
 const archiveDialog = ref<InstanceType<typeof ArchiveDialog>>()
@@ -35,7 +42,7 @@ const query = reactive({
   nature: undefined as string | undefined,
   isEnabled: undefined as boolean | undefined,
 })
-const form = reactive<Record<string, any>>({})
+const { cursors, nextCursor, hasMore, nextPage, previousPage, resetCursor } = useCursorPaging(query, loading, load)
 
 const canManage = computed(() =>
   auth.user?.roles.some((role) =>
@@ -83,34 +90,8 @@ const maintenanceScope = computed(() =>
     ? t('courses.collegeScope', { college: formColleges.value[0]?.name ?? t('courses.collegeFallback') })
     : t('courses.allScope'),
 )
-const prerequisiteOptions = computed(() =>
-  courseOptions.value.filter((item) => item.id !== editingId.value),
-)
-
 function canManageRow(row: any) {
   return row.canManage === true
-}
-
-function resetForm(row?: any) {
-  Object.keys(form).forEach((key) => delete form[key])
-  Object.assign(form, {
-    code: '',
-    name: '',
-    englishName: '',
-    collegeId: auth.user?.roles.includes('CollegeAdmin') ? auth.user.collegeId : undefined,
-    courseCategoryId: categories.value.find((item) => item.isEnabled)?.id,
-    credits: 2,
-    totalHours: 32,
-    lectureHours: 24,
-    practiceHours: 8,
-    nature: isCollegeAdmin.value ? 'MajorRequired' : 'GeneralRequired',
-    assessmentMethod: 'Examination',
-    gradeEvaluationMethod: 'Percentage',
-    description: '',
-    prerequisiteCourseIds: [],
-    isEnabled: true,
-    sortOrder: 0,
-  }, row ?? {})
 }
 
 async function load() {
@@ -121,12 +102,7 @@ async function load() {
       params: {
         cursor: cursors.value.at(-1),
         pageSize: query.pageSize,
-        isArchived: query.isArchived,
-        keyword: query.keyword || undefined,
-        collegeId: query.collegeId,
-        categoryId: query.categoryId,
-        nature: query.nature,
-        isEnabled: query.isEnabled,
+        ...courseFilters(),
       },
     })
     const { data } = response
@@ -139,26 +115,6 @@ async function load() {
   } finally {
     loading.value = false
   }
-}
-
-async function nextPage() {
-  if (!nextCursor.value || loading.value) return
-  cursors.value.push(nextCursor.value)
-  query.page++
-  await load()
-}
-
-async function previousPage() {
-  if (!cursors.value.length || loading.value) return
-  cursors.value.pop()
-  query.page--
-  await load()
-}
-
-function resetCursor() {
-  query.page = 1
-  cursors.value = []
-  nextCursor.value = undefined
 }
 
 async function resetFilters() {
@@ -175,10 +131,10 @@ async function resetFilters() {
   await load()
 }
 
-function exportParams() {
+function courseFilters() {
   return {
     isArchived: query.isArchived,
-      keyword: query.keyword || undefined,
+    keyword: query.keyword || undefined,
     collegeId: query.collegeId,
     categoryId: query.categoryId,
     nature: query.nature,
@@ -207,7 +163,7 @@ async function exportRows(columns: number[], filename: string, format: string) {
     await downloadApiFile(
       '/courses/export',
       t('courses.exportFile'),
-      { params: { ...exportParams(), columns: columns.join(','), format } },
+      { params: { ...courseFilters(), columns: columns.join(','), format } },
       filename,
     )
   } catch (error) {
@@ -247,34 +203,9 @@ async function handleImport(event: Event) {
   }
 }
 
-function openCreate() {
-  editingId.value = ''
-  resetForm()
-  dialogVisible.value = true
-}
-
-function openEdit(row: any) {
-  editingId.value = row.id
-  resetForm(row)
-  dialogVisible.value = true
-}
-
-async function save() {
-  if (!form.code?.trim() || !form.name?.trim() ||
-      !form.collegeId || !form.courseCategoryId) {
-    ElMessage.warning(t('courses.requiredFields'))
-    return
-  }
-  if (form.lectureHours + form.practiceHours > form.totalHours) {
-    ElMessage.warning(t('courses.hoursInvalid'))
-    return
-  }
+async function refreshCourses() {
+  await load()
   try {
-    if (editingId.value) await http.put(`/courses/${editingId.value}`, form)
-    else await http.post('/courses', form)
-    ElMessage.success(editingId.value ? t('courses.updated') : t('courses.created'))
-    dialogVisible.value = false
-    await load()
     courseOptions.value = (await http.get('/courses/options')).data
   } catch (error) {
     ElMessage.error(apiErrorMessage(error))
@@ -320,7 +251,7 @@ onMounted(async () => {
       </div>
       <div class="page-actions">
         <el-button :icon="Download" @click="openExportDialog">{{ t('courses.export') }}</el-button>
-        <el-button v-if="canManage" type="primary" :icon="Plus" @click="openCreate">{{ t('courses.newCourse') }}</el-button>
+        <el-button v-if="canManage" type="primary" :icon="Plus" @click="editor?.open()">{{ t('courses.newCourse') }}</el-button>
       </div>
     </section>
 
@@ -443,7 +374,7 @@ onMounted(async () => {
             <template v-if="canManageRow(row)">
               <el-button link type="warning" @click="archiveDialog?.open('courses', [{ id: row.id }], !row.isArchived)">{{ row.isArchived ? t('courses.restore') : t('courses.archive') }}</el-button>
             <el-button link @click="archiveDialog?.showHistory('courses', row.id)">{{ t('courses.archiveHistory') }}</el-button>
-            <el-button link type="primary" :disabled="row.isArchived" @click="openEdit(row)">{{ t('businessLabels.edit') }}</el-button>
+            <el-button link type="primary" :disabled="row.isArchived" @click="editCourse(row.id)">{{ t('businessLabels.edit') }}</el-button>
               <el-button link type="danger" :disabled="row.isArchived" @click="remove(row)">{{ t('businessLabels.delete') }}</el-button>
             </template>
             <span v-else class="muted-action">{{ t('courses.schoolOnly') }}</span>
@@ -461,89 +392,19 @@ onMounted(async () => {
       </div>
     </section>
 
-    <el-dialog v-model="dialogVisible" :title="t(editingId ? 'courses.editTitle' : 'courses.addTitle')" width="660px">
-      <el-form label-position="top" class="entity-form">
-        <div class="form-grid">
-          <el-form-item :label="t('courses.code')" required><el-input v-model="form.code" :placeholder="t('courses.uniqueCode')" /></el-form-item>
-          <el-form-item :label="t('businessLabels.courseName')" required><el-input v-model="form.name" /></el-form-item>
-        </div>
-        <el-form-item :label="t('courses.englishName')"><el-input v-model="form.englishName" /></el-form-item>
-        <div class="form-grid">
-          <el-form-item :label="t('courses.college')" required>
-            <el-select v-model="form.collegeId">
-              <el-option v-for="item in formColleges" :key="item.id" :label="item.name" :value="item.id" />
-            </el-select>
-          </el-form-item>
-          <el-form-item :label="t('courses.category')" required>
-            <el-select v-model="form.courseCategoryId" filterable>
-              <el-option
-                v-for="item in categories.filter((category) => category.isEnabled)"
-                :key="item.id"
-                :label="item.name"
-                :value="item.id"
-              />
-            </el-select>
-          </el-form-item>
-        </div>
-        <div class="form-grid">
-          <el-form-item :label="t('courses.courseNature')">
-            <el-select v-model="form.nature">
-              <el-option v-for="(label, value) in collegeNatureLabels" :key="value" :label="label" :value="value" />
-            </el-select>
-          </el-form-item>
-          <div class="taxonomy-note">
-            <b>{{ t('courses.twoDimensions') }}</b>
-            <span>{{ t('courses.categoryHint') }}</span>
-          </div>
-        </div>
-        <div class="form-grid three">
-          <el-form-item :label="t('businessLabels.credits')"><el-input-number v-model="form.credits" :min="0.1" :max="99" :step="0.5" /></el-form-item>
-          <el-form-item :label="t('courses.totalHours')"><el-input-number v-model="form.totalHours" :min="1" /></el-form-item>
-          <el-form-item :label="t('courses.assessmentMethod')">
-            <el-select v-model="form.assessmentMethod">
-              <el-option v-for="(label, value) in assessmentLabels" :key="value" :label="label" :value="value" />
-            </el-select>
-          </el-form-item>
-        </div>
-        <div class="form-grid">
-          <el-form-item :label="t('courses.lectureHours')"><el-input-number v-model="form.lectureHours" :min="0" /></el-form-item>
-          <el-form-item :label="t('courses.practiceHours')"><el-input-number v-model="form.practiceHours" :min="0" /></el-form-item>
-        </div>
-        <el-form-item :label="t('courses.gradeMethod')">
-          <el-select v-model="form.gradeEvaluationMethod">
-            <el-option v-for="(label, value) in gradeEvaluationLabels" :key="value" :label="label" :value="value" />
-          </el-select>
-          <span class="field-hint">{{ t('courses.gpaHint') }}</span>
-        </el-form-item>
-        <el-form-item :label="t('courses.prerequisites')">
-          <el-select
-            v-model="form.prerequisiteCourseIds"
-            multiple
-            filterable
-            collapse-tags
-            collapse-tags-tooltip
-            :placeholder="t('courses.selectPrerequisites')"
-          >
-            <el-option
-              v-for="item in prerequisiteOptions"
-              :key="item.id"
-              :label="`${item.code} · ${item.name}`"
-              :value="item.id"
-            />
-          </el-select>
-          <span class="field-hint">{{ t('courses.prerequisitesHint') }}</span>
-        </el-form-item>
-        <el-form-item :label="t('courses.courseDescription')"><el-input v-model="form.description" type="textarea" :rows="3" /></el-form-item>
-        <div class="form-grid compact">
-          <el-form-item :label="t('courses.sortOrder')"><el-input-number v-model="form.sortOrder" :min="0" /></el-form-item>
-          <el-form-item :label="t('businessLabels.status')"><el-switch v-model="form.isEnabled" :active-text="t('businessLabels.enabled')" :inactive-text="t('courses.disabled')" /></el-form-item>
-        </div>
-      </el-form>
-      <template #footer>
-        <el-button @click="dialogVisible = false">{{ t('businessLabels.cancel') }}</el-button>
-        <el-button type="primary" @click="save">{{ t('courses.save') }}</el-button>
-      </template>
-    </el-dialog>
+    <CourseEditor
+      v-if="canManage"
+      ref="editor"
+      :categories="categories"
+      :course-options="courseOptions"
+      :form-colleges="formColleges"
+      :scoped-college-id="scopedCollegeId"
+      :is-college-admin="isCollegeAdmin"
+      :college-nature-labels="collegeNatureLabels"
+      :assessment-labels="assessmentLabels"
+      :grade-evaluation-labels="gradeEvaluationLabels"
+      @saved="refreshCourses"
+    />
   </div>
 <ArchiveDialog ref="archiveDialog" @changed="load()" />
   <CustomExportDialog ref="exportDialog" @export="exportRows" />

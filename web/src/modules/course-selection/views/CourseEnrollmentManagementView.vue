@@ -1,13 +1,13 @@
 <script setup lang="ts">
-import CustomExportDialog from '../components/CustomExportDialog.vue'
+import CustomExportDialog from '../../../components/CustomExportDialog.vue'
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Download, Refresh, Search } from '@element-plus/icons-vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { useRouter } from 'vue-router'
-import http, { apiErrorMessage } from '../api/http'
-import { downloadApiFile } from '../api/excel'
-import { useAuthStore } from '../stores/auth'
+import http, { apiErrorMessage } from '../../../api/http'
+import { downloadApiFile } from '../../../api/excel'
+import { useAuthStore } from '../../../stores/auth'
 
 type ViewMode = 'course' | 'student'
 const auth = useAuthStore()
@@ -47,9 +47,21 @@ function params() { return { ...query, keyword: query.keyword.trim() || undefine
 function updateCollege() { query.majorId = undefined; query.administrativeClassId = undefined; void load(1) }
 function updateMajor() { query.administrativeClassId = undefined; void load(1) }
 function endpoint() { return mode.value === 'student' ? '/course-selections/enrollments/students' : '/course-selections/enrollments' }
+let requestVersion = 0
 async function load(page = query.page) {
-  query.page = page; loading.value = true
-  try { const { data } = await http.get(endpoint(), { params: params() }); rows.value = data.items; total.value = data.total } catch (error) { ElMessage.error(apiErrorMessage(error)) } finally { loading.value = false }
+  const request = ++requestVersion
+  query.page = page
+  loading.value = true
+  try {
+    const { data } = await http.get(endpoint(), { params: params() })
+    if (request !== requestVersion) return
+    rows.value = data.items
+    total.value = data.total
+  } catch (error) {
+    if (request === requestVersion) ElMessage.error(apiErrorMessage(error))
+  } finally {
+    if (request === requestVersion) loading.value = false
+  }
 }
 const exportDialog = ref<InstanceType<typeof CustomExportDialog>>()
 async function openExportDialog() {

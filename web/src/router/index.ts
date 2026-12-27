@@ -144,7 +144,7 @@ const router = createRouter({
         {
           path: 'courses',
           name: 'courses',
-          component: () => import('../views/CoursesView.vue'),
+          component: () => import('../modules/teaching/views/CoursesView.vue'),
         },
         {
           path: 'curriculum',
@@ -338,13 +338,13 @@ const router = createRouter({
         {
           path: 'course-equivalency-rules',
           name: 'course-equivalency-rules',
-          component: () => import('../views/CourseEquivalencyRulesView.vue'),
+          component: () => import('../modules/teaching/views/CourseEquivalencyRulesView.vue'),
           meta: { roles: ['SuperAdmin', 'AcademicAdmin', 'CollegeAdmin'] },
         },
         {
           path: 'course-enrollments',
           name: 'course-enrollments',
-          component: () => import('../views/CourseEnrollmentManagementView.vue'),
+          component: () => import('../modules/course-selection/views/CourseEnrollmentManagementView.vue'),
           meta: { roles: ['SuperAdmin', 'AcademicAdmin', 'CollegeAdmin'] },
         },
         {
