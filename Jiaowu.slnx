@@ -1,4 +1,8 @@
 <Solution>
+  <Folder Name="/packages/CaptchaKit/">
+    <Project Path="packages/CaptchaKit/src/CaptchaKit.Core/CaptchaKit.Core.csproj" />
+    <Project Path="packages/CaptchaKit/src/CaptchaKit.AspNetCore/CaptchaKit.AspNetCore.csproj" />
+  </Folder>
   <Folder Name="/src/">
     <Project Path="src/Jiaowu.Api/Jiaowu.Api.csproj" />
     <Project Path="src/Jiaowu.Plugin.Abstractions/Jiaowu.Plugin.Abstractions.csproj" />
