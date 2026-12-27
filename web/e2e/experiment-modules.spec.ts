@@ -146,3 +146,35 @@ test('student books on desktop and cancels on mobile without duplicate cards', a
   await expect(page.locator('.mobile-session-list button').first()).toBeEnabled()
   expect(actions).toEqual(['POST sessions/slot/book', 'DELETE bookings/booking'])
 })
+
+test('changing the course cancels stale options and management queries', async ({ page }) => {
+  const delayed = Promise.withResolvers<void>()
+  const old = (url: URL) => url.searchParams.get('courseKeyword') === 'old'
+  for (const endpoint of ['options', 'management']) {
+    await page.route('**/api/experiments/' + endpoint + '*', async route => {
+      const url = new URL(route.request().url())
+      if (old(url)) await delayed.promise
+      if (endpoint === 'options') return route.fallback()
+      const name = url.searchParams.get('courseKeyword') ?? '初始课程'
+      await route.fulfill({ json: { total: 1, items: [{ id: name, name, status: 'Draft', code: 'P',
+        courseCode: 'CS', courseName: name, taskNumber: 'A', arrangementMode: 'SelfScheduled',
+        sessions: [], classNames: [], teacherNames: [] }] } })
+    })
+  }
+  await page.goto('/experiments')
+  const list = page.locator('.project-list')
+  await expect(list).toContainText('初始课程')
+  const input = page.getByPlaceholder('课程名称或编码', { exact: true })
+  const paths = ['options', 'management']
+  const started = paths.map(path => page.waitForRequest(req => req.url().includes('/experiments/' + path) && old(new URL(req.url()))))
+  await input.fill('old')
+  await input.press('Enter')
+  await Promise.all(started)
+  const cancelled = paths.map(path => page.waitForEvent('requestfailed', req => req.url().includes('/experiments/' + path) && old(new URL(req.url()))))
+  await input.fill(' 新课程 ')
+  await input.press('Enter')
+  await Promise.all(cancelled)
+  delayed.resolve()
+  await expect(list).toContainText('新课程')
+  await expect(list).not.toContainText('old')
+})

@@ -91,77 +91,9 @@
   color: var(--muted);
   font-size: 12px;
 }
-.experiment-batch-bar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 10px;
-  min-height: 46px;
-  margin: -6px 0 16px;
-  padding: 8px 12px;
-  border: 1px solid #cddce3;
-  background: var(--surface-muted);
-}
-.experiment-batch-bar > span {
-  margin-right: auto;
-  color: #5c7481;
-  font-size: 12px;
-}
 .experiment-pagination {
   justify-content: flex-end;
   margin-top: 4px;
-}
-.project-list {
-  display: grid;
-  gap: 14px;
-  min-height: 160px;
-}
-.project-group {
-  overflow: hidden;
-  border: 1px solid #cddce3;
-  background: #f6fafb;
-}
-.project-group-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  padding: 13px 17px;
-  border-left: 5px solid var(--lab-blue);
-  background: #edf4f6;
-}
-.project-group-head > div:first-child {
-  display: grid;
-  gap: 3px;
-}
-.project-group-head h3 {
-  margin: 0;
-  color: var(--lab-ink);
-  font-size: 15px;
-}
-.project-group-head > div:first-child span {
-  color: #68808d;
-  font:
-    700 10px/1 Consolas,
-    monospace;
-  letter-spacing: 0.06em;
-}
-.project-group-task {
-  display: grid;
-  justify-items: end;
-  gap: 3px;
-  color: #5c7481;
-  font-size: 11px;
-  text-align: right;
-}
-.project-group-task b {
-  color:var(--ink);
-  font-size: 12px;
-}
-.project-group-projects {
-  display: grid;
-  gap: 0;
-  padding: 0;
 }
 .project-card {
   overflow: hidden;

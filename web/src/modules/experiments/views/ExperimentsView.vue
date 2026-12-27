@@ -1,259 +1,35 @@
 <script setup lang="ts">
 import { useI18n } from "vue-i18n";
 const { t } = useI18n();
-import { computed, onMounted, reactive, ref } from "vue";
-import { Calendar, Plus, Refresh, User } from "@element-plus/icons-vue";
-import { ElMessage } from "element-plus";
-import http, { apiErrorMessage } from "../../../api/http";
+import { computed, ref } from "vue";
+import { Calendar, Plus, Refresh } from "@element-plus/icons-vue";
+import ProjectList from "../components/ProjectList.vue";
+import { useProjectQuery } from "../composables/useProjectQuery";
 import { useAuthStore } from "../../../stores/auth";
 import {
   academicTermLabel,
   academicTermOptionClass,
-  defaultAcademicTermId,
 } from "../../../utils/academicTerms";
-import BatchRenameDialog from "../components/BatchRenameDialog.vue";
 import BatchSessionDialog from "../components/BatchSessionDialog.vue";
-import SessionParticipants from "../components/SessionParticipants.vue";
 import ProjectDialog from "../components/ProjectDialog.vue";
-import type { LabProject } from "../types/projects";
 import SessionDialog from "../components/SessionDialog.vue";
-import StudentBookings from "../components/StudentBookings.vue";
-import { useLabSessions } from "../composables/useLabSessions";
-import { useProjectActions } from "../composables/useProjectActions";
-
-const renameDialog = ref<InstanceType<typeof BatchRenameDialog>>();
 const batchSessions = ref<InstanceType<typeof BatchSessionDialog>>();
-const roster = ref<InstanceType<typeof SessionParticipants>>();
 const projectEditor = ref<InstanceType<typeof ProjectDialog>>();
 
 const auth = useAuthStore();
 const isStudent = computed(() => auth.user?.roles.includes("Student") ?? false);
-const loading = ref(false);
-const terms = ref<any[]>([]);
-const termId = ref("");
-const projects = ref<any[]>([]);
-const total = ref(0);
-const page = ref(1);
-const pageSize = ref(20);
-const selectedProjectIds = ref<string[]>([]);
-const options = reactive({
-  tasks: [] as any[],
-  colleges: [] as any[],
-  scheduleEntries: [] as any[],
-  classrooms: [] as any[],
-  teachers: [] as any[],
-  periods: [] as any[],
-  taskTotal: 0,
-  tasksTruncated: false,
-  scheduleEntryTotal: 0,
-  scheduleEntriesTruncated: false,
-});
-const modeFilter = ref("");
-const statusFilter = ref("");
-const offeringCollegeId = ref("");
-const courseKeyword = ref("");
-const classKeyword = ref("");
-const teacherKeyword = ref("");
-const taskKeyword = ref("");
-
+const {
+  loading, terms, termId, projects, projectGroups, total, page, pageSize, selectedProjectIds,
+  options, modeFilter, statusFilter, offeringCollegeId, courseKeyword, classKeyword,
+  teacherKeyword, taskKeyword, load, searchTaskOptions, changePage, changePageSize,
+} = useProjectQuery(isStudent);
 const sessionEditor = ref<InstanceType<typeof SessionDialog>>();
-const { formatSessionTime, cancelSession } = useLabSessions(load);
-const projectGroups = computed(() => {
-  const groups = new Map<string, any>();
-  projects.value.forEach((project) => {
-    const classKey = [...(project.classNames ?? [])].sort().join("|");
-    const key = `${project.academicTermId}-${project.courseCode}-${classKey}`;
-    const group = groups.get(key) ?? {
-      key,
-      termName: project.termName,
-      courseCode: project.courseCode,
-      courseName: project.courseName,
-      classNames: project.classNames,
-      teacherNames: project.teacherNames,
-      taskNumbers: [],
-      projects: [],
-    };
-    if (!group.taskNumbers.includes(project.taskNumber))
-      group.taskNumbers.push(project.taskNumber);
-    group.projects.push(project);
-    groups.set(key, group);
-  });
-  return [...groups.values()];
-});
-const draftSelectedProjectIds = computed(() =>
-  selectedProjectIds.value.filter((id) =>
-    projects.value.some(
-      (project) => project.id === id && project.status === "Draft",
-    ),
-  ),
-);
-const allPageDraftSelected = computed(() => {
-  const ids = projects.value
-    .filter((project) => project.status === "Draft")
-    .map((project) => project.id);
-  return (
-    ids.length > 0 && ids.every((id) => selectedProjectIds.value.includes(id))
-  );
-});
-const experimentClassrooms = computed(() => options.classrooms);
-
-const modeMeta = computed<Record<string, { label: string; note: string }>>(
-  () => ({
-    Centralized: {
-      label: t("experimentsScript.scheduled2"),
-      note: t("experimentsScript.attendAsScheduledNoStudentBookingRequired"),
-    },
-    SelfScheduled: {
-      label: t("experimentsScript.selfBooked"),
-      note: t(
-        "experimentsScript.studentsBookAnOpenSessionForTheRequiredProject",
-      ),
-    },
-  }),
-);
-
-const statusLabels = computed<Record<string, string>>(() => ({
-  Draft: t("experimentsScript.draft"),
-  Published: t("experimentsScript.inProgress"),
-  Closed: t("experimentsScript.closed"),
-}));
-
-function runProjectAction(id: string, action?: (project: LabProject) => void) {
-  const project = batchProject(id);
-  if (project) action?.(project);
-}
-
-function batchProject(projectId: string): LabProject | undefined {
-  return projects.value.find((project) => project.id === projectId);
-}
-
-const { publishProject, closeProject, deleteProject, publishSelectedProjects, deleteSelectedProjects } =
-  useProjectActions(draftSelectedProjectIds, selectedProjectIds, load);
 function instructorsForProject(projectId: string) {
-  return options.teachers.filter(
-    (teacher) =>
-      teacher.teachingTaskId === projectId ||
-      teacher.teachingTaskId === batchProject(projectId)?.teachingTaskId,
+  const taskId = projects.value.find(project => project.id === projectId)?.teachingTaskId;
+  return options.value.teachers.filter(
+    teacher => teacher.teachingTaskId === projectId || teacher.teachingTaskId === taskId,
   );
 }
-
-function togglePageDraftSelection(value: unknown) {
-  const ids = projects.value
-    .filter((project) => project.status === "Draft")
-    .map((project) => project.id);
-  selectedProjectIds.value = Boolean(value)
-    ? [...new Set([...selectedProjectIds.value, ...ids])]
-    : selectedProjectIds.value.filter((id) => !ids.includes(id));
-}
-
-function toggleProjectSelection(projectId: string, value: unknown) {
-  selectedProjectIds.value = Boolean(value)
-    ? [...new Set([...selectedProjectIds.value, projectId])]
-    : selectedProjectIds.value.filter((id) => id !== projectId);
-}
-
-async function loadOptions() {
-  if (isStudent.value) return;
-  try {
-    const { data } = await http.get("/experiments/options", {
-      params: {
-        academicTermId: termId.value || undefined,
-        offeringCollegeId: offeringCollegeId.value || undefined,
-        courseKeyword: courseKeyword.value.trim() || undefined,
-      },
-    });
-    options.tasks = data.tasks;
-    options.taskTotal = data.taskTotal;
-    options.tasksTruncated = data.tasksTruncated;
-    options.colleges = data.colleges;
-    options.scheduleEntries = data.scheduleEntries;
-    options.scheduleEntryTotal = data.scheduleEntryTotal;
-    options.scheduleEntriesTruncated = data.scheduleEntriesTruncated;
-    options.classrooms = data.classrooms;
-    options.teachers = data.teachers;
-    options.periods = data.periods;
-  } catch (error) {
-    options.tasks = [];
-    options.colleges = [];
-    options.classrooms = [];
-    options.teachers = [];
-    options.periods = [];
-    ElMessage.error(apiErrorMessage(error));
-  }
-}
-
-async function load() {
-  loading.value = true;
-  try {
-    if (isStudent.value) {
-      projects.value = (
-        await http.get("/experiments/student", {
-          params: { academicTermId: termId.value || undefined },
-        })
-      ).data;
-      total.value = projects.value.length;
-    } else {
-      const { data } = await http.get("/experiments/management", {
-        params: {
-          academicTermId: termId.value || undefined,
-          arrangementMode: modeFilter.value || undefined,
-          status: statusFilter.value || undefined,
-          offeringCollegeId: offeringCollegeId.value || undefined,
-          courseKeyword: courseKeyword.value.trim() || undefined,
-          classKeyword: classKeyword.value.trim() || undefined,
-          teacherKeyword: teacherKeyword.value.trim() || undefined,
-          taskKeyword: taskKeyword.value.trim() || undefined,
-          page: page.value,
-          pageSize: pageSize.value,
-        },
-      });
-      projects.value = data.items;
-      total.value = data.total;
-    }
-  } catch (error) {
-    projects.value = [];
-    total.value = 0;
-    ElMessage.error(apiErrorMessage(error));
-  } finally {
-    loading.value = false;
-  }
-}
-
-async function changeTerm() {
-  page.value = 1;
-  selectedProjectIds.value = [];
-  await loadOptions();
-  await load();
-}
-
-async function searchTaskOptions() {
-  page.value = 1;
-  selectedProjectIds.value = [];
-  await loadOptions();
-  await load();
-}
-
-async function changePage(nextPage: number) {
-  page.value = nextPage;
-  selectedProjectIds.value = [];
-  await load();
-}
-
-async function changePageSize(size: number) {
-  pageSize.value = size;
-  await changePage(1);
-}
-
-onMounted(async () => {
-  try {
-    terms.value = (await http.get("/base-data/terms")).data;
-    termId.value = defaultAcademicTermId(terms.value) ?? "";
-  } catch (error) {
-    ElMessage.error(apiErrorMessage(error));
-  }
-  await loadOptions();
-  await load();
-});
 </script>
 
 <template>
@@ -340,7 +116,7 @@ onMounted(async () => {
         v-model="termId"
         clearable
         :placeholder="t('businessLabels.allTerms')"
-        @change="changeTerm"
+        @change="searchTaskOptions"
       >
         <el-option
           v-for="term in terms"
@@ -397,7 +173,7 @@ onMounted(async () => {
           v-model="modeFilter"
           clearable
           :placeholder="t('experimentsTemplate.allArrangementModes')"
-          @change="load"
+          @change="changePage(1)"
         >
           <el-option
             :label="t('experimentsTemplate.scheduled')"
@@ -412,7 +188,7 @@ onMounted(async () => {
           v-model="statusFilter"
           clearable
           :placeholder="t('businessLabels.allStatus')"
-          @change="load"
+          @change="changePage(1)"
         >
           <el-option :label="t('businessLabels.draft')" value="Draft" />
           <el-option
@@ -432,314 +208,18 @@ onMounted(async () => {
       }}</span>
     </section>
 
-    <section v-if="!isStudent" class="experiment-batch-bar">
-      <el-checkbox
-        :model-value="allPageDraftSelected"
-        :indeterminate="
-          !!draftSelectedProjectIds.length && !allPageDraftSelected
-        "
-        @change="togglePageDraftSelection"
-      >
-        {{ t("experimentsTemplate.selectAllDraftsOnThisPage") }}
-      </el-checkbox>
-      <span>{{
-        t("experimentsDynamic.selectedDrafts", {
-          count: draftSelectedProjectIds.length,
-        })
-      }}</span>
-      <el-button
-        size="small"
-        :disabled="!draftSelectedProjectIds.length"
-        @click="renameDialog?.open(projects, draftSelectedProjectIds)"
-        >{{ t("experimentsTemplate.renameInBulk") }}</el-button
-      >
-      <el-button
-        size="small"
-        type="primary"
-        :disabled="!draftSelectedProjectIds.length"
-        @click="publishSelectedProjects"
-        >{{ t("experimentsTemplate.publishInBulk") }}</el-button
-      >
-      <el-button
-        size="small"
-        type="danger"
-        plain
-        :disabled="!draftSelectedProjectIds.length"
-        @click="deleteSelectedProjects"
-        >{{ t("experimentsTemplate.deleteInBulk") }}</el-button
-      >
-    </section>
-
-    <section v-loading="loading" class="project-list">
-      <section
-        v-for="group in projectGroups"
-        :key="group.key"
-        class="project-group"
-      >
-        <header class="project-group-head">
-          <div>
-            <span>{{ group.termName }}</span>
-            <h3>{{ group.courseCode }} · {{ group.courseName }}</h3>
-          </div>
-          <div class="project-group-task">
-            <b>{{ group.taskNumbers.join("、") }}</b>
-            <span>{{
-              group.classNames?.join("、") || t("experimentsDynamic.students")
-            }}</span>
-          </div>
-        </header>
-        <div class="project-group-projects">
-          <el-table
-            v-if="!isStudent"
-            :data="group.projects"
-            class="project-table"
-            size="small"
-          >
-            <el-table-column width="46" align="center">
-              <template #default="{ row }">
-                <el-checkbox
-                  v-if="row.status === 'Draft'"
-                  :model-value="selectedProjectIds.includes(row.id)"
-                  @change="toggleProjectSelection(row.id, $event)"
-                  :aria-label="t('experimentsTemplate.selectLabProjects')"
-                />
-              </template>
-            </el-table-column>
-            <el-table-column
-              :label="t('batchBusiness.labProject')"
-              min-width="220"
-            >
-              <template #default="{ row }">
-                <div class="table-project-name">
-                  <b>{{ row.code }} · {{ row.name }}</b>
-                  <small v-if="row.description">{{ row.description }}</small>
-                </div>
-              </template>
-            </el-table-column>
-            <el-table-column
-              :label="t('experimentsTemplate.labClassesSessions')"
-              min-width="280"
-            >
-              <template #default="{ row }">
-                <div
-                  v-if="
-                    row.arrangementMode === 'Centralized' && row.scheduleEntry
-                  "
-                  class="table-schedule"
-                >
-                  <b>{{
-                    t("experimentsDynamic.schedule", {
-                      week:
-                        row.scheduleEntry.projectWeek ??
-                        `${row.scheduleEntry.startWeek}–${row.scheduleEntry.endWeek}`,
-                      day: row.scheduleEntry.dayOfWeek,
-                      start: row.scheduleEntry.startPeriod,
-                      end:
-                        row.scheduleEntry.startPeriod +
-                        row.scheduleEntry.periodCount -
-                        1,
-                    })
-                  }}</b>
-                  <small
-                    >{{ row.scheduleEntry.campusName }} ·
-                    {{ row.scheduleEntry.buildingName }}
-                    {{ row.scheduleEntry.classroomName }}</small
-                  >
-                </div>
-                <div v-else-if="row.sessions.length" class="table-schedule">
-                  <b>{{
-                    t("experimentsDynamic.openSessions", {
-                      count: row.sessions.length,
-                    })
-                  }}</b>
-                  <small>{{
-                    row.sessions
-                      .map((session: any) => formatSessionTime(session))
-                      .join("；")
-                  }}</small>
-                  <el-popover placement="bottom" :width="520" trigger="click">
-                    <template #reference
-                      ><el-button size="small" text :icon="User">{{
-                        t("experimentsTemplate.viewSessionsAndParticipants")
-                      }}</el-button></template
-                    >
-                    <div class="student-session-menu">
-                      <div
-                        v-for="session in row.sessions"
-                        :key="session.id"
-                        class="student-session-option"
-                      >
-                        <div>
-                          <b>{{ formatSessionTime(session) }}</b
-                          ><span>{{
-                            t("experimentsDynamic.instructor", {
-                              campus: session.campusName,
-                              building: session.buildingName,
-                              room: session.classroomName,
-                              teachers:
-                                session.instructorNames?.join("、") ||
-                                t("experimentsDynamic.unassigned"),
-                            })
-                          }}</span>
-                        </div>
-                        <el-button
-                          v-if="session.canManage"
-                          size="small"
-                          text
-                          @click="roster?.open({ arrangementMode: row.arrangementMode }, session)"
-                          >{{ t("experimentsTemplate.bookingList") }}</el-button
-                        >
-                        <el-button
-                          v-if="
-                            session.canManage && session.status !== 'Cancelled'
-                          "
-                          size="small"
-                          text
-                          type="danger"
-                          :disabled="row.teachingTaskStatus !== 'Published'"
-                          @click="cancelSession(row.status, session)"
-                          >{{
-                            row.status === "Draft"
-                              ? t("baseData.delete")
-                              : t("classroomReservation.cancel")
-                          }}</el-button
-                        >
-                      </div>
-                    </div>
-                  </el-popover>
-                </div>
-                <span v-else class="table-muted">{{
-                  t("experimentsTemplate.notScheduled")
-                }}</span>
-              </template>
-            </el-table-column>
-            <el-table-column
-              :label="t('experimentsTemplate.mode')"
-              width="100"
-              align="center"
-            >
-              <template #default="{ row }"
-                ><el-tag
-                  :type="
-                    row.arrangementMode === 'Centralized'
-                      ? 'primary'
-                      : 'success'
-                  "
-                  effect="plain"
-                  >{{ modeMeta[row.arrangementMode].label }}</el-tag
-                ></template
-              >
-            </el-table-column>
-            <el-table-column
-              :label="t('businessLabels.status')"
-              width="88"
-              align="center"
-            >
-              <template #default="{ row }"
-                ><el-tag
-                  :type="
-                    row.status === 'Published'
-                      ? 'success'
-                      : row.status === 'Closed'
-                        ? 'info'
-                        : 'warning'
-                  "
-                  >{{ statusLabels[row.status] }}</el-tag
-                ></template
-              >
-            </el-table-column>
-            <el-table-column
-              :label="t('businessLabels.actions')"
-              width="244"
-              fixed="right"
-              align="right"
-            >
-              <template #default="{ row }">
-                <template v-if="row.status === 'Draft'">
-                  <el-button
-                    size="small"
-                    text
-                    :disabled="row.teachingTaskStatus !== 'Published'"
-                    @click="runProjectAction(row.id, projectEditor?.openEditProject)"
-                    >{{ t("businessLabels.edit") }}</el-button
-                  >
-                  <el-button
-                    size="small"
-                    text
-                    type="danger"
-                    :disabled="row.teachingTaskStatus !== 'Published'"
-                    @click="runProjectAction(row.id, deleteProject)"
-                    >{{ t("businessLabels.delete") }}</el-button
-                  >
-                  <el-button
-                    size="small"
-                    type="primary"
-                    :disabled="
-                      row.teachingTaskStatus !== 'Published' ||
-                      (row.arrangementMode === 'Centralized'
-                        ? !row.scheduleEntry
-                        : !row.sessions.some(
-                            (item: any) => item.status !== 'Cancelled',
-                          ))
-                    "
-                    @click="runProjectAction(row.id, publishProject)"
-                    >{{ t("businessLabels.publish") }}</el-button
-                  >
-                </template>
-                <template v-else-if="row.status === 'Published'">
-                  <el-button
-                    size="small"
-                    text
-                    :disabled="row.teachingTaskStatus !== 'Published'"
-                    @click="runProjectAction(row.id, projectEditor?.openCorrectPublishedProject)"
-                    >{{ t("experimentsTemplate.correctContent") }}</el-button
-                  >
-                  <el-button
-                    size="small"
-                    text
-                    :disabled="row.teachingTaskStatus !== 'Published'"
-                    @click="runProjectAction(row.id, closeProject)"
-                    >{{ t("experimentsTemplate.closeProject") }}</el-button
-                  >
-                </template>
-                <el-button
-                  v-if="
-                    row.status !== 'Closed' &&
-                    row.arrangementMode === 'SelfScheduled'
-                  "
-                  size="small"
-                  text
-                  type="primary"
-                  @click="sessionEditor?.openSession(row.id)"
-                  >{{ t("experimentsTemplate.scheduleSessions") }}</el-button
-                >
-              </template>
-            </el-table-column>
-          </el-table>
-          <StudentBookings
-            v-else
-            :projects="group.projects"
-            :mode-meta="modeMeta"
-            :status-labels="statusLabels"
-            :format-session-time="formatSessionTime"
-            :reload="load"
-          />
-        </div>
-      </section>
-
-      <el-empty
-        v-if="!loading && !projects.length"
-        :description="
-          isStudent
-            ? t('experimentsDynamic.noPublished')
-            : t('experimentsDynamic.noMatches')
-        "
-      >
-        <el-button v-if="!isStudent" type="primary" @click="projectEditor?.openCreateProject()">
-          {{ t("experimentsTemplate.createYourFirstLabProject") }}
-        </el-button>
-      </el-empty>
-    </section>
+    <ProjectList
+      v-model="selectedProjectIds"
+      :projects="projects"
+      :project-groups="projectGroups"
+      :is-student="isStudent"
+      :loading="loading"
+      :load="load"
+      @create="projectEditor?.openCreateProject()"
+      @edit="projectEditor?.openEditProject($event)"
+      @correct="projectEditor?.openCorrectPublishedProject($event)"
+      @schedule="sessionEditor?.openSession($event)"
+    />
 
     <el-pagination
       v-if="!isStudent && total > pageSize"
@@ -763,13 +243,11 @@ onMounted(async () => {
       @saved="load"
     />
 
-    <BatchRenameDialog ref="renameDialog" @saved="load" />
-
     <SessionDialog
       ref="sessionEditor"
       :projects="projects"
       :periods="options.periods"
-      :experiment-classrooms="experimentClassrooms"
+      :experiment-classrooms="options.classrooms"
       :instructors-for-project="instructorsForProject"
       @saved="load"
     />
@@ -778,13 +256,11 @@ onMounted(async () => {
       ref="batchSessions"
       :projects="projects"
       :periods="options.periods"
-      :experiment-classrooms="experimentClassrooms"
+      :experiment-classrooms="options.classrooms"
       :instructors-for-project="instructorsForProject"
       @saved="load"
     />
-    <SessionParticipants ref="roster" :format-session-time="formatSessionTime" />
   </div>
 </template>
 
 <style scoped src="./experiments.css"></style>
-<style scoped src="../projectTable.css"></style>
