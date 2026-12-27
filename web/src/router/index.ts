@@ -228,7 +228,7 @@ const router = createRouter({
         {
           path: 'free-classrooms',
           name: 'free-classrooms',
-          component: () => import('../views/FreeClassroomsView.vue'),
+          component: () => import('../modules/classrooms/views/FreeClassroomsView.vue'),
           meta: { roles: ['Student'] },
         },
         {
@@ -240,7 +240,7 @@ const router = createRouter({
         {
           path: 'classroom-reservations',
           name: 'classroom-reservations',
-          component: () => import('../views/ClassroomReservationsView.vue'),
+          component: () => import('../modules/classrooms/views/ClassroomReservationsView.vue'),
           meta: { pluginId: 'mingxu.campus-services' },
         },
         {

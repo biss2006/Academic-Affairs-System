@@ -1,97 +1,15 @@
 <script setup lang="ts">
-import { getDisplayLocale } from '../i18n'
+import { getDisplayLocale } from '../../../i18n'
 import { useI18n } from 'vue-i18n'
 const { t } = useI18n()
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import http, { apiErrorMessage } from '../api/http'
-import { useAuthStore } from '../stores/auth'
+import http, { apiErrorMessage } from '../../../api/http'
+import { useAuthStore } from '../../../stores/auth'
 
-interface TermOption {
-  id: string
-  name: string
-  startDate: string
-  endDate: string
-  isCurrent: boolean
-  hasPublishedTimetable: boolean
-}
-
-interface CampusOption {
-  id: string
-  code: string
-  name: string
-}
-
-interface BuildingOption {
-  id: string
-  code: string
-  name: string
-  campusId: string
-}
-
-interface ClassroomOption {
-  id: string
-  code: string
-  name: string
-  buildingId: string
-  capacity: number
-  roomType: string
-}
-
-interface AvailableClassroom extends ClassroomOption {
-  buildingName: string
-  campusId: string
-  campusName: string
-}
-
-interface TimeSlot {
-  periodNumber: number
-  name: string
-  startTime: string
-  endTime: string
-}
-
-interface Applicant {
-  id: string
-  displayName: string
-  collegeId: string
-  collegeName: string
-}
-
-interface Reservation {
-  id: string
-  applicantUserId: string
-  applicantName: string
-  applicantCollegeId: string
-  applicantCollegeName: string
-  academicTermId: string
-  academicTermName: string
-  classroomId: string
-  classroomCode: string
-  classroomName: string
-  buildingName: string
-  campusName: string
-  reservationDate: string
-  startPeriod: number
-  periodCount: number
-  attendeeCount: number
-  purpose: string
-  contactPhone: string
-  notes?: string
-  status: 'Submitted' | 'Approved' | 'Rejected' | 'Cancelled'
-  reviewComment?: string
-  reviewedAt?: string
-  cancelledAt?: string
-  createdAt: string
-}
-
-interface PagedResponse {
-  items: Reservation[]
-  total: number
-  page: number
-  pageSize: number
-}
+import type { PagedResponse, Reservation } from '../types/reservations'
+import { useReservationAvailability } from '../composables/useReservationAvailability'
 
 const auth = useAuthStore()
 const isCollegeAdmin = computed(() =>
@@ -99,18 +17,16 @@ const isCollegeAdmin = computed(() =>
 )
 const route = useRoute()
 const activeTab = ref<'mine' | 'review'>(route.query.tab === 'review' && isCollegeAdmin.value ? 'review' : 'mine')
-const loading = ref(false)
+const mineLoading = ref(false)
+const reviewLoading = ref(false)
+let mineRequest = 0
+let reviewRequest = 0
 const submitting = ref(false)
-const availabilityLoading = ref(false)
-const applicant = ref<Applicant | null>(null)
-const applicantProblem = ref('')
-const terms = ref<TermOption[]>([])
-const campuses = ref<CampusOption[]>([])
-const buildings = ref<BuildingOption[]>([])
-const classrooms = ref<ClassroomOption[]>([])
-const timeSlots = ref<TimeSlot[]>([])
-const availableRooms = ref<AvailableClassroom[]>([])
-const availabilityChecked = ref(false)
+const {
+  availabilityLoading, optionsLoading, applicant, applicantProblem, terms, campuses, timeSlots,
+  availableRooms, availabilityChecked, form, filteredBuildings, availablePeriodCounts,
+  invalidateAvailability, loadOptions, changeCampus, isDateDisabled, queryAvailability, roomLabel,
+} = useReservationAvailability()
 const mine = ref<Reservation[]>([])
 const mineTotal = ref(0)
 const minePage = ref(1)
@@ -119,38 +35,6 @@ const reviewTotal = ref(0)
 const reviewPage = ref(1)
 const pageSize = 12
 const reviewStatus = ref<Reservation['status'] | ''>('Submitted')
-
-const form = reactive({
-  academicTermId: '',
-  reservationDate: '',
-  campusId: '',
-  buildingId: '',
-  classroomId: '',
-  startPeriod: 1,
-  periodCount: 2,
-  attendeeCount: 1,
-  purpose: '',
-  contactPhone: '',
-  notes: '',
-})
-
-const selectedTerm = computed(() =>
-  terms.value.find((term) => term.id === form.academicTermId),
-)
-const filteredBuildings = computed(() =>
-  buildings.value.filter((building) =>
-    !form.campusId || building.campusId === form.campusId,
-  ),
-)
-const availablePeriodCounts = computed(() => {
-  const enabled = new Set(timeSlots.value.map((slot) => slot.periodNumber))
-  const counts: number[] = []
-  for (let count = 1; count <= 6; count += 1) {
-    if (!enabled.has(form.startPeriod + count - 1)) break
-    counts.push(count)
-  }
-  return counts
-})
 
 const statusMeta = computed<Record<Reservation['status'], { label: string; type: 'warning' | 'success' | 'danger' | 'info' }>>(() => ({
   Submitted: { label: t('classroomReservation.submitted'), type: 'warning' },
@@ -164,119 +48,8 @@ function statusInfo(status: unknown) {
     ?? { label: t('classroomReservation.unknown'), type: 'info' as const }
 }
 
-function todayText() {
-  const formatter = new Intl.DateTimeFormat('en-CA', {
-    timeZone: 'Asia/Shanghai',
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  })
-  return formatter.format(new Date())
-}
-
-function initialReservationDate(term?: TermOption) {
-  const today = todayText()
-  if (!term) return today
-  if (today < term.startDate) return term.startDate
-  if (today > term.endDate) return ''
-  return today
-}
-
-function invalidateAvailability() {
-  availabilityChecked.value = false
-  availableRooms.value = []
-  form.classroomId = ''
-}
-
-async function loadOptions(termId?: string) {
-  const { data } = await http.get('/classroom-reservations/options', {
-    params: termId ? { academicTermId: termId } : {},
-  })
-  applicant.value = data.applicant
-  applicantProblem.value = data.applicantProblem ?? ''
-  terms.value = data.terms
-  campuses.value = data.campuses
-  buildings.value = data.buildings
-  classrooms.value = data.classrooms
-  timeSlots.value = data.timeSlots
-  const nextTermId = termId || data.selectedTermId || ''
-  form.academicTermId = nextTermId
-  if (!timeSlots.value.some((slot) => slot.periodNumber === form.startPeriod)) {
-    form.startPeriod = timeSlots.value[0]?.periodNumber ?? 1
-  }
-  if (!availablePeriodCounts.value.includes(form.periodCount)) {
-    form.periodCount = availablePeriodCounts.value[0] ?? 1
-  }
-  if (!form.reservationDate ||
-      form.reservationDate < (selectedTerm.value?.startDate ?? '') ||
-      form.reservationDate > (selectedTerm.value?.endDate ?? '9999-12-31')) {
-    form.reservationDate = initialReservationDate(selectedTerm.value)
-  }
-  invalidateAvailability()
-}
-
-async function changeTerm(termId: string) {
-  try {
-    await loadOptions(termId)
-  } catch (error) {
-    ElMessage.error(apiErrorMessage(error))
-  }
-}
-
-function changeCampus() {
-  if (form.buildingId &&
-      !filteredBuildings.value.some((building) => building.id === form.buildingId)) {
-    form.buildingId = ''
-  }
-  invalidateAvailability()
-}
-
-function isDateDisabled(value: Date) {
-  const term = selectedTerm.value
-  if (!term) return true
-  const date = [
-    value.getFullYear(),
-    String(value.getMonth() + 1).padStart(2, '0'),
-    String(value.getDate()).padStart(2, '0'),
-  ].join('-')
-  return date < todayText() || date < term.startDate || date > term.endDate
-}
-
-async function queryAvailability() {
-  if (!form.academicTermId || !form.reservationDate) {
-    ElMessage.warning(t('classroomReservation.selectTermDate'))
-    return
-  }
-  availabilityLoading.value = true
-  try {
-    const { data } = await http.get('/classroom-reservations/availability', {
-      params: {
-        academicTermId: form.academicTermId,
-        reservationDate: form.reservationDate,
-        startPeriod: form.startPeriod,
-        periodCount: form.periodCount,
-        campusId: form.campusId || undefined,
-        buildingId: form.buildingId || undefined,
-        attendeeCount: form.attendeeCount,
-      },
-    })
-    availableRooms.value = data.items
-    availabilityChecked.value = true
-    if (!availableRooms.value.some((room) => room.id === form.classroomId)) {
-      form.classroomId = ''
-    }
-    if (availableRooms.value.length === 0) {
-      ElMessage.warning(t('classroomReservation.noRooms'))
-    }
-  } catch (error) {
-    availabilityChecked.value = false
-    ElMessage.error(apiErrorMessage(error))
-  } finally {
-    availabilityLoading.value = false
-  }
-}
-
 async function submitReservation() {
+  if (submitting.value || availabilityLoading.value || optionsLoading.value) return
   if (!applicant.value) {
     ElMessage.error(applicantProblem.value || t('classroomReservation.noCollege'))
     return
@@ -317,23 +90,26 @@ async function submitReservation() {
 }
 
 async function loadMine() {
-  loading.value = true
+  const request = ++mineRequest
+  mineLoading.value = true
   try {
     const { data } = await http.get<PagedResponse>('/classroom-reservations/mine', {
       params: { page: minePage.value, pageSize },
     })
+    if (request !== mineRequest) return
     mine.value = data.items
     mineTotal.value = data.total
   } catch (error) {
-    ElMessage.error(apiErrorMessage(error))
+    if (request === mineRequest) ElMessage.error(apiErrorMessage(error))
   } finally {
-    loading.value = false
+    if (request === mineRequest) mineLoading.value = false
   }
 }
 
 async function loadReview() {
   if (!isCollegeAdmin.value) return
-  loading.value = true
+  const request = ++reviewRequest
+  reviewLoading.value = true
   try {
     const { data } = await http.get<PagedResponse>('/classroom-reservations/review', {
       params: {
@@ -342,12 +118,13 @@ async function loadReview() {
         pageSize,
       },
     })
+    if (request !== reviewRequest) return
     reviewItems.value = data.items
     reviewTotal.value = data.total
   } catch (error) {
-    ElMessage.error(apiErrorMessage(error))
+    if (request === reviewRequest) ElMessage.error(apiErrorMessage(error))
   } finally {
-    loading.value = false
+    if (request === reviewRequest) reviewLoading.value = false
   }
 }
 
@@ -422,10 +199,6 @@ function periodText(item: Reservation | Record<string, any>) {
     : t('classroomReservation.periodRange', { start: item.startPeriod, end })
 }
 
-function roomLabel(room: AvailableClassroom) {
-  return t('classroomReservation.roomLabel', { campus: room.campusName, building: room.buildingName, room: room.name, capacity: room.capacity })
-}
-
 function formatDateTime(value?: string) {
   return value ? new Date(value).toLocaleString(getDisplayLocale(), { hour12: false }) : '—'
 }
@@ -478,7 +251,7 @@ onMounted(async () => {
             <el-select
               v-model="form.academicTermId"
               :placeholder="t('classroomReservation.selectTerm')"
-              @change="changeTerm"
+              @change="loadOptions"
             >
               <el-option
                 v-for="term in terms"
@@ -576,6 +349,7 @@ onMounted(async () => {
               </el-select>
               <el-button
                 :loading="availabilityLoading"
+                :disabled="optionsLoading"
                 type="primary"
                 plain
                 @click="queryAvailability"
@@ -619,6 +393,7 @@ onMounted(async () => {
             type="primary"
             size="large"
             :loading="submitting"
+            :disabled="availabilityLoading || optionsLoading"
             @click="submitReservation"
           >
             {{ t('classroomReservation.submit') }}
@@ -630,7 +405,7 @@ onMounted(async () => {
     <el-card class="records-card" shadow="never">
       <el-tabs v-model="activeTab" @tab-change="changeTab">
         <el-tab-pane :label="t('classroomReservation.mine')" name="mine">
-          <div v-loading="loading">
+          <div v-loading="mineLoading">
             <el-table :data="mine" class="desktop-table">
               <el-table-column :label="t('classroomReservation.datePeriods')" min-width="150">
                 <template #default="{ row }">
@@ -724,7 +499,7 @@ onMounted(async () => {
               <el-option :label="t('businessLabels.allStatus')" value="" />
             </el-select>
           </div>
-          <div v-loading="loading">
+          <div v-loading="reviewLoading">
             <el-table :data="reviewItems" class="desktop-table">
               <el-table-column :label="t('classroomReservation.applicant')" min-width="140">
                 <template #default="{ row }">

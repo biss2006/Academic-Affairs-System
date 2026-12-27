@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Location, Refresh, Search } from '@element-plus/icons-vue'
-import http, { apiErrorMessage } from '../api/http'
-import { academicTermLabel, academicTermOptionClass } from '../utils/academicTerms'
+import http, { apiErrorMessage } from '../../../api/http'
+import { academicTermLabel, academicTermOptionClass } from '../../../utils/academicTerms'
 
 interface TermOption {
   id: string
@@ -115,11 +115,25 @@ function onCampusChanged() {
   }
 }
 
+let optionsRequest = 0
+let searchRequest = 0
+const optionsLoading = ref(false)
+
+watch(form, () => {
+  searchRequest++
+  classrooms.value = []
+  searched.value = false
+  loading.value = false
+}, { flush: 'sync' })
+
 async function loadOptions(academicTermId?: string) {
+  const request = ++optionsRequest
+  optionsLoading.value = true
   try {
     const { data } = await http.get('/timetables/free-classrooms/options', {
       params: academicTermId ? { academicTermId } : undefined,
     })
+    if (request !== optionsRequest) return
     terms.value = data.terms
     campuses.value = data.campuses
     buildings.value = data.buildings
@@ -136,14 +150,14 @@ async function loadOptions(academicTermId?: string) {
       form.startPeriod = availableStartPeriods.value[0]?.periodNumber ?? 1
     }
   } catch (error) {
-    ElMessage.error(apiErrorMessage(error))
+    if (request === optionsRequest) ElMessage.error(apiErrorMessage(error))
+  } finally {
+    if (request === optionsRequest) optionsLoading.value = false
   }
 }
 
 async function onTermChanged() {
   form.week = calculateCurrentWeek(selectedTerm.value)
-  classrooms.value = []
-  searched.value = false
   await loadOptions(form.academicTermId)
 }
 
@@ -152,6 +166,7 @@ async function searchRooms() {
     ElMessage.warning(t('freeClassrooms.selectTermMessage'))
     return
   }
+  const request = ++searchRequest
   loading.value = true
   try {
     const { data } = await http.get('/timetables/free-classrooms', {
@@ -166,15 +181,17 @@ async function searchRooms() {
         minimumCapacity: form.minimumCapacity,
       },
     })
+    if (request !== searchRequest) return
     classrooms.value = data.items
     resultPage.value = 1
     searched.value = true
   } catch (error) {
+    if (request !== searchRequest) return
     classrooms.value = []
     searched.value = false
     ElMessage.error(apiErrorMessage(error))
   } finally {
-    loading.value = false
+    if (request === searchRequest) loading.value = false
   }
 }
 
@@ -268,7 +285,7 @@ onMounted(async () => {
           />
         </el-form-item>
         <div class="query-action">
-          <el-button type="primary" :icon="Search" :loading="loading" @click="searchRooms">
+          <el-button type="primary" :icon="Search" :disabled="optionsLoading" :loading="loading" @click="searchRooms">
             {{ t('freeClassrooms.search') }}
           </el-button>
         </div>
