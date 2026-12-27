@@ -390,7 +390,7 @@ const router = createRouter({
         {
           path: 'other-exams',
           name: 'other-exams',
-          component: () => import('../views/OtherExamsView.vue'),
+          component: () => import('../modules/examinations/views/OtherExamsView.vue'),
           meta: { roles: ['SuperAdmin', 'AcademicAdmin', 'Student'], pluginId: 'mingxu.examinations' },
         },
         {
@@ -408,13 +408,13 @@ const router = createRouter({
         {
           path: 'exams',
           name: 'exams',
-          component: () => import('../views/ExamsView.vue'),
+          component: () => import('../modules/examinations/views/ExamsView.vue'),
           meta: { roles: ['SuperAdmin', 'AcademicAdmin', 'Teacher', 'Student'], pluginId: 'mingxu.examinations' },
         },
         {
           path: 'makeup-exams',
           name: 'makeup-exams',
-          component: () => import('../views/MakeupExamsView.vue'),
+          component: () => import('../modules/examinations/views/MakeupExamsView.vue'),
           meta: { roles: ['SuperAdmin', 'AcademicAdmin', 'Teacher', 'Student'], pluginId: 'mingxu.examinations' },
         },
         {
