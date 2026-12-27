@@ -2,7 +2,7 @@
 import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Refresh, Search } from '@element-plus/icons-vue'
-import http, { apiErrorMessage } from '../api/http'
+import http, { apiErrorMessage } from '../../../api/http'
 
 const loading = ref(false)
 const payload = ref<any>({ student: null, plan: null })

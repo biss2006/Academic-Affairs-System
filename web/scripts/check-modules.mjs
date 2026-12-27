@@ -3,7 +3,7 @@ import { posix } from 'node:path'
 import { parse } from '@vue/compiler-sfc'
 import ts from 'typescript'
 
-function checkReference(file, specifier, lazy) {
+function checkReference(file, specifier, lazy, typeOnly) {
   const path = specifier.replaceAll('\\', '/').split(/[?#]/, 1)[0]
   let target
   if (path.startsWith('.')) target = posix.join('/src', posix.dirname(file), path)
@@ -16,6 +16,10 @@ function checkReference(file, specifier, lazy) {
   if (source[0] === 'modules' && directory === 'views') return 'module imports a legacy page'
   if (directory !== 'modules') return
   if (source[0] === 'modules' && source[1] === module) {
+    if (['api', 'types'].includes(source[2]) && ['components', 'composables'].includes(layer)) {
+      if (source[2] === 'types' && layer === 'composables' && typeOnly) return
+      return 'module data layer depends on UI or runtime composables'
+    }
     if (layer === 'views' && target.toLowerCase().endsWith('.vue')) return 'module views are router entry points'
     return
   }
@@ -25,8 +29,8 @@ function checkReference(file, specifier, lazy) {
 
 export function checkSource(file, source) {
   const errors = []
-  function check(specifier, line, lazy = false) {
-    const reason = checkReference(file, specifier, lazy)
+  function check(specifier, line, lazy = false, typeOnly = false) {
+    const reason = checkReference(file, specifier, lazy, typeOnly)
     if (reason) errors.push(`${file}:${line}: ${reason} (${specifier})`)
   }
 
@@ -43,7 +47,10 @@ export function checkSource(file, source) {
         if (lazy || (ts.isIdentifier(node.expression) && node.expression.text === 'require')) literal = node.arguments[0]
       }
       if (literal && ts.isStringLiteralLike(literal)) {
-        check(literal.text, startLine + tree.getLineAndCharacterOfPosition(literal.getStart(tree)).line, lazy)
+        const typeOnly = ts.isImportTypeNode(node)
+          || (ts.isImportDeclaration(node) && node.importClause?.isTypeOnly)
+          || (ts.isExportDeclaration(node) && node.isTypeOnly)
+        check(literal.text, startLine + tree.getLineAndCharacterOfPosition(literal.getStart(tree)).line, lazy, typeOnly)
       }
       ts.forEachChild(node, visit)
     }

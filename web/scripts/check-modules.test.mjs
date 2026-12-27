@@ -43,3 +43,10 @@ test('even local components and composables cannot import a page', () => {
     assert.match(checkSource('modules/personnel/' + file, source)[0], /router entry points/)
   }
 })
+
+test('data access is independent of UI and type-only contracts remain usable', () => {
+  assert.deepEqual(checkSource('modules/teaching/api/tasks.ts', "import type { Task } from '../types/tasks'"), [])
+  assert.equal(checkSource('modules/teaching/api/tasks.ts', "import '../components/Picker.vue'").length, 1)
+  assert.deepEqual(checkSource('modules/grades/types/actions.ts', "import type { useReview } from '../composables/useReview'"), [])
+  assert.equal(checkSource('modules/teaching/types/task.ts', "import '../composables/useTasks'").length, 1)
+})

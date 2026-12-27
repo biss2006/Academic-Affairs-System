@@ -149,19 +149,19 @@ const router = createRouter({
         {
           path: 'curriculum',
           name: 'curriculum',
-          component: () => import('../views/CurriculumView.vue'),
+          component: () => import('../modules/teaching/views/CurriculumView.vue'),
           meta: { roles: ['SuperAdmin', 'AcademicAdmin', 'CollegeAdmin'] },
         },
         {
           path: 'my-curriculum',
           name: 'my-curriculum',
-          component: () => import('../views/StudentCurriculumView.vue'),
+          component: () => import('../modules/teaching/views/StudentCurriculumView.vue'),
           meta: { roles: ['Student'] },
         },
         {
           path: 'academic-planning',
           name: 'academic-planning',
-          component: () => import('../views/AcademicPlanningView.vue'),
+          component: () => import('../modules/teaching/views/AcademicPlanningView.vue'),
           meta: { roles: ['Student'], pluginId: 'mingxu.graduation' },
         },
         {

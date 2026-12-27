@@ -1,5 +1,8 @@
 <script setup lang="ts">
 import { useI18n } from "vue-i18n";
+import CourseGroupDialog from "../components/CourseGroupDialog.vue";
+import type { CourseGroup } from "../types/courseGroups";
+import { useCursorPaging } from "../composables/useCursorPaging";
 const { t } = useI18n();
 import { computed, onMounted, reactive, ref } from "vue";
 import {
@@ -10,28 +13,25 @@ import {
   Refresh,
   Search,
 } from "@element-plus/icons-vue";
-import http, { apiErrorMessage } from "../api/http";
-import { useAuthStore } from "../stores/auth";
+import http, { apiErrorMessage } from "../../../api/http";
+import { useAuthStore } from "../../../stores/auth";
 
 const auth = useAuthStore();
 const loading = ref(false);
 const detailLoading = ref(false);
 const plans = ref<any[]>([]);
 const total = ref(0);
-const cursors = ref<string[]>([]);
-const nextCursor = ref<string>();
-const hasMore = ref(false);
 const selected = ref<any | null>(null);
 const colleges = ref<any[]>([]);
 const majors = ref<any[]>([]);
 const grades = ref<number[]>([]);
 const courses = ref<any[]>([]);
-const courseGroups = ref<any[]>([]);
+const courseGroups = ref<CourseGroup[]>([]);
 const planDialog = ref(false);
 const moduleDialog = ref(false);
 const courseDialog = ref(false);
 const cloneDialog = ref(false);
-const courseGroupDialog = ref(false);
+const groupEditor = ref<InstanceType<typeof CourseGroupDialog>>();
 const courseGroupImportDialog = ref(false);
 const detailView = ref<"structure" | "semester">("structure");
 const editingPlanId = ref("");
@@ -39,7 +39,6 @@ const editingPlanStatus = ref("");
 const editingModuleId = ref("");
 const editingCourseId = ref("");
 const activeModuleId = ref("");
-const activeCourseGroupId = ref("");
 const query = reactive({
   page: 1,
   pageSize: 20,
@@ -53,8 +52,8 @@ const planForm = reactive<Record<string, any>>({});
 const moduleForm = reactive<Record<string, any>>({});
 const courseForm = reactive<Record<string, any>>({});
 const cloneForm = reactive<Record<string, any>>({});
-const courseGroupForm = reactive<Record<string, any>>({});
-const courseGroupCourseForm = reactive<Record<string, any>>({});
+const { cursors, nextCursor, hasMore, nextPage, previousPage, resetCursor } =
+  useCursorPaging(query, loading, () => loadPlans(false));
 const courseGroupImportForm = reactive<Record<string, any>>({});
 
 const statusLabels = computed<Record<string, string>>(() => ({
@@ -99,12 +98,6 @@ const isPublished = computed(() => selected.value?.status === "Published");
 const canEdit = computed(() => isDraft.value || isPublished.value);
 const isEditingPublished = computed(
   () => editingPlanStatus.value === "Published",
-);
-const activeCourseGroup = computed(
-  () =>
-    courseGroups.value.find(
-      (group) => group.id === activeCourseGroupId.value,
-    ) ?? null,
 );
 const importingCourseGroup = computed(
   () =>
@@ -184,26 +177,6 @@ async function loadPlans(keepSelection = true) {
   }
 }
 
-async function nextPage() {
-  if (!nextCursor.value || loading.value) return;
-  cursors.value.push(nextCursor.value);
-  query.page++;
-  await loadPlans(false);
-}
-
-async function previousPage() {
-  if (!cursors.value.length || loading.value) return;
-  cursors.value.pop();
-  query.page--;
-  await loadPlans(false);
-}
-
-function resetCursor() {
-  query.page = 1;
-  cursors.value = [];
-  nextCursor.value = undefined;
-}
-
 async function loadDetail(id: string) {
   detailLoading.value = true;
   try {
@@ -218,105 +191,6 @@ async function loadDetail(id: string) {
 async function loadCourseGroups() {
   try {
     courseGroups.value = (await http.get("/course-groups")).data;
-  } catch (error) {
-    ElMessage.error(apiErrorMessage(error));
-  }
-}
-
-function openCourseGroups() {
-  courseGroupDialog.value = true;
-  openCourseGroup(activeCourseGroupId.value || undefined);
-}
-
-function openCourseGroup(id?: string) {
-  activeCourseGroupId.value = id ?? "";
-  const group = courseGroups.value.find((item) => item.id === id);
-  Object.assign(courseGroupForm, {
-    code: group?.code ?? "",
-    name: group?.name ?? "",
-    description: group?.description ?? "",
-  });
-  Object.assign(courseGroupCourseForm, {
-    courseId: undefined,
-    recommendedSemester: 1,
-  });
-}
-
-async function saveCourseGroup() {
-  if (!courseGroupForm.code?.trim() || !courseGroupForm.name?.trim()) {
-    ElMessage.warning(t("curriculumScript.enterTheCourseGroupCodeAndName"));
-    return;
-  }
-  try {
-    if (activeCourseGroupId.value) {
-      await http.put(
-        `/course-groups/${activeCourseGroupId.value}`,
-        courseGroupForm,
-      );
-    } else {
-      const { data } = await http.post("/course-groups", courseGroupForm);
-      activeCourseGroupId.value = data.id;
-    }
-    await loadCourseGroups();
-    openCourseGroup(activeCourseGroupId.value);
-    ElMessage.success(t("curriculumScript.courseGroupSaved"));
-  } catch (error) {
-    ElMessage.error(apiErrorMessage(error));
-  }
-}
-
-async function deleteCourseGroup() {
-  if (!activeCourseGroup.value) return;
-  try {
-    await ElMessageBox.confirm(
-      t("curriculumScript.deleteGroup", { name: activeCourseGroup.value.name }),
-      t("curriculumScript.deleteCourseGroup"),
-      { type: "warning" },
-    );
-    await http.delete(`/course-groups/${activeCourseGroupId.value}`);
-    await loadCourseGroups();
-    openCourseGroup();
-  } catch (error: any) {
-    if (error !== "cancel" && error !== "close")
-      ElMessage.error(apiErrorMessage(error));
-  }
-}
-
-async function addCourseToGroup() {
-  if (!activeCourseGroupId.value || !courseGroupCourseForm.courseId) return;
-  try {
-    await http.post(
-      `/course-groups/${activeCourseGroupId.value}/courses`,
-      courseGroupCourseForm,
-    );
-    await loadCourseGroups();
-    openCourseGroup(activeCourseGroupId.value);
-  } catch (error) {
-    ElMessage.error(apiErrorMessage(error));
-  }
-}
-
-async function updateCourseGroupCourseSemester(course: any) {
-  try {
-    await http.put(
-      `/course-groups/${activeCourseGroupId.value}/courses/${course.courseId}`,
-      { recommendedSemester: course.recommendedSemester },
-    );
-    ElMessage.success(t("curriculumScript.recommendedTermUpdated"));
-  } catch (error) {
-    await loadCourseGroups();
-    openCourseGroup(activeCourseGroupId.value);
-    ElMessage.error(apiErrorMessage(error));
-  }
-}
-
-async function removeCourseFromGroup(courseId: string) {
-  try {
-    await http.delete(
-      `/course-groups/${activeCourseGroupId.value}/courses/${courseId}`,
-    );
-    await loadCourseGroups();
-    openCourseGroup(activeCourseGroupId.value);
   } catch (error) {
     ElMessage.error(apiErrorMessage(error));
   }
@@ -652,7 +526,7 @@ onMounted(async () => {
         <el-button
           v-if="canManageCourseGroups"
           :icon="Collection"
-          @click="openCourseGroups"
+          @click="groupEditor?.openCourseGroups()"
           >{{ t("batchBusiness.courseGroup") }}</el-button
         >
         <el-button type="primary" :icon="Plus" @click="openPlan()">{{
@@ -1401,7 +1275,7 @@ onMounted(async () => {
           {{
             t("curriculumTemplate.willImportCourses", {
               courses: importingCourseGroup.courses
-                .map((course: any) => course.courseName)
+                .map((course) => course.courseName)
                 .join(t("academicPlanning.separator")),
             })
           }}
@@ -1431,124 +1305,12 @@ onMounted(async () => {
       >
     </el-dialog>
 
-    <el-dialog
-      v-model="courseGroupDialog"
-      :title="t('batchBusiness.sharedCourseGroups')"
-      width="920px"
-    >
-      <div class="course-group-manager">
-        <aside>
-          <el-button type="primary" :icon="Plus" @click="openCourseGroup()">{{
-            t("curriculumTemplate.newCourseGroup")
-          }}</el-button>
-          <button
-            v-for="group in courseGroups"
-            :key="group.id"
-            type="button"
-            :class="{ active: activeCourseGroupId === group.id }"
-            @click="openCourseGroup(group.id)"
-          >
-            <span>{{ group.code }}</span><b>{{ group.name }}</b
-            ><small
-              >{{ group.courseCount }} {{ t("courses.coursesUnit") }}</small
-            >
-          </button>
-        </aside>
-        <main>
-          <el-form label-position="top">
-            <div class="form-grid">
-              <el-form-item :label="t('batchBusiness.courseGroupCode')" required
-                ><el-input v-model="courseGroupForm.code"
-              /></el-form-item>
-              <el-form-item :label="t('batchBusiness.courseGroupName')" required
-                ><el-input v-model="courseGroupForm.name"
-              /></el-form-item>
-            </div>
-            <el-form-item :label="t('businessLabels.description')"
-              ><el-input
-                v-model="courseGroupForm.description"
-                type="textarea"
-                :rows="2"
-            /></el-form-item>
-          </el-form>
-          <div class="course-group-actions">
-            <el-button type="primary" @click="saveCourseGroup">{{
-              t("curriculumTemplate.saveCourseGroup")
-            }}</el-button
-            ><el-button
-              v-if="activeCourseGroup"
-              type="danger"
-              plain
-              @click="deleteCourseGroup"
-              >{{ t("businessLabels.delete") }}</el-button
-            >
-          </div>
-          <div v-if="activeCourseGroup" class="course-group-add">
-            <b>{{
-              t(
-                "curriculumTemplate.groupCoursesSetRecommendedSemesterWhenAddingItCanBeEditedInTheTable",
-              )
-            }}</b>
-            <el-select
-              v-model="courseGroupCourseForm.courseId"
-              filterable
-              :placeholder="t('batchBusiness.selectACourseToAddToTheGroup')"
-              ><el-option
-                v-for="course in courses"
-                :key="course.id"
-                :label="`${course.code} · ${course.name}`"
-                :value="course.id"
-            /></el-select>
-            <el-input-number
-              v-model="courseGroupCourseForm.recommendedSemester"
-              :min="1"
-              :max="20"
-              :placeholder="t('studentCurriculum.recommendedTerm')"
-              :aria-label="t('batchBusiness.recommendedSemester')"
-            />
-            <el-button type="primary" @click="addCourseToGroup">{{
-              t("curriculumTemplate.add")
-            }}</el-button>
-          </div>
-          <el-table v-if="activeCourseGroup" :data="activeCourseGroup.courses">
-            <el-table-column
-              prop="courseCode"
-              :label="t('courses.code')"
-              width="120"
-            />
-            <el-table-column
-              prop="courseName"
-              :label="t('businessLabels.courseName')"
-            />
-            <el-table-column
-              prop="credits"
-              :label="t('businessLabels.credits')"
-              width="80"
-            />
-            <el-table-column
-              :label="t('studentCurriculum.recommendedTerm')"
-              width="150"
-              ><template #default="{ row }"
-                ><el-input-number
-                  v-model="row.recommendedSemester"
-                  :min="1"
-                  :max="20"
-                  size="small"
-                  @change="updateCourseGroupCourseSemester(row)" /></template
-            ></el-table-column>
-            <el-table-column :label="t('businessLabels.actions')" width="80"
-              ><template #default="{ row }"
-                ><el-button
-                  link
-                  type="danger"
-                  @click="removeCourseFromGroup(row.courseId)"
-                  >{{ t("businessLabels.remove") }}</el-button
-                ></template
-              ></el-table-column
-            >
-          </el-table>
-        </main>
-      </div>
-    </el-dialog>
+    <CourseGroupDialog
+      v-if="canManageCourseGroups"
+      ref="groupEditor"
+      :course-groups="courseGroups"
+      :courses="courses"
+      :load-course-groups="loadCourseGroups"
+    />
   </div>
 </template>

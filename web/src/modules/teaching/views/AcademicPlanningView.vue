@@ -3,28 +3,20 @@ import { useI18n } from 'vue-i18n'
 const { t, locale } = useI18n()
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { Delete, MagicStick, Refresh, Search } from '@element-plus/icons-vue'
-import http, { apiErrorMessage } from '../api/http'
+import http, { apiErrorMessage } from '../../../api/http'
 
-interface PlanningTerm {
-  semester: number
-  label: string
-  isBeyondStandard: boolean
-  courseIds: string[]
-}
+import { usePlanningSimulation, type PlanningTerm } from '../composables/usePlanningSimulation'
 
 const loading = ref(false)
-const simulationLoading = ref(false)
 const initialized = ref(false)
 const payload = ref<any>(null)
-const simulation = ref<any>(null)
 const terms = ref<PlanningTerm[]>([])
 const keyword = ref('')
 const moduleFilter = ref('')
 const selectedCourseIds = ref<string[]>([])
 const batchSemester = ref<number>()
 let loadRequest = 0
-let simulationRequest = 0
-let simulationTimer: ReturnType<typeof setTimeout> | undefined
+const { simulation, simulationLoading, simulate, cancelSimulation } = usePlanningSimulation(terms, initialized)
 
 const courses = computed<any[]>(() => payload.value?.courses ?? [])
 const baseline = computed(() => payload.value?.baseline ?? {})
@@ -140,35 +132,9 @@ function clearPlan() {
   for (const term of terms.value) term.courseIds = []
 }
 
-async function simulate() {
-  const request = ++simulationRequest
-  simulationLoading.value = true
-  try {
-    const { data } = await http.post('/student/academic-planning/simulate', {
-      terms: terms.value.map((term) => ({
-        semester: term.semester,
-        courseIds: term.courseIds,
-      })),
-    })
-    if (request === simulationRequest) simulation.value = data
-  } catch (error) {
-    if (request === simulationRequest) ElMessage.error(apiErrorMessage(error))
-  } finally {
-    if (request === simulationRequest) simulationLoading.value = false
-  }
-}
-
-function scheduleSimulation() {
-  if (!initialized.value) return
-  if (simulationTimer) clearTimeout(simulationTimer)
-  simulationTimer = setTimeout(simulate, 180)
-}
-
 async function load(preserveDraft = false) {
   const request = ++loadRequest
-  ++simulationRequest
-  if (simulationTimer) clearTimeout(simulationTimer)
-  simulationLoading.value = false
+  cancelSimulation()
   loading.value = true
   initialized.value = false
   try {
@@ -195,11 +161,10 @@ async function load(preserveDraft = false) {
   }
 }
 
-watch(terms, scheduleSimulation, { deep: true })
 watch(locale, () => void load(true))
 onMounted(() => void load())
 onBeforeUnmount(() => {
-  if (simulationTimer) clearTimeout(simulationTimer)
+  ++loadRequest
 })
 </script>
 
