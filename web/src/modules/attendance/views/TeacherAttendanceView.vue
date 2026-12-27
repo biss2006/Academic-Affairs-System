@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { getDisplayLocale } from "../i18n";
+import { getDisplayLocale } from "../../../i18n";
+import { formatServerTime, serverUtcTime, useCheckInClock } from "../composables/useCheckInClock";
 import { useI18n } from "vue-i18n";
 const { t, locale } = useI18n();
 import { Capacitor } from "@capacitor/core";
@@ -26,13 +27,13 @@ import {
   TooltipComponent,
 } from "echarts/components";
 import { CanvasRenderer } from "echarts/renderers";
-import http, { apiErrorMessage } from "../api/http";
-import { downloadApiFile, importExcel } from "../api/excel";
+import http, { apiErrorMessage } from "../../../api/http";
+import { downloadApiFile, importExcel } from "../../../api/excel";
 import {
   academicTermLabel,
   academicTermOptionClass,
   defaultAcademicTermId,
-} from "../utils/academicTerms";
+} from "../../../utils/academicTerms";
 
 echarts.use([
   LineChart,
@@ -63,7 +64,7 @@ const qrDataUrl = ref("");
 const qrCheckInUrl = ref("");
 const qrChallengeExpiresAt = ref(0);
 const isNativeApp = Capacitor.isNativePlatform();
-const now = ref(Date.now());
+const { now, remainingTime } = useCheckInClock();
 const fileInput = ref<HTMLInputElement>();
 const termId = ref<string>();
 const taskKeyword = ref("");
@@ -95,7 +96,6 @@ const createForm = ref({
   locationAccuracyMeters: null as number | null,
 });
 const chartInstances: echarts.ECharts[] = [];
-let clockTimer: number | undefined;
 let qrRefreshTimer: number | undefined;
 
 const statusOptions = computed(() => [
@@ -487,21 +487,6 @@ function isQrCode(method: string | number) {
   return method === "QrCode" || method === 2;
 }
 
-function serverUtcTime(value: string | null | undefined) {
-  if (!value) return Number.NaN;
-  const normalized = /(?:Z|[+-]\d{2}:\d{2})$/i.test(value)
-    ? value
-    : `${value}Z`;
-  return new Date(normalized).getTime();
-}
-
-function formatServerTime(value: string) {
-  return new Date(serverUtcTime(value)).toLocaleTimeString(getDisplayLocale(), {
-    hour: "2-digit",
-    minute: "2-digit",
-  });
-}
-
 function isCheckInOpen(sheet: any) {
   if (!sheet || !isDraft(sheet.status) || !isOnlineMethod(sheet.checkInMethod))
     return false;
@@ -510,16 +495,12 @@ function isCheckInOpen(sheet: any) {
   return start <= now.value && now.value < end;
 }
 
-function remainingLabel(sheet: any) {
+function remainingLabel(sheet: { checkInEndsAt?: string }) {
   if (!sheet?.checkInEndsAt) return "";
-  const remaining = serverUtcTime(sheet.checkInEndsAt) - now.value;
-  if (remaining <= 0) return t("teacherAttendanceScript.checkInHasEnded");
-  const minutes = Math.floor(remaining / 60000);
-  const seconds = Math.floor((remaining % 60000) / 1000);
-  return t("teacherAttendanceScript.countdown", {
-    minutes,
-    seconds: String(seconds).padStart(2, "0"),
-  });
+  const time = remainingTime(sheet.checkInEndsAt);
+  return time
+    ? t("teacherAttendanceScript.countdown", time)
+    : t("teacherAttendanceScript.checkInHasEnded");
 }
 
 async function refreshQrCode(showError: boolean) {
@@ -888,9 +869,6 @@ watch(locale, async () => {
 
 onMounted(async () => {
   window.addEventListener("resize", resizeCharts);
-  clockTimer = window.setInterval(() => {
-    now.value = Date.now();
-  }, 1000);
   terms.value = (await http.get("/base-data/terms")).data;
   termId.value = defaultAcademicTermId(terms.value);
   await loadTasks();
@@ -898,7 +876,6 @@ onMounted(async () => {
 
 onUnmounted(() => {
   window.removeEventListener("resize", resizeCharts);
-  if (clockTimer) window.clearInterval(clockTimer);
   stopQrRefresh();
   disposeCharts();
 });

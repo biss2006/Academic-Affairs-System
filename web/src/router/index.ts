@@ -210,7 +210,7 @@ const router = createRouter({
         {
           path: 'teacher-attendance',
           name: 'teacher-attendance',
-          component: () => import('../views/TeacherAttendanceView.vue'),
+          component: () => import('../modules/attendance/views/TeacherAttendanceView.vue'),
           meta: { roles: ['SuperAdmin', 'AcademicAdmin', 'CollegeAdmin', 'Teacher', 'Counselor'] },
         },
         {
@@ -222,7 +222,7 @@ const router = createRouter({
         {
           path: 'my-attendance',
           name: 'my-attendance',
-          component: () => import('../views/StudentAttendanceView.vue'),
+          component: () => import('../modules/attendance/views/StudentAttendanceView.vue'),
           meta: { roles: ['Student'] },
         },
         {

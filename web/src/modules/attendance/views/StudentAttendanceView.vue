@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { getDisplayLocale } from "../i18n";
+import { getDisplayLocale } from "../../../i18n";
 import { useI18n } from "vue-i18n";
 const { t } = useI18n();
 import { Capacitor } from "@capacitor/core";
@@ -10,7 +10,8 @@ import {
   CapacitorBarcodeScannerTypeHint,
 } from "@capacitor/barcode-scanner";
 import { Geolocation } from "@capacitor/geolocation";
-import { computed, onMounted, onUnmounted, ref } from "vue";
+import { computed, onMounted, ref } from "vue";
+import { formatServerTime, useCheckInClock } from "../composables/useCheckInClock";
 import { useRoute, useRouter } from "vue-router";
 import {
   Camera,
@@ -20,7 +21,7 @@ import {
   Refresh,
   Warning,
 } from "@element-plus/icons-vue";
-import http, { apiErrorMessage } from "../api/http";
+import http, { apiErrorMessage } from "../../../api/http";
 
 const route = useRoute();
 const router = useRouter();
@@ -34,7 +35,7 @@ const loading = ref(false);
 const scanLoading = ref(false);
 const nativeScanLoading = ref(false);
 const checkInTargetId = ref("");
-const now = ref(Date.now());
+const { remainingTime } = useCheckInClock();
 const appealDialog = ref(false);
 const appealTarget = ref<any>(null);
 const appealReason = ref("");
@@ -128,7 +129,6 @@ const courseGroups = computed(() => {
     }))
     .sort((a, b) => b.latestAt - a.latestAt);
 });
-let clockTimer: number | undefined;
 
 async function load() {
   loading.value = true;
@@ -240,31 +240,12 @@ async function scanCheckInCode() {
   }
 }
 
-function serverUtcTime(value: string | null | undefined) {
-  if (!value) return Number.NaN;
-  const normalized = /(?:Z|[+-]\d{2}:\d{2})$/i.test(value)
-    ? value
-    : `${value}Z`;
-  return new Date(normalized).getTime();
-}
-
-function formatServerTime(value: string) {
-  return new Date(serverUtcTime(value)).toLocaleTimeString(getDisplayLocale(), {
-    hour: "2-digit",
-    minute: "2-digit",
-  });
-}
-
-function remainingLabel(activity: any) {
+function remainingLabel(activity: { checkInEndsAt?: string }) {
   if (!activity?.checkInEndsAt) return "";
-  const remaining = serverUtcTime(activity.checkInEndsAt) - now.value;
-  if (remaining <= 0) return t("studentAttendanceExtra.checkInEnded");
-  const minutes = Math.floor(remaining / 60000);
-  const seconds = Math.floor((remaining % 60000) / 1000);
-  return t("studentAttendanceExtra.endsInMinutesMSecondsS", {
-    minutes,
-    seconds: String(seconds).padStart(2, "0"),
-  });
+  const time = remainingTime(activity.checkInEndsAt);
+  return time
+    ? t("studentAttendanceExtra.endsInMinutesMSecondsS", time)
+    : t("studentAttendanceExtra.checkInEnded");
 }
 
 async function confirmQrCheckIn() {
@@ -417,15 +398,7 @@ function recordDate(value: string) {
   };
 }
 
-onMounted(() => {
-  clockTimer = window.setInterval(() => {
-    now.value = Date.now();
-  }, 1000);
-  load();
-});
-onUnmounted(() => {
-  if (clockTimer) window.clearInterval(clockTimer);
-});
+onMounted(load);
 </script>
 
 <template>
