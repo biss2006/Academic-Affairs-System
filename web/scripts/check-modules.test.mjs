@@ -63,3 +63,34 @@ test('shared code cannot use legacy pages to bypass the router', () => {
   assert.equal(checkSource('api/load.ts', "import('../views/OldView.vue')").length, 1)
   assert.deepEqual(checkSource('router/index.ts', "import('../views/OldView.vue')"), [])
 })
+
+test('dynamic loaders must expose paths to the boundary checker', () => {
+  for (const code of [
+    'import(target)', 'require(target)', "import('../' + name)", 'import(`../${module}/api`)',
+    'import.meta.glob(pattern)', "import('/other/../src/modules/grades/api/tasks')",
+  ]) assert.equal(checkSource('modules/teaching/api/tasks.ts', code).length, 1, code)
+  assert.deepEqual(checkSource('modules/teaching/views/A.ts', "import('../components/Editor.vue')"), [])
+})
+
+test('glob imports check matching files including page and module boundaries', () => {
+  const files = ['modules/a/components/Form.vue', 'modules/a/views/Page.vue', 'modules/b/components/Card.vue']
+  const file = 'modules/a/index.ts'
+  assert.deepEqual(checkSource(file, "import.meta.glob('./components/*.vue')", files), [])
+  assert.deepEqual(checkSource(file, "import.meta.glob(['./**/*.vue', '!./views/**'])", files), [])
+  const issues = checkSource(file, "import.meta.glob('/src/modules/**/*.vue', { eager: true })", files)
+  assert.equal(issues.length, 2)
+  assert.match(issues[0], /router entry points/)
+  assert.match(issues[1], /another module/)
+  assert.equal(checkSource('router/index.ts', "import.meta.glob('../modules/*/views/*.vue')", files).length, 1)
+})
+
+test('shared UI cannot leak into module data layers and contracts have no runtime imports', () => {
+  const api = 'modules/teaching/api/tasks.ts'
+  const types = 'modules/teaching/types/task.ts'
+  assert.equal(checkSource(api, "import '../../../components/Dialog.vue'").length, 1)
+  assert.equal(checkSource(api, "import '../../../composables/useCursorPaging'").length, 1)
+  assert.equal(checkSource(types, "import { load } from '../api/tasks'").length, 1)
+  assert.equal(checkSource(types, "export { task } from '../../../utils/tasks'").length, 1)
+  assert.deepEqual(checkSource(types, "import { type Task } from '../api/tasks'"), [])
+  assert.deepEqual(checkSource(types, "export type { Task } from '../api/tasks'"), [])
+})

@@ -9,7 +9,7 @@
   "scripts": {
     "dev": "vite",
     "build": "pnpm run modules:check && pnpm run i18n:check && vue-tsc -b && vite build",
-    "modules:check": "node scripts/check-modules.mjs",
+    "modules:check": "node --test scripts/check-modules.test.mjs && node scripts/check-modules.mjs",
     "i18n:check": "node scripts/check-i18n.mjs",
     "build:capacitor": "pnpm run modules:check && pnpm run i18n:check && vue-tsc -b && vite build --mode capacitor",
     "ota:package": "pnpm run build:capacitor && node scripts/package-app-update.mjs",

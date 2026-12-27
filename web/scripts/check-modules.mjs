@@ -7,7 +7,7 @@ function checkReference(file, specifier, lazy, typeOnly) {
   const path = specifier.replaceAll('\\', '/').split(/[?#]/, 1)[0]
   let target
   if (path.startsWith('.')) target = posix.join('/src', posix.dirname(file), path)
-  else if (path.startsWith('/src/')) target = posix.normalize(path)
+  else if (path.startsWith('/')) target = posix.normalize(path)
   else return
 
   const source = file.toLowerCase().split('/')
@@ -16,6 +16,12 @@ function checkReference(file, specifier, lazy, typeOnly) {
   if (source[0] === 'modules' && directory === 'views') return 'module imports a legacy page'
   if (directory === 'views' && target.toLowerCase().endsWith('.vue') && source[0] !== 'views'
       && !(file === 'router/index.ts' && lazy)) return 'shared code cannot depend on legacy pages'
+  if (source[0] === 'modules' && ['api', 'types'].includes(source[2])) {
+    if (['components', 'composables'].includes(directory) || target.toLowerCase().endsWith('.vue')) {
+      return 'module data layer depends on UI or shared composables'
+    }
+    if (source[2] === 'types' && !typeOnly) return 'module types require type-only imports'
+  }
   if (directory !== 'modules') return
   if (source[0] === 'modules' && source[1] === module) {
     if (['api', 'types'].includes(source[2]) && ['components', 'composables'].includes(layer)) {
@@ -29,15 +35,45 @@ function checkReference(file, specifier, lazy, typeOnly) {
   return source[0] === 'modules' ? 'direct dependency on another module' : 'only the router may lazy-load module views'
 }
 
-export function checkSource(file, source) {
+function isGlobCall(expression) {
+  return ts.isPropertyAccessExpression(expression) && expression.name.text === 'glob'
+    && ts.isMetaProperty(expression.expression)
+    && expression.expression.keywordToken === ts.SyntaxKind.ImportKeyword
+    && expression.expression.name.text === 'meta'
+}
+
+export function checkSource(file, source, files = []) {
   const errors = []
   function check(specifier, line, lazy = false, typeOnly = false) {
     const reason = checkReference(file, specifier, lazy, typeOnly)
     if (reason) errors.push(`${file}:${line}: ${reason} (${specifier})`)
   }
 
+  function checkGlob(argument, line) {
+    const patterns = argument && ts.isArrayLiteralExpression(argument) ? argument.elements : [argument]
+    const include = []
+    const exclude = []
+    for (const pattern of patterns) {
+      if (!pattern || !ts.isStringLiteralLike(pattern) || !/^!?(?:\.{1,2}\/|\/)/.test(pattern.text)) {
+        errors.push(`${file}:${line}: glob requires literal relative or absolute paths`)
+        return
+      }
+      const negative = pattern.text.startsWith('!')
+      const path = negative ? pattern.text.slice(1) : pattern.text
+      const resolved = posix.resolve('/src', posix.dirname(file), path)
+      if (negative) exclude.push(resolved)
+      else include.push(resolved)
+    }
+    for (const candidate of files) {
+      const path = '/src/' + candidate
+      if (include.some(pattern => posix.matchesGlob(path, pattern))
+          && !exclude.some(pattern => posix.matchesGlob(path, pattern))) check(path, line)
+    }
+  }
+
   function script(text, startLine) {
     const tree = ts.createSourceFile(file.endsWith('.vue') ? file + '.ts' : file, text, ts.ScriptTarget.Latest, true)
+    const lineOf = node => startLine + tree.getLineAndCharacterOfPosition(node.getStart(tree)).line
     function visit(node) {
       let literal
       let lazy = false
@@ -46,13 +82,23 @@ export function checkSource(file, source) {
       else if (ts.isExternalModuleReference(node)) literal = node.expression
       else if (ts.isCallExpression(node)) {
         lazy = node.expression.kind === ts.SyntaxKind.ImportKeyword
-        if (lazy || (ts.isIdentifier(node.expression) && node.expression.text === 'require')) literal = node.arguments[0]
+        if (isGlobCall(node.expression)) checkGlob(node.arguments[0], lineOf(node))
+        if (lazy || (ts.isIdentifier(node.expression) && node.expression.text === 'require')) {
+          literal = node.arguments[0]
+          if (!literal || !ts.isStringLiteralLike(literal)) {
+            errors.push(`${file}:${lineOf(node)}: dynamic dependency requires a literal path`)
+          }
+        }
       }
       if (literal && ts.isStringLiteralLike(literal)) {
+        const bindings = ts.isImportDeclaration(node) && !node.importClause?.name
+          ? node.importClause?.namedBindings : ts.isExportDeclaration(node) ? node.exportClause : undefined
         const typeOnly = ts.isImportTypeNode(node)
+          || (bindings && (ts.isNamedImports(bindings) || ts.isNamedExports(bindings))
+            && bindings.elements.length > 0 && bindings.elements.every(item => item.isTypeOnly))
           || (ts.isImportDeclaration(node) && node.importClause?.isTypeOnly)
           || (ts.isExportDeclaration(node) && node.isTypeOnly)
-        check(literal.text, startLine + tree.getLineAndCharacterOfPosition(literal.getStart(tree)).line, lazy, typeOnly)
+        check(literal.text, lineOf(literal), lazy, typeOnly)
       }
       ts.forEachChild(node, visit)
     }
@@ -74,10 +120,10 @@ export function checkSource(file, source) {
 
 if (import.meta.main) {
   const cwd = new URL('../src/', import.meta.url)
-  const files = globSync('**/*.{vue,ts,tsx,js,jsx,mjs,mts}', { cwd })
+  const files = globSync('**/*.{vue,ts,tsx,js,jsx,mjs,mts,cjs,cts}', { cwd })
     .map(path => path.replaceAll('\\', '/')).sort()
   if (!files.some(file => file.startsWith('modules/'))) throw new Error('No frontend modules found')
-  const errors = files.flatMap(file => checkSource(file, readFileSync(new URL(file, cwd), 'utf8')))
+  const errors = files.flatMap(file => checkSource(file, readFileSync(new URL(file, cwd), 'utf8'), files))
   if (errors.length) {
     console.error(errors.join('\n'))
     process.exitCode = 1
