@@ -420,7 +420,7 @@ const router = createRouter({
         {
           path: 'course-adjustments',
           name: 'course-adjustments',
-          component: () => import('../views/CourseAdjustmentsView.vue'),
+          component: () => import('../modules/scheduling/views/CourseAdjustmentsView.vue'),
           meta: {
             roles: ['SuperAdmin', 'AcademicAdmin', 'CollegeAdmin', 'Teacher'],
           },

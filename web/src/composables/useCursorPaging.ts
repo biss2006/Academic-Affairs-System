@@ -1,4 +1,4 @@
-import { ref, type Ref } from "vue";
+import { ref, toRef, type Ref } from "vue";
 
 export function useCursorPaging(query: { page: number }, loading: Ref<boolean>, loadPage: () => Promise<void>) {
   const cursors = ref<string[]>([]);
@@ -24,5 +24,5 @@ export function useCursorPaging(query: { page: number }, loading: Ref<boolean>, 
     nextCursor.value = undefined;
   }
 
-  return { cursors, nextCursor, hasMore, nextPage, previousPage, resetCursor };
+  return { page: toRef(query, "page"), cursors, nextCursor, hasMore, nextPage, previousPage, resetCursor };
 }

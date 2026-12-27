@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import CustomExportDialog from '../../../components/CustomExportDialog.vue'
 import CourseEditor from '../components/CourseEditor.vue'
-import { useCursorPaging } from '../composables/useCursorPaging'
+import { useCursorPaging } from '../../../composables/useCursorPaging'
 import { useI18n } from 'vue-i18n'
 const { t } = useI18n()
 import ArchiveDialog from '../../../components/ArchiveDialog.vue'

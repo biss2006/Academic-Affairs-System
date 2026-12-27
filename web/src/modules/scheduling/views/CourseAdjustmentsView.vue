@@ -1,17 +1,18 @@
 <script setup lang="ts">
-import { getDisplayLocale } from "../i18n";
+import { getDisplayLocale } from "../../../i18n";
+import { useCursorPaging } from "../../../composables/useCursorPaging";
 import { useI18n } from "vue-i18n";
 const { t } = useI18n();
 import { computed, onMounted, reactive, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { Check, Plus, Refresh } from "@element-plus/icons-vue";
-import http, { apiErrorMessage } from "../api/http";
-import { useAuthStore } from "../stores/auth";
+import http, { apiErrorMessage } from "../../../api/http";
+import { useAuthStore } from "../../../stores/auth";
 import {
   academicTermLabel,
   academicTermOptionClass,
   defaultAcademicTermId,
-} from "../utils/academicTerms";
+} from "../../../utils/academicTerms";
 
 const auth = useAuthStore();
 const route = useRoute();
@@ -51,14 +52,14 @@ let taskRequest = 0;
 let listRequest = 0;
 const termId = ref<string>();
 const tab = ref(isManager.value ? "reviews" : "mine");
-const minePage = ref(1);
-const mineCursors = ref<string[]>([]);
-const nextMineCursor = ref<string>();
-const mineHasMore = ref(false);
-const reviewPage = ref(1);
-const reviewCursors = ref<string[]>([]);
-const nextReviewCursor = ref<string>();
-const reviewHasMore = ref(false);
+const {
+  page: minePage, cursors: mineCursors, nextCursor: nextMineCursor, hasMore: mineHasMore,
+  nextPage: nextMinePage, previousPage: previousMinePage, resetCursor: resetMineCursor,
+} = useCursorPaging(reactive({ page: 1 }), loading, () => load());
+const {
+  page: reviewPage, cursors: reviewCursors, nextCursor: nextReviewCursor, hasMore: reviewHasMore,
+  nextPage: nextReviewPage, previousPage: previousReviewPage, resetCursor: resetReviewCursor,
+} = useCursorPaging(reactive({ page: 1 }), reviewLoading, () => load());
 const pageSize = 20;
 const targetAdjustmentId = computed(() => {
   const value = route.query.adjustmentId;
@@ -154,12 +155,8 @@ function sessionLabel(session: any) {
 async function load(resetPages = false) {
   const request = ++listRequest;
   if (resetPages) {
-    minePage.value = 1;
-    reviewPage.value = 1;
-    mineCursors.value = [];
-    reviewCursors.value = [];
-    nextMineCursor.value = undefined;
-    nextReviewCursor.value = undefined;
+    resetMineCursor();
+    resetReviewCursor();
   }
   loading.value = true;
   reviewLoading.value = isManager.value;
@@ -199,34 +196,6 @@ async function load(resetPages = false) {
       reviewLoading.value = false;
     }
   }
-}
-
-async function nextMinePage() {
-  if (!nextMineCursor.value || loading.value) return;
-  mineCursors.value.push(nextMineCursor.value);
-  minePage.value++;
-  await load();
-}
-
-async function previousMinePage() {
-  if (!mineCursors.value.length || loading.value) return;
-  mineCursors.value.pop();
-  minePage.value--;
-  await load();
-}
-
-async function nextReviewPage() {
-  if (!nextReviewCursor.value || reviewLoading.value) return;
-  reviewCursors.value.push(nextReviewCursor.value);
-  reviewPage.value++;
-  await load();
-}
-
-async function previousReviewPage() {
-  if (!reviewCursors.value.length || reviewLoading.value) return;
-  reviewCursors.value.pop();
-  reviewPage.value--;
-  await load();
 }
 
 function openCreate() {

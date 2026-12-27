@@ -5,7 +5,7 @@ import { computed, onMounted, reactive, ref } from "vue";
 import { Plus, Refresh, Search } from "@element-plus/icons-vue";
 import http, { apiErrorMessage } from "../../../api/http";
 import MoodleBatchDialogs from "../components/MoodleBatchDialogs.vue";
-import { useCursorPaging } from "../composables/useCursorPaging";
+import { useCursorPaging } from "../../../composables/useCursorPaging";
 import { useEligibleTeachers } from "../composables/useEligibleTeachers";
 import { useAuthStore } from "../../../stores/auth";
 import {

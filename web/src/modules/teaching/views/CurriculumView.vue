@@ -2,7 +2,7 @@
 import { useI18n } from "vue-i18n";
 import CourseGroupDialog from "../components/CourseGroupDialog.vue";
 import type { CourseGroup } from "../types/courseGroups";
-import { useCursorPaging } from "../composables/useCursorPaging";
+import { useCursorPaging } from "../../../composables/useCursorPaging";
 const { t } = useI18n();
 import { computed, onMounted, reactive, ref } from "vue";
 import {
