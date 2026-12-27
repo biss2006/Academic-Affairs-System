@@ -3,7 +3,7 @@ import { moduleSession } from './module-session'
 
 test.use({ serviceWorkers: 'block' })
 
-for (const [path, conclusion] of [['graduation-audits', 'Ineligible']]) {
+for (const [path, conclusion] of [['graduation-audits', 'Ineligible'], ['degree-awards', 'NotGranted']]) {
   test(path + ' rejects short comments and saves the correct review', async ({ page }) => {
     await moduleSession(page, 'SuperAdmin', 'mingxu.graduation')
     await page.route('**/api/licenses/status', route => route.fulfill({ json: { isLicensed: true } }))

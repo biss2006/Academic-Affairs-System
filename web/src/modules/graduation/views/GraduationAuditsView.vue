@@ -260,7 +260,7 @@ onMounted(load)
             <div class="credit-progress"><span>{{ t('graduationAudits.creditProgress') }}</span><b>{{ row.earnedCredits }} / {{ row.requiredCredits }}</b><el-progress :percentage="percent(row.earnedCredits, row.requiredCredits)" :show-text="false" /></div>
             <div class="course-clearance"><span>{{ t('graduationAudits.requiredCourses') }}</span><b>{{ row.passedRequiredCourseCount }} / {{ row.requiredCourseCount }}</b><small v-if="row.missingCourseNames">{{ t('graduationAudits.missing', { courses: row.missingCourseNames }) }}</small><small v-else>{{ t('graduationAudits.requirementsComplete') }}</small></div>
             <div class="graduation-conclusion" :class="{ eligible: row.conclusion === 'Eligible' }"><el-icon><Check /></el-icon><span>{{ conclusionLabel(row.conclusion) }}</span><small>{{ t(row.isOverridden ? 'graduationAudits.manualReview' : 'graduationAudits.ruleCalculation') }}</small></div>
-            <el-button v-if="selected.status === 'Draft'" link type="primary" :disabled="calculating" @click="decisionEditor?.openDecision(row)">{{ t('graduationAudits.manualReview') }}</el-button>
+            <el-button v-if="selected.status === 'Draft'" link type="primary" :disabled="calculating" @click="decisionEditor?.open(row)">{{ t('graduationAudits.manualReview') }}</el-button>
           </article>
           <el-empty v-if="!resultItems.length" :description="t('graduationAudits.emptyFiltered')" />
           <el-pagination

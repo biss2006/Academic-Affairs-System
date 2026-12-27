@@ -1,11 +1,13 @@
 <script setup lang="ts">
-import CustomExportDialog from '../components/CustomExportDialog.vue'
+import CustomExportDialog from '../../../components/CustomExportDialog.vue'
+import DegreeReviewDialog from '../components/DegreeReviewDialog.vue'
+import { useResultFilters } from '../composables/useResultFilters'
 import { computed, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Check, Close, Download, Medal, Plus, Refresh, Stamp } from '@element-plus/icons-vue'
-import http, { apiErrorMessage } from '../api/http'
-import { downloadApiFile } from '../api/excel'
-import { useAuthStore } from '../stores/auth'
+import http, { apiErrorMessage } from '../../../api/http'
+import { downloadApiFile } from '../../../api/excel'
+import { useAuthStore } from '../../../stores/auth'
 
 const auth = useAuthStore()
 const { locale, t } = useI18n()
@@ -19,23 +21,12 @@ const calculating = computed(() => ['Queued', 'Running'].includes(selected.value
 const calculationFailed = computed(() => selected.value?.calculationStatus === 'Failed')
 const myResult = ref<any | null>(null)
 const createDialog = ref(false)
-const reviewDialog = ref(false)
-const reviewTarget = ref<any | null>(null)
-const keyword = ref('')
-const conclusionFilter = ref('')
-const grade = ref<number>()
-const collegeId = ref('')
-const majorId = ref('')
-const administrativeClassId = ref('')
-const colleges = ref<any[]>([])
-const majors = ref<any[]>([])
-const classes = ref<any[]>([])
-const grades = computed(() => [...new Set(classes.value.map((item: any) => item.grade))].sort((a, b) => b - a))
-const filteredMajors = computed(() => majors.value.filter((item: any) => !collegeId.value || item.collegeId === collegeId.value))
-const filteredClasses = computed(() => classes.value.filter((item: any) =>
-  (!grade.value || item.grade === grade.value) &&
-  (!collegeId.value || filteredMajors.value.some((major: any) => major.id === item.majorId)) &&
-  (!majorId.value || item.majorId === majorId.value)))
+const reviewEditor = ref<InstanceType<typeof DegreeReviewDialog>>()
+const {
+  keyword, conclusionFilter, grade, collegeId, majorId, administrativeClassId,
+  colleges, majors, classes, grades, filteredMajors, filteredClasses,
+  resultFilterParams, onCollegeChange, onMajorChange,
+} = useResultFilters()
 const resultPage = ref(1)
 const resultCursors = ref<string[]>([])
 const nextResultCursor = ref<string>()
@@ -52,7 +43,6 @@ const batchForm = reactive({
   thesisRequirement: 'PublishedPassed',
   notes: '',
 })
-const reviewForm = reactive({ conclusion: 'NotGranted', comment: '' })
 const conclusionLabel = (value: string) => t(`degreeAwards.conclusions.${value}`)
 const resultItems = computed(() => selected.value?.results?.items ?? [])
 const resultTotal = computed(() => selected.value?.results?.total ?? 0)
@@ -91,16 +81,6 @@ async function selectBatch(id: string) {
   nextResultCursor.value = undefined
   await loadBatch(id)
 }
-function resultFilterParams() {
-  return {
-    keyword: keyword.value.trim() || undefined,
-    conclusion: conclusionFilter.value || undefined,
-    grade: grade.value || undefined,
-    collegeId: collegeId.value || undefined,
-    majorId: majorId.value || undefined,
-    administrativeClassId: administrativeClassId.value || undefined,
-  }
-}
 async function loadBatch(id = selected.value?.id) {
   if (!id) return
   const requestId = ++resultRequestId.value
@@ -132,8 +112,6 @@ async function openExportDialog() {
   } catch (error) { ElMessage.error(apiErrorMessage(error)) }
 }
 async function exportRows(columns: number[], filename: string, format: string) { try { await downloadApiFile(`/degree-awards/batches/${selected.value.id}/export.xlsx`, t('degreeAwards.exportFile'), { params: { ...resultFilterParams(), columns: columns.join(','), format } }, filename); ElMessage.success(t('degreeAwards.messages.exported')) } catch (error) { ElMessage.error(apiErrorMessage(error)) } }
-function onCollegeChange() { majorId.value = ''; administrativeClassId.value = '' }
-function onMajorChange() { administrativeClassId.value = '' }
 async function removeBatch() { try { await ElMessageBox.confirm(t('degreeAwards.messages.deleteConfirm', { name: selected.value.name }), t('degreeAwards.deleteBatch'), { type: 'warning', confirmButtonText: t('degreeAwards.delete') }); await http.delete(`/degree-awards/batches/${selected.value.id}`); ElMessage.success(t('degreeAwards.messages.deleted')); await load() } catch (error: any) { if (error !== 'cancel' && error !== 'close') ElMessage.error(apiErrorMessage(error)) } }
 
 async function nextResultPage() { if (nextResultCursor.value && !loading.value) { resultCursors.value.push(nextResultCursor.value); resultPage.value++; await loadBatch() } }
@@ -160,26 +138,6 @@ async function calculate() {
     await load()
   } catch (error: any) {
     if (error !== 'cancel' && error !== 'close') ElMessage.error(apiErrorMessage(error))
-  }
-}
-function openReview(row: any) {
-  reviewTarget.value = row
-  reviewForm.conclusion = row.conclusion
-  reviewForm.comment = row.reviewComment ?? ''
-  reviewDialog.value = true
-}
-async function saveReview() {
-  if (reviewForm.comment.trim().length < 5) {
-    ElMessage.warning(t('degreeAwards.messages.commentRequired'))
-    return
-  }
-  try {
-    await http.put(`/degree-awards/results/${reviewTarget.value.id}`, reviewForm)
-    reviewDialog.value = false
-    ElMessage.success(t('degreeAwards.messages.reviewSaved'))
-    await loadBatch()
-  } catch (error) {
-    ElMessage.error(apiErrorMessage(error))
   }
 }
 async function publish() {
@@ -282,7 +240,7 @@ onMounted(load)
               <small v-if="row.thesisTitle">{{ row.thesisTitle }}</small>
             </div>
             <div class="degree-result-chip" :class="{ granted: row.conclusion === 'Granted' }"><el-icon><Check v-if="row.conclusion === 'Granted'" /><Close v-else /></el-icon><b>{{ conclusionLabel(row.conclusion) }}</b><small>{{ t(row.isOverridden ? 'degreeAwards.manualReview' : 'degreeAwards.ruleCalculation') }}</small></div>
-            <el-button v-if="selected.status === 'Draft'" link type="primary" :disabled="calculating" @click="openReview(row)">{{ t('degreeAwards.manualReview') }}</el-button>
+            <el-button v-if="selected.status === 'Draft'" link type="primary" :disabled="calculating" @click="reviewEditor?.open(row)">{{ t('degreeAwards.manualReview') }}</el-button>
           </article>
           <el-empty v-if="!resultItems.length" :description="t('degreeAwards.emptyFiltered')" />
           <div v-if="resultCursors.length || resultHasMore" class="cursor-pager"><el-button :disabled="!resultCursors.length || loading" @click="previousResultPage">{{ t('degreeAwards.previous') }}</el-button><span>{{ t('degreeAwards.page', { value: resultPage }) }}</span><el-button type="primary" :disabled="!resultHasMore || loading" @click="nextResultPage">{{ t('degreeAwards.next') }}</el-button></div>
@@ -304,11 +262,7 @@ onMounted(load)
       </el-form>
       <template #footer><el-button @click="createDialog=false">{{ t('degreeAwards.cancel') }}</el-button><el-button type="primary" @click="createBatch">{{ t('degreeAwards.createAndCalculate') }}</el-button></template>
     </el-dialog>
-    <el-dialog v-model="reviewDialog" :title="t('degreeAwards.reviewTitle')" width="620px">
-      <div v-if="reviewTarget" class="review-target"><span>{{ reviewTarget.studentNumber }}</span><b>{{ t('degreeAwards.reviewStudent', { name: reviewTarget.name, gpa: reviewTarget.averageGradePoint }) }}</b><p>{{ t('degreeAwards.ruleConclusion', { conclusion: conclusionLabel(reviewTarget.calculatedConclusion) }) }}</p></div>
-      <el-form label-position="top"><el-form-item :label="t('degreeAwards.reviewConclusion')"><el-radio-group v-model="reviewForm.conclusion"><el-radio-button value="Granted">{{ conclusionLabel('Granted') }}</el-radio-button><el-radio-button value="NotGranted">{{ conclusionLabel('NotGranted') }}</el-radio-button></el-radio-group></el-form-item><el-form-item :label="t('degreeAwards.reviewComment')"><el-input v-model="reviewForm.comment" type="textarea" :rows="4" maxlength="500" show-word-limit /></el-form-item></el-form>
-      <template #footer><el-button @click="reviewDialog=false">{{ t('degreeAwards.cancel') }}</el-button><el-button type="primary" @click="saveReview">{{ t('degreeAwards.saveReview') }}</el-button></template>
-    </el-dialog>
+    <DegreeReviewDialog ref="reviewEditor" @saved="loadBatch()" />
   </div>
   <CustomExportDialog ref="exportDialog" @export="exportRows" />
 </template>

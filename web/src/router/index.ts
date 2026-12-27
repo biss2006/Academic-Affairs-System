@@ -494,7 +494,7 @@ const router = createRouter({
         {
           path: 'degree-awards',
           name: 'degree-awards',
-          component: () => import('../views/DegreeAwardsView.vue'),
+          component: () => import('../modules/graduation/views/DegreeAwardsView.vue'),
           meta: {
             roles: ['SuperAdmin', 'AcademicAdmin', 'CollegeAdmin', 'Student'],
             pluginId: 'mingxu.graduation',
