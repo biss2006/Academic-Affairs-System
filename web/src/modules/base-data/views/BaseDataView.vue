@@ -1,15 +1,17 @@
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n'
 const { t } = useI18n()
-import ArchiveDialog from '../components/ArchiveDialog.vue'
-import CustomExportDialog from '../components/CustomExportDialog.vue'
-import { computed, onMounted, reactive, ref, watch } from 'vue'
+import ArchiveDialog from '../../../components/ArchiveDialog.vue'
+import CustomExportDialog from '../../../components/CustomExportDialog.vue'
+import { computed, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
+import { useVenueNatures, venueNatureValue } from '../composables/useVenueNatures'
+import ClassroomFields from '../components/ClassroomFields.vue'
 import { Document, Download, Plus, Refresh, Search, Upload } from '@element-plus/icons-vue'
 import { useRoute } from 'vue-router'
-import http, { apiErrorMessage } from '../api/http'
-import { downloadApiFile, importExcel } from '../api/excel'
-import { useAuthStore } from '../stores/auth'
-import { academicTermRowClass } from '../utils/academicTerms'
+import http, { apiErrorMessage } from '../../../api/http'
+import { downloadApiFile, importExcel } from '../../../api/excel'
+import { useAuthStore } from '../../../stores/auth'
+import { academicTermRowClass } from '../../../utils/academicTerms'
 
 type Kind = 'campuses' | 'colleges' | 'majors' | 'classes' | 'terms' | 'buildings' | 'classrooms' | 'course-categories'
 interface Row {
@@ -39,25 +41,25 @@ const route = useRoute()
 const groups = computed(() => ({
   organization: {
     title: t('baseData.organization'),
-    kicker: 'ORGANIZATION DIRECTORY',
+    kicker: t('baseData.sections.organization'),
     description: t('baseData.organizationDescription'),
     kinds: ['campuses', 'colleges', 'majors', 'classes'] as Kind[],
   },
   terms: {
     title: t('baseData.academicTerms'),
-    kicker: 'ACADEMIC CALENDAR',
+    kicker: t('baseData.sections.calendar'),
     description: t('baseData.termDescription'),
     kinds: ['terms'] as Kind[],
   },
   facilities: {
     title: t('baseData.facilities'),
-    kicker: 'TEACHING FACILITIES',
+    kicker: t('baseData.sections.facilities'),
     description: t('baseData.facilitiesDescription'),
     kinds: ['buildings', 'classrooms'] as Kind[],
   },
   'course-categories': {
     title: t('baseData.category'),
-    kicker: 'COURSE TAXONOMY',
+    kicker: t('baseData.sections.taxonomy'),
     description: t('baseData.categoryDescription'),
     kinds: ['course-categories'] as Kind[],
   },
@@ -126,28 +128,7 @@ const pagedRows = computed(() => serverPaged.value
       (currentPage.value - 1) * pageSize.value,
       currentPage.value * pageSize.value,
     ))
-const venueNatureOptions = computed(() => [
-  { value: 1, label: t('baseData.generalRoom') },
-  { value: 2, label: t('baseData.laboratory') },
-  { value: 4, label: t('baseData.training') },
-  { value: 8, label: t('baseData.computerLab') },
-  { value: 16, label: t('baseData.languageLab') },
-  { value: 32, label: t('baseData.sports') },
-  { value: 64, label: t('baseData.arts') },
-])
-const venueNatureValue = (value: unknown) => {
-  if (typeof value === 'number') return value
-  if (typeof value !== 'string') return 0
-  const names: Record<string, number> = {
-    GeneralClassroom: 1, Laboratory: 2, TrainingRoom: 4, ComputerLab: 8,
-    LanguageLab: 16, SportsVenue: 32, ArtsVenue: 64,
-  }
-  return value.split(',').reduce((sum, name) => sum | (names[name.trim()] ?? 0), 0)
-}
-const venueNatureLabel = (value: unknown) => venueNatureOptions.value
-  .filter((item) => (venueNatureValue(value) & item.value) !== 0)
-  .map((item) => item.label)
-  .join(t('baseData.listSeparator')) || t('baseData.unset')
+const { venueNatureOptions, venueNatureLabel } = useVenueNatures()
 
 function resetForm(row?: Row) {
   Object.keys(form).forEach((key) => delete form[key])
@@ -161,14 +142,16 @@ function resetForm(row?: Row) {
     capacity: 60, floor: 1, roomType: t('businessDefaults.baseData.standardClassroom'), teachingVenueNatures: [1], equipment: '',
   }, row ?? {})
   if (active.value === 'classrooms') {
-    const value = venueNatureValue((row as any)?.teachingVenueNature ?? 1)
+    const value = venueNatureValue(row?.teachingVenueNature ?? 1)
     form.teachingVenueNatures = venueNatureOptions.value
       .filter((item) => (value & item.value) !== 0)
       .map((item) => item.value)
   }
 }
 
+let listRequest = 0
 async function load(resetPage = true) {
+  const request = ++listRequest
   archiveSelection.value = []
   loading.value = true
   if (resetPage) currentPage.value = 1
@@ -178,22 +161,11 @@ async function load(resetPage = true) {
         ? {
             page: currentPage.value,
             pageSize: pageSize.value,
-            keyword: keyword.value.trim() || undefined,
-            ...(active.value === 'classes' ? {
-              collegeId: listFilters.collegeId,
-              majorId: listFilters.majorId,
-              grade: listFilters.grade,
-              isEnabled: listFilters.isEnabled,
-            } : {
-              campusId: listFilters.campusId,
-              buildingId: listFilters.buildingId,
-              minimumCapacity: listFilters.minimumCapacity,
-              teachingVenueNature: listFilters.teachingVenueNature,
-              isEnabled: listFilters.isEnabled,
-            }),
+            ...listParams(),
           }
         : undefined,
     })
+    if (request !== listRequest) return
     if (serverPaged.value) {
       rows.value = response.data.items
       total.value = response.data.total
@@ -206,9 +178,9 @@ async function load(resetPage = true) {
       total.value = rows.value.length
     }
   } catch (error) {
-    ElMessage.error(apiErrorMessage(error))
+    if (request === listRequest) ElMessage.error(apiErrorMessage(error))
   } finally {
-    loading.value = false
+    if (request === listRequest) loading.value = false
   }
 }
 
@@ -252,30 +224,33 @@ async function openExportDialog() {
   } catch (error) { ElMessage.error(apiErrorMessage(error)) }
 }
 
-async function exportRows(columns: number[], filename: string, format: string) {
-  try {
-    const params = active.value === 'classes'
+function listParams() {
+  return active.value === 'classes'
+    ? {
+        keyword: keyword.value.trim() || undefined,
+        collegeId: listFilters.collegeId, majorId: listFilters.majorId,
+        grade: listFilters.grade, isEnabled: listFilters.isEnabled,
+      }
+    : active.value === 'classrooms'
       ? {
           keyword: keyword.value.trim() || undefined,
-          collegeId: listFilters.collegeId, majorId: listFilters.majorId,
-          grade: listFilters.grade, isEnabled: listFilters.isEnabled,
+          campusId: listFilters.campusId, buildingId: listFilters.buildingId,
+          minimumCapacity: listFilters.minimumCapacity,
+          teachingVenueNature: listFilters.teachingVenueNature,
+          isEnabled: listFilters.isEnabled,
         }
-      : active.value === 'classrooms'
-        ? {
-            keyword: keyword.value.trim() || undefined,
-            campusId: listFilters.campusId, buildingId: listFilters.buildingId,
-            minimumCapacity: listFilters.minimumCapacity,
-            teachingVenueNature: listFilters.teachingVenueNature,
-            isEnabled: listFilters.isEnabled,
-          }
-        : {
-            keyword: keyword.value.trim() || undefined,
-            isArchived: active.value === 'terms' ? archiveFilter.value : undefined,
-          }
+      : {
+          keyword: keyword.value.trim() || undefined,
+          isArchived: active.value === 'terms' ? archiveFilter.value : undefined,
+        }
+}
+
+async function exportRows(columns: number[], filename: string, format: string) {
+  try {
     await downloadApiFile(
       `/base-data/${active.value}/export`,
       `${title.value}.xlsx`,
-      { params: { ...params, columns: columns.join(','), format } },
+      { params: { ...listParams(), columns: columns.join(','), format } },
       filename,
     )
     ElMessage.success(t('baseData.exported', { title: title.value }))
@@ -392,6 +367,11 @@ onMounted(async () => {
   await Promise.all([load(), loadReferences()])
 })
 
+onUnmounted(() => {
+  listRequest++
+  clearTimeout(keywordTimer)
+})
+
 watch(
   () => keyword.value,
   () => {
@@ -407,8 +387,7 @@ watch(
   () => route.meta.baseGroup,
   async () => {
     active.value = group.value.kinds[0]
-    keyword.value = ''
-    await load()
+    await changeTab()
   },
 )
 </script>
@@ -433,7 +412,7 @@ watch(
         v-if="tabs.length > 1"
         class="data-tabs"
         :style="{ '--tab-count': tabs.length }"
-        aria-:label="t('baseData.tabsAria')"
+        :aria-label="t('baseData.tabsAria')"
       >
         <button
           v-for="tab in tabs"
@@ -699,22 +678,17 @@ watch(
             <span v-if="form.isArchived" class="field-help">{{ t('baseData.unarchiveFirst') }}</span>
           </el-form-item>
         </template>
-        <el-form-item v-if="active === 'classrooms'" :label="t('baseData.parentBuilding')" required>
-          <el-select v-model="form.buildingId">
-            <el-option v-for="item in references.buildings" :key="item.id" :label="`${item.campusName} · ${item.name}`" :value="item.id" />
-          </el-select>
-        </el-form-item>
-        <div v-if="active === 'classrooms'" class="form-grid">
-          <el-form-item :label="t('businessLabels.capacity')"><el-input-number v-model="form.capacity" :min="1" :max="1000" /></el-form-item>
-          <el-form-item :label="t('baseData.locatedFloor')"><el-input-number v-model="form.floor" :min="1" :max="99" /></el-form-item>
-          <el-form-item :label="t('baseData.roomType')"><el-input v-model="form.roomType" /></el-form-item>
-        </div>
-        <el-form-item v-if="active === 'classrooms'" :label="t('baseData.teachingVenueNature')" required>
-          <el-checkbox-group v-model="form.teachingVenueNatures">
-            <el-checkbox v-for="item in venueNatureOptions" :key="item.value" :value="item.value">{{ item.label }}</el-checkbox>
-          </el-checkbox-group>
-        </el-form-item>
-        <el-form-item v-if="active === 'classrooms'" :label="t('baseData.equipment')"><el-input v-model="form.equipment" /></el-form-item>
+        <ClassroomFields
+          v-if="active === 'classrooms'"
+          v-model:building-id="form.buildingId"
+          v-model:capacity="form.capacity"
+          v-model:floor="form.floor"
+          v-model:room-type="form.roomType"
+          v-model:equipment="form.equipment"
+          v-model:teaching-venue-natures="form.teachingVenueNatures"
+          :buildings="references.buildings"
+          :venue-nature-options="venueNatureOptions"
+        />
         <div class="form-grid compact">
           <el-form-item :label="t('baseData.sort')"><el-input-number v-model="form.sortOrder" :min="0" /></el-form-item>
           <el-form-item :label="t('businessLabels.status')"><el-switch v-model="form.isEnabled" :active-text="t('businessLabels.enabled')" :inactive-text="t('baseData.disabled')" /></el-form-item>

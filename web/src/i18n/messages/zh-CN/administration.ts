@@ -616,6 +616,12 @@ export default {
   },
   customExport: { format: '导出格式', dbfHint: 'DBF 使用 GBK 编码和字符字段；字段名按所选顺序依次为 F001、F002 等。超长或无法编码的数据请使用 Excel 或 TXT。', title: '自定义导出', hint: '选择导出列并拖动排序，也可以使用上下箭头调整顺序。导出将应用当前筛选条件。', available: '可选导出列', selected: '已选导出列', addAll: '全部添加', clear: '清空', noneAvailable: '所有列均已选择', noneSelected: '请至少选择一列', filename: '文件名', up: '上移', down: '下移', remove: '移除' },
   baseData: {
+    sections: {
+      organization: "组织名录",
+      calendar: "校历管理",
+      facilities: "教学设施",
+      taxonomy: "课程分类",
+    },
     campus: "校区",
     campusHint: "学校的物理校区",
     college: "学院",

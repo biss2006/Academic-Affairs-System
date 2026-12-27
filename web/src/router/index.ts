@@ -86,7 +86,7 @@ const router = createRouter({
         {
           path: 'base-data/organization',
           name: 'organization-data',
-          component: () => import('../views/BaseDataView.vue'),
+          component: () => import('../modules/base-data/views/BaseDataView.vue'),
           meta: {
             roles: ['SuperAdmin', 'AcademicAdmin'],
             baseGroup: 'organization',
@@ -95,7 +95,7 @@ const router = createRouter({
         {
           path: 'base-data/terms',
           name: 'term-data',
-          component: () => import('../views/BaseDataView.vue'),
+          component: () => import('../modules/base-data/views/BaseDataView.vue'),
           meta: {
             roles: ['SuperAdmin', 'AcademicAdmin'],
             baseGroup: 'terms',
@@ -104,7 +104,7 @@ const router = createRouter({
         {
           path: 'base-data/facilities',
           name: 'facility-data',
-          component: () => import('../views/BaseDataView.vue'),
+          component: () => import('../modules/base-data/views/BaseDataView.vue'),
           meta: {
             roles: ['SuperAdmin', 'AcademicAdmin'],
             baseGroup: 'facilities',
@@ -113,7 +113,7 @@ const router = createRouter({
         {
           path: 'base-data/course-categories',
           name: 'course-category-data',
-          component: () => import('../views/BaseDataView.vue'),
+          component: () => import('../modules/base-data/views/BaseDataView.vue'),
           meta: {
             roles: ['SuperAdmin', 'AcademicAdmin'],
             baseGroup: 'course-categories',
