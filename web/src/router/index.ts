@@ -548,7 +548,7 @@ const router = createRouter({
         {
           path: 'evaluations',
           name: 'evaluations',
-          component: () => import('../views/EvaluationView.vue'),
+          component: () => import('../modules/evaluations/views/EvaluationView.vue'),
           meta: {
             roles: ['SuperAdmin', 'AcademicAdmin', 'CollegeAdmin', 'Teacher', 'Student', 'Leader'],
             pluginId: 'mingxu.evaluations',
