@@ -92,3 +92,25 @@ test('grade task search trims the three filters and resets pagination', async ({
   await page.locator('.grade-toolbar').getByRole('button', { name: '重置' }).click()
   await expect(list).toContainText('1---')
 })
+
+test('teacher imports lab scores into the experiment item', async ({ page }) => {
+  await moduleSession(page, 'Teacher')
+  const task = { id: 'task', courseName: '实验课程', classNames: [], teacherNames: [],
+    sheet: { id: 'sheet', status: 'Draft' } }
+  await page.route('**/api/grades/sheets*', route => route.fulfill({ json: { items: [task], total: 1 } }))
+  await page.route('**/api/grades/sheets/sheet?*', route => route.fulfill({ json: {
+    canEdit: true, sheet: { ...task, ...task.sheet, records: [], evaluationMethod: 'Percentage',
+      items: [{ id: 'other', name: '其他', weight: 90 },
+        { id: 'lab', name: '实验', weight: 10, sourceType: 'ExperimentSummary' }] },
+  } }))
+  const imports: unknown[] = []
+  await page.route('**/api/grades/sheets/sheet/import-experiment-scores', route => {
+    imports.push(route.request().postDataJSON())
+    return route.fulfill({ json: { publishedProjectCount: 1, importedCount: 2 } })
+  })
+  await page.goto('/grades')
+  await page.getByRole('button', { name: /实验课程/ }).click()
+  await expect(page.getByRole('combobox', { name: '实验成绩导入目标' })).toBeVisible()
+  await page.locator('.experiment-import button').click()
+  await expect.poll(() => imports).toEqual([{ gradeItemId: 'lab' }])
+})

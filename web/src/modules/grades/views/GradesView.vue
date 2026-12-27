@@ -8,20 +8,12 @@ import GradeTaskList from "../components/GradeTaskList.vue";
 import GradeTaskFilters from "../components/GradeTaskFilters.vue";
 import type { GradeTask, TaskFilters } from "../types/tasks";
 import { queryGradeTasks } from "../api/tasks";
-import CustomExportDialog from "../../../components/CustomExportDialog.vue";
+import GradeActions from "../components/GradeActions.vue";
+import GradeSubmissionBatches from "../components/GradeSubmissionBatches.vue";
+import GradeRecordToolbar from "../components/GradeRecordToolbar.vue";
 import GradeAppealPanel from "../../../components/GradeAppealPanel.vue";
-import { computed, onMounted, reactive, ref, watch } from "vue";
-import {
-  Check,
-  DocumentChecked,
-  Download,
-  EditPen,
-  Plus,
-  Promotion,
-  Refresh,
-  Search,
-  Upload,
-} from "@element-plus/icons-vue";
+import { computed, onMounted, ref, watch } from "vue";
+import { Plus, Refresh } from "@element-plus/icons-vue";
 import http, { apiErrorMessage } from "../../../api/http";
 
 import { useAuthStore } from "../../../stores/auth";
@@ -30,7 +22,6 @@ import { defaultAcademicTermId, type AcademicTermLike } from "../../../utils/aca
 import GradeEntryTable from "../components/GradeEntryTable.vue";
 import StudentTranscript from "../components/StudentTranscript.vue";
 import CreateGradeSheetDialog from "../components/CreateGradeSheetDialog.vue";
-import { useGradeFiles } from "../composables/useGradeFiles";
 import { loadTranscript } from "../api/sheets";
 import type { Transcript } from "../types/grades";
 import GradeStatistics from "../components/GradeStatistics.vue";
@@ -53,7 +44,7 @@ const transcript = ref<Transcript>({ student: null, records: [] });
 const createSheetDialog = ref<InstanceType<typeof CreateGradeSheetDialog>>();
 const loading = ref(false);
 const detailLoading = ref(false);
-const evaluationToolDialog = ref(false);
+const gradeActions = ref<InstanceType<typeof GradeActions>>();
 function defaultFilters(): TaskFilters {
   return {
     termId: defaultAcademicTermId(terms.value),
@@ -79,19 +70,8 @@ const missingRequiredOnly = ref(false);
 const experimentGradeItemId = ref("");
 const { autoSaveState, registerBusy, resetSnapshot, withGradeRegister, saveRecords } =
   useGradeRegister(detail, loadDetail);
-const {
-  selectedGradeRecords, handleGradeSelectionChange, partialSubmitDialog, partialSubmitForm,
-  openPartialSubmit, submitPartialGrades, submitSelectedStudentsForReview, submitSheet,
-  approveSubmissionBatch, openReturnBatch, publishSubmissionBatch,
-  returnDialog, returnComment, returnBatchId, approveSheet, openReturn, returnSheet, publishSheet,
-} = useGradeReview(() => detail.value.id, recordPage, missingRequiredOnly, loadDetail, refreshTasks);
-const evaluationToolForm = reactive({
-  passScore: 60,
-  aMinimum: 90,
-  bMinimum: 80,
-  cMinimum: 70,
-  dMinimum: 60,
-});
+const review = useGradeReview(() => detail.value.id, recordPage, missingRequiredOnly, loadDetail, refreshTasks);
+const { selectedGradeRecords, handleGradeSelectionChange } = review;
 
 const targetSheetId = computed(() => {
   const value = route.query.sheetId;
@@ -108,34 +88,6 @@ const statusLabels = computed<Record<string, string>>(() => ({
   Approved: t("gradesScript.approved"),
   Published: t("gradesScript.published"),
   Returned: t("gradesScript.returned"),
-}));
-const statusMeta = computed<
-  Record<string, { icon: string; description: string }>
->(() => ({
-  Draft: {
-    icon: "📝",
-    description: t("gradesScript.theInstructorIsEnteringGrades"),
-  },
-  Submitted: {
-    icon: "📤",
-    description: t("gradesScript.submittedForCollegeReview"),
-  },
-  Approved: {
-    icon: "✅",
-    description: t(
-      "gradesScript.approvedByTheCollegeAwaitingUniversityPublication",
-    ),
-  },
-  Published: {
-    icon: "📢",
-    description: t("gradesScript.gradesPublishedToStudents"),
-  },
-  Returned: {
-    icon: "↩️",
-    description: t(
-      "gradesScript.returnedByTheCollegeTheInstructorMustReviseAndResubmit",
-    ),
-  },
 }));
 const examStatusLabels = computed<Record<string, string>>(() => ({
   Normal: t("gradesScript.normal"),
@@ -289,67 +241,10 @@ function toggleMissingRequired() {
   return withGradeRegister(() => loadDetail(1, !missingRequiredOnly.value));
 }
 
-async function applyEvaluationTool() {
-  try {
-    const response = (
-      await http.post(
-        `/grades/sheets/${detail.value.id}/apply-evaluation-tool`,
-        evaluationToolForm,
-      )
-    ).data;
-    evaluationToolDialog.value = false;
-    ElMessage.success(
-      t("gradesScript.evaluations", { count: response.updated }),
-    );
-    await loadDetail();
-  } catch (error) {
-    ElMessage.error(apiErrorMessage(error));
-  }
-}
-
 watch([targetSheetId, targetTaskId], async () => {
   if (!isStudent.value) await load(true);
 });
 
-async function importExperimentScores() {
-  if (!experimentGradeItemId.value) {
-    ElMessage.warning(
-      t("gradesScript.selectTheCourseGradeItemThatWillReceiveLabGrades"),
-    );
-    return;
-  }
-
-  try {
-    const result = (
-      await http.post(
-        `/grades/sheets/${detail.value.id}/import-experiment-scores`,
-        { gradeItemId: experimentGradeItemId.value },
-      )
-    ).data;
-    const missingHint =
-      result.missingCount > 0
-        ? t("gradesScript.missing", { count: result.missingCount })
-        : "";
-    const lockedHint =
-      result.lockedCount > 0
-        ? t("gradesScript.lockedHint", { count: result.lockedCount })
-        : "";
-    ElMessage.success(
-      t("gradesScript.importLab", {
-        projects: result.publishedProjectCount,
-        students: result.importedCount,
-        missing: missingHint,
-        locked: lockedHint,
-      }),
-    );
-    await loadDetail();
-  } catch (error) {
-    ElMessage.error(apiErrorMessage(error));
-  }
-}
-
-const { downloadTemplate, openGradeExport, exportGrades, chooseImportFile, handleImport } =
-  useGradeFiles(() => detail.value, withGradeRegister, loadDetail);
 onMounted(async () => {
   try {
     terms.value = (await http.get("/base-data/terms")).data;
@@ -529,157 +424,25 @@ onMounted(async () => {
               show-icon
             />
 
-            <section
-              v-if="detail.submissionBatches?.length"
-              class="grade-submission-batches"
-            >
-              <header>
-                <div>
-                  <b>{{
-                    t("workflowBatch.partialStudentGradePublicationBatches")
-                  }}</b>
-                  <small>{{
-                    t(
-                      "workflowBatch.eachBatchIsReviewedByTheCollegeAndPublishedByTheUniversitySeparately",
-                    )
-                  }}</small>
-                </div>
-              </header>
-              <article
-                v-for="batch in detail.submissionBatches"
-                :key="batch.id"
-              >
-                <div class="batch-summary">
-                  <i :class="batch.status.toLowerCase()">{{
-                    statusLabels[batch.status]
-                  }}</i>
-                  <b>{{
-                    t("gradesTemplate.countStudents", {
-                      count: batch.studentCount,
-                    })
-                  }}</b>
-                  <span
-                    >{{
-                      batch.students
-                        .map((student: any) => student.name)
-                        .join(t("academicPlanning.separator"))
-                    }}{{
-                      batch.studentCount > batch.students.length
-                        ? t("gradesTemplate.andOthers")
-                        : ""
-                    }}</span
-                  >
-                  <small v-if="batch.reviewComment">{{
-                    t("gradesTemplate.returnCommentComment", {
-                      comment: batch.reviewComment,
-                    })
-                  }}</small>
-                </div>
-                <div class="batch-actions">
-                  <el-button
-                    text
-                    type="primary"
-                    size="small"
-                    @click="
-                      $router.push({
-                        path: '/approvals',
-                        query: {
-                          progressType: 'GradeSubmissionBatch',
-                          progressId: batch.id,
-                        },
-                      })
-                    "
-                    >{{ t("approvalProgress.title") }}</el-button
-                  >
-                  <el-button
-                    v-if="
-                      detail.canReviewBatches && batch.status === 'Submitted'
-                    "
-                    type="danger"
-                    plain
-                    size="small"
-                    @click="openReturnBatch(batch)"
-                    >{{ t("adjustmentBatch.return") }}</el-button
-                  >
-                  <el-button
-                    v-if="
-                      detail.canReviewBatches && batch.status === 'Submitted'
-                    "
-                    type="success"
-                    size="small"
-                    :icon="Check"
-                    @click="withGradeRegister(() => approveSubmissionBatch(batch))"
-                    >{{ t("workflowBatch.approve") }}</el-button
-                  >
-                  <el-button
-                    v-if="
-                      detail.canPublishBatches && batch.status === 'Approved'
-                    "
-                    type="primary"
-                    size="small"
-                    :icon="Promotion"
-                    @click="withGradeRegister(() => publishSubmissionBatch(batch))"
-                    >{{ t("batchBusiness.finalPublication") }}</el-button
-                  >
-                </div>
-              </article>
-            </section>
-
-            <section class="grade-record-toolbar">
-              <el-input
-                v-model="recordKeyword"
-                clearable
-                :prefix-icon="Search"
-                :placeholder="
-                  t(
-                    'gradesTemplate.searchNameStudentNumberOrAdministrativeClass',
-                  )
-                "
-                @keyup.enter="searchRecords"
-                @clear="searchRecords"
-              />
-              <el-button :icon="Search" @click="searchRecords">{{
-                t("workflowBatch.findStudents")
-              }}</el-button>
-              <el-button
-                v-if="canExportGrades"
-                :icon="Download"
-                :disabled="registerBusy"
-                @click="openGradeExport"
-              >{{ t("gradesScript.exportGrades") }}</el-button>
-              <el-button
-                v-if="detail.canEdit || missingRequiredOnly"
-                :aria-pressed="missingRequiredOnly"
-                :type="missingRequiredOnly ? 'warning' : 'default'"
-                @click="toggleMissingRequired"
-              >{{ t("gradesTemplate.onlyMissingRequired") }}</el-button>
-              <el-button
-                v-if="detail.canEdit"
-                plain
-                :disabled="!selectedGradeRecords.length"
-                @click="openPartialSubmit"
-                >{{
-                  t("gradesTemplate.submitSelectedComponentsCount", {
-                    count: selectedGradeRecords.length,
-                  })
-                }}</el-button
-              >
-              <el-button
-                v-if="detail.canEdit"
-                type="primary"
-                :disabled="!selectedGradeRecords.length"
-                @click="withGradeRegister(submitSelectedStudentsForReview)"
-                >{{
-                  t("workflowBatch.submitSelectedStudentsForReview")
-                }}</el-button
-              >
-              <span>{{
-                t("gradesTemplate.recordSearchResults", {
-                  count: detail.recordTotal,
-                  page: recordPage,
-                })
-              }}</span>
-            </section>
+            <GradeSubmissionBatches
+              :detail="detail"
+              :review="review"
+              :with-grade-register="withGradeRegister"
+              :status-labels="statusLabels"
+            />
+            <GradeRecordToolbar
+              v-model="recordKeyword"
+              :detail="detail"
+              :review="review"
+              :with-grade-register="withGradeRegister"
+              :can-export-grades="!!canExportGrades"
+              :register-busy="registerBusy"
+              :missing-required-only="missingRequiredOnly"
+              :record-page="recordPage"
+              @search="searchRecords"
+              @export="gradeActions?.openGradeExport()"
+              @toggle-missing="toggleMissingRequired"
+            />
 
             <GradeEntryTable
               :detail="detail"
@@ -699,147 +462,18 @@ onMounted(async () => {
               @current-change="changeRecordPage"
             />
 
-            <input
-              ref="importFileInput"
-              type="file"
-              accept=".xlsx"
-              style="display: none"
-              @change="handleImport"
+            <GradeActions
+              ref="gradeActions"
+              v-model="experimentGradeItemId"
+              :detail="detail"
+              :review="review"
+              :with-grade-register="withGradeRegister"
+              :status-labels="statusLabels"
+              :register-busy="registerBusy"
+              :auto-save-state="autoSaveState"
+              :save-records="saveRecords"
+              :load-detail="loadDetail"
             />
-
-            <footer class="grade-actions">
-              <div class="workflow-status">
-                <span
-                  >{{ statusMeta[detail.status]?.icon }}
-                  {{ statusLabels[detail.status] }}</span
-                >
-                <small>{{ statusMeta[detail.status]?.description }}</small>
-                <small
-                  v-if="
-                    detail.needsCollegeReview &&
-                    (detail.status === 'Submitted' ||
-                      detail.status === 'Approved')
-                  "
-                  class="college-hint"
-                >
-                  {{
-                    t("gradesTemplate.offeringCollegeCollege", {
-                      college: detail.needsCollegeReview,
-                    })
-                  }}
-                </small>
-                <small v-if="detail.canEdit" class="autosave-state">
-                  {{
-                    autoSaveState === "saving"
-                      ? t("experimentGradeTemplate.autosaving")
-                      : autoSaveState === "saved"
-                        ? t("experimentGradeTemplate.autosaved")
-                        : autoSaveState === "error"
-                          ? t(
-                              "experimentGradeTemplate.autosaveFailedSaveManually",
-                            )
-                          : t(
-                              "experimentGradeTemplate.autosavesAfterOneMinuteOfInactivity",
-                            )
-                  }}
-                </small>
-              </div>
-              <div class="grade-actions-buttons">
-                <div
-                  v-if="detail.canEdit && detail.items?.length"
-                  class="experiment-import"
-                >
-                  <el-select
-                    v-model="experimentGradeItemId"
-                    :placeholder="
-                      t('gradesTemplate.selectACourseGradeComponent')
-                    "
-                    aria-:label="t('gradesTemplate.labGradeImportTarget')"
-                  >
-                    <el-option
-                      v-for="item in detail.items"
-                      :key="item.id"
-                      :label="`${item.name} ${item.weight}%`"
-                      :value="item.id"
-                    />
-                  </el-select>
-                  <el-button :icon="Refresh" @click="withGradeRegister(importExperimentScores)">{{
-                    t("workflowBatch.importLabGrades")
-                  }}</el-button>
-                </div>
-                <el-button
-                  v-if="detail.canEdit"
-                  :icon="Download"
-                  @click="downloadTemplate"
-                  >{{ t("businessLabels.downloadTemplate") }}</el-button
-                >
-                <el-button
-                  v-if="detail.canEdit"
-                  :icon="Upload"
-                  @click="chooseImportFile"
-                  >{{ t("workflowBatch.importExcel") }}</el-button
-                >
-                <el-button
-                  v-if="
-                    detail.canEdit && detail.evaluationMethod !== 'Percentage'
-                  "
-                  :icon="Refresh"
-                  @click="evaluationToolDialog = true"
-                  >{{ t("workflowBatch.gradingTool") }}</el-button
-                >
-                <el-button
-                  v-if="detail.canEdit"
-                  :icon="EditPen"
-                  @click="saveRecords()"
-                  >{{ t("workflowBatch.saveGrades") }}</el-button
-                >
-                <el-button
-                  v-if="detail.canEdit"
-                  plain
-                  :icon="DocumentChecked"
-                  @click="openPartialSubmit"
-                  >{{ t("workflowBatch.submitSelectedComponents") }}</el-button
-                >
-                <el-button
-                  v-if="detail.canEdit"
-                  type="primary"
-                  plain
-                  :icon="Promotion"
-                  @click="withGradeRegister(submitSelectedStudentsForReview)"
-                  >{{
-                    t("workflowBatch.submitSelectedStudentsForReview")
-                  }}</el-button
-                >
-                <el-button
-                  v-if="detail.canEdit"
-                  type="primary"
-                  :icon="Promotion"
-                  @click="withGradeRegister(submitSheet)"
-                  >{{ t("workflowBatch.submitForReview") }}</el-button
-                >
-                <el-button
-                  v-if="detail.canReview"
-                  type="danger"
-                  plain
-                  @click="openReturn"
-                  >{{ t("workflowBatch.returnForRevision") }}</el-button
-                >
-                <el-button
-                  v-if="detail.canReview"
-                  type="success"
-                  :icon="Check"
-                  @click="withGradeRegister(approveSheet)"
-                  >{{ t("workflowBatch.approve") }}</el-button
-                >
-                <el-button
-                  v-if="detail.canPublish"
-                  type="primary"
-                  :icon="Promotion"
-                  @click="withGradeRegister(publishSheet)"
-                  >{{ t("workflowBatch.publishGrades") }}</el-button
-                >
-              </div>
-            </footer>
           </template>
         </main>
       </section>
@@ -854,261 +488,10 @@ onMounted(async () => {
       :refresh="refreshTasks"
     />
 
-    <el-dialog
-      v-model="partialSubmitDialog"
-      :title="t('workflowBatch.submitGradesInBatches')"
-      width="560px"
-    >
-      <el-alert
-        :title="
-          t('gradesTemplate.countStudentsSelected', {
-            count: selectedGradeRecords.length,
-          })
-        "
-        :description="
-          t(
-            'workflowBatch.theSelectedComponentsForSelectedStudentsLockImmediatelyOtherEntriesRemainEditableStudentsCannotSeeTheseGradesBeforeTheWholeSheetIsSubmittedForReview',
-          )
-        "
-        type="info"
-        :closable="false"
-        show-icon
-        style="margin-bottom: 16px"
-      />
-      <el-form label-position="top">
-        <el-form-item
-          :label="t('workflowBatch.selectComponentsForThisSubmission')"
-          required
-        >
-          <el-checkbox v-model="partialSubmitForm.regularScore">
-            {{
-              t("gradesTemplate.courseworkWeight2", {
-                weight: detail?.regularWeight,
-              })
-            }}
-          </el-checkbox>
-          <el-checkbox-group
-            v-model="partialSubmitForm.gradeItemIds"
-            class="partial-submit-items"
-          >
-            <el-checkbox
-              v-for="item in detail?.items ?? []"
-              :key="item.id"
-              :value="item.id"
-            >
-              {{ item.name }}（{{ item.weight }}%）
-            </el-checkbox>
-          </el-checkbox-group>
-          <el-checkbox v-model="partialSubmitForm.finalScore">
-            {{
-              t("gradesTemplate.finalExamWeight3", {
-                weight: detail?.finalWeight,
-              })
-            }}
-          </el-checkbox>
-          <el-checkbox
-            v-if="detail?.evaluationMethod !== 'Percentage'"
-            v-model="partialSubmitForm.finalEvaluation"
-          >
-            {{ t("workflowBatch.finalEvaluation") }}
-          </el-checkbox>
-        </el-form-item>
-      </el-form>
-      <template #footer>
-        <el-button @click="partialSubmitDialog = false">{{
-          t("businessLabels.cancel")
-        }}</el-button>
-        <el-button type="primary" :loading="registerBusy" @click="withGradeRegister(submitPartialGrades)">{{
-          t("workflowBatch.confirmBatchSubmission")
-        }}</el-button>
-      </template>
-    </el-dialog>
-
-    <el-dialog
-      v-model="evaluationToolDialog"
-      :title="t('workflowBatch.instructorGradingTool')"
-      width="560px"
-    >
-      <el-alert
-        :title="
-          t(
-            'workflowBatch.generateFinalEvaluationsFromCurrentTotalScoresTheyCanBeAdjustedIndividuallyAfterward',
-          )
-        "
-        type="info"
-        :closable="false"
-        style="margin-bottom: 16px"
-      />
-      <el-form
-        v-if="detail?.evaluationMethod === 'PassFail'"
-        label-position="top"
-      >
-        <el-form-item :label="t('workflowBatch.passingThreshold')">
-          <el-input-number
-            v-model="evaluationToolForm.passScore"
-            :min="0"
-            :max="100"
-          />
-        </el-form-item>
-      </el-form>
-      <el-form v-else label-position="top">
-        <div class="form-grid">
-          <el-form-item
-            :label="t('gradesTemplate.minimumScoreForGrade', { grade: 'A' })"
-            ><el-input-number
-              v-model="evaluationToolForm.aMinimum"
-              :min="0"
-              :max="100"
-          /></el-form-item>
-          <el-form-item
-            :label="t('gradesTemplate.minimumScoreForGrade', { grade: 'B' })"
-            ><el-input-number
-              v-model="evaluationToolForm.bMinimum"
-              :min="0"
-              :max="100"
-          /></el-form-item>
-          <el-form-item
-            :label="t('gradesTemplate.minimumScoreForGrade', { grade: 'C' })"
-            ><el-input-number
-              v-model="evaluationToolForm.cMinimum"
-              :min="0"
-              :max="100"
-          /></el-form-item>
-          <el-form-item
-            :label="t('gradesTemplate.minimumScoreForGrade', { grade: 'D' })"
-            ><el-input-number
-              v-model="evaluationToolForm.dMinimum"
-              :min="0"
-              :max="100"
-          /></el-form-item>
-        </div>
-        <p class="field-hint">
-          {{
-            t(
-              "workflowBatch.scoresBelowTheDThresholdAreAssignedEEIsAFailingGrade",
-            )
-          }}
-        </p>
-      </el-form>
-      <template #footer>
-        <el-button @click="evaluationToolDialog = false">{{
-          t("businessLabels.cancel")
-        }}</el-button>
-        <el-button type="primary" :loading="registerBusy" @click="withGradeRegister(applyEvaluationTool)">{{
-          t("workflowBatch.generateEvaluations")
-        }}</el-button>
-      </template>
-    </el-dialog>
-
-    <el-dialog
-      v-model="returnDialog"
-      :title="
-        returnBatchId
-          ? t('gradesTemplate.returnSelectedStudentsGrades')
-          : t('gradesTemplate.returnGradeSheet')
-      "
-      width="560px"
-    >
-      <el-form label-position="top">
-        <el-form-item :label="t('workflowBatch.revisionInstructions')" required>
-          <el-input
-            v-model="returnComment"
-            type="textarea"
-            :rows="4"
-            maxlength="500"
-            show-word-limit
-          />
-        </el-form-item>
-      </el-form>
-      <template #footer>
-        <el-button @click="returnDialog = false">{{
-          t("businessLabels.cancel")
-        }}</el-button>
-        <el-button type="danger" :loading="registerBusy" @click="withGradeRegister(returnSheet)">{{
-          t("workflowBatch.confirmReturn")
-        }}</el-button>
-      </template>
-    </el-dialog>
   </div>
-  <CustomExportDialog ref="exportDialog" :hint="t('gradesScript.teachingClassExportHint')" @export="exportGrades" />
 </template>
 
 <style scoped>
-.partial-submit-items {
-  display: grid;
-  width: 100%;
-  padding-left: 24px;
-}
-.grade-submission-batches {
-  margin: 12px 16px 0;
-  border: 1px solid #d8e2ef;
-  border-radius: var(--radius-control);
-  background: #f8fbff;
-}
-.grade-submission-batches > header {
-  padding: 10px 12px;
-  border-bottom: 1px solid #d8e2ef;
-}
-.grade-submission-batches > header div {
-  display: flex;
-  align-items: baseline;
-  gap: 10px;
-}
-.grade-submission-batches > header small {
-  color: var(--muted);
-}
-.grade-submission-batches article {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 10px 12px;
-}
-.grade-submission-batches article + article {
-  border-top: 1px solid #e5ebf3;
-}
-.batch-summary {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-.batch-summary i {
-  padding: 2px 7px;
-  border-radius: 999px;
-  background: #e7edf6;
-  font-style: normal;
-  font-size: 11px;
-}
-.batch-summary i.submitted {
-  color: #8a5a00;
-  background: #fff1ce;
-}
-.batch-summary i.approved {
-  color: #176b52;
-  background: #dff4eb;
-}
-.batch-summary i.published {
-  color: #315a9b;
-  background: #e4edfb;
-}
-.batch-summary i.returned {
-  color: #a33b35;
-  background: #fde7e5;
-}
-.batch-summary span,
-.batch-summary small {
-  color: var(--muted);
-  font-size: 12px;
-}
-.batch-summary small {
-  width: 100%;
-}
-.batch-actions {
-  display: flex;
-  gap: 6px;
-  flex-shrink: 0;
-}
 /* College review */
 .college-meta {
   color: var(--muted);
@@ -1125,88 +508,14 @@ onMounted(async () => {
   font-size: 11px;
   color: var(--muted);
 }
-.workflow-status {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-.workflow-status span {
-  font-weight: 650;
-  font-size: 13px;
-}
-.workflow-status small {
-  color: var(--muted);
-  font-size: 11px;
-}
-.workflow-status .college-hint {
-  color: #6b4e16;
-  font-weight: 600;
-}
-.grade-actions {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 8px;
-  padding: 12px 16px;
-  border-top: 1px solid var(--line);
-  background: #fafbfc;
-}
-.grade-actions-buttons {
-  display: flex;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-.experiment-import {
-  display: flex;
-  gap: 6px;
-  align-items: center;
-  padding-right: 8px;
-  border-right: 1px solid var(--line);
-}
-.experiment-import .el-select {
-  width: 165px;
-}
-.grade-record-toolbar {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
-  padding: 12px 16px;
-  border-bottom: 1px solid var(--line);
-  background: var(--surface-muted);
-}
-.grade-record-toolbar .el-input {
-  width: min(300px, 100%);
-}
-.grade-record-toolbar > span {
-  margin-left: auto;
-  color: var(--muted);
-  font-size: 11px;
-}
 .grade-record-pagination {
   justify-content: flex-end;
   padding: 14px 16px;
   border-top: 1px solid var(--line);
 }
 @media (max-width: 760px) {
-  .grade-record-toolbar > span {
-    width: 100%;
-    margin-left: 0;
-  }
   .grade-record-pagination {
     justify-content: center;
-  }
-  .experiment-import {
-    width: 100%;
-    padding-right: 0;
-    padding-bottom: 8px;
-    border-right: 0;
-    border-bottom: 1px solid var(--line);
-  }
-  .experiment-import .el-select {
-    flex: 1;
-    width: auto;
   }
 }
 </style>
