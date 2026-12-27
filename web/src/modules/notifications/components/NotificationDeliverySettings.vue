@@ -2,8 +2,8 @@
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Bell, Delete, Message, Refresh } from '@element-plus/icons-vue'
-import http, { apiErrorMessage } from '../api/http'
-import { localeSettings, supportedLocales, type AppLocale } from '../i18n'
+import http, { apiErrorMessage } from '../../../api/http'
+import { localeSettings, supportedLocales, type AppLocale } from '../../../i18n'
 
 const loading = ref(false)
 const saving = ref(false)

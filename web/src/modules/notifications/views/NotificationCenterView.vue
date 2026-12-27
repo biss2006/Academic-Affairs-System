@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { getDisplayLocale } from "../i18n";
+import { getDisplayLocale } from "../../../i18n";
+import { useCursorPaging } from "../../../composables/useCursorPaging";
 import { useI18n } from "vue-i18n";
 const { t, locale } = useI18n();
 import { computed, defineAsyncComponent, onMounted, reactive, ref, watch } from "vue";
@@ -16,10 +17,10 @@ import {
   User,
 } from "@element-plus/icons-vue";
 import { useRouter } from "vue-router";
-import http, { apiErrorMessage } from "../api/http";
-import RichMessageContent from "../components/RichMessageContent.vue";
+import http, { apiErrorMessage } from "../../../api/http";
+import RichMessageContent from "../../../components/RichMessageContent.vue";
 import NotificationDeliverySettings from "../components/NotificationDeliverySettings.vue";
-import { useAuthStore } from "../stores/auth";
+import { useAuthStore } from "../../../stores/auth";
 
 const router = useRouter();
 const auth = useAuthStore();
@@ -46,18 +47,19 @@ const markingAllRead = ref(false);
 const sending = ref(false);
 const composerLoading = ref(false);
 const recipientLoading = ref(false);
-const page = ref(1);
-const inboxCursors = ref<string[]>([]);
-const nextInboxCursor = ref<string>();
-const inboxHasMore = ref(false);
-const sentPage = ref(1);
-const sentCursors = ref<string[]>([]);
-const nextSentCursor = ref<string>();
-const sentHasMore = ref(false);
-const recipientPage = ref(1);
-const recipientCursors = ref<string[]>([]);
-const nextRecipientCursor = ref<string>();
-const recipientHasMore = ref(false);
+const sentLoading = ref(false);
+const {
+  page: inboxPage, cursors: inboxCursors, nextCursor: nextInboxCursor, hasMore: inboxHasMore,
+  nextPage: nextInboxPage, previousPage: previousInboxPage, resetCursor: resetInboxCursor,
+} = useCursorPaging(reactive({ page: 1 }), loading, () => load());
+const {
+  page: sentPage, cursors: sentCursors, nextCursor: nextSentCursor, hasMore: sentHasMore,
+  nextPage: nextSentPage, previousPage: previousSentPage, resetCursor: resetSentCursor,
+} = useCursorPaging(reactive({ page: 1 }), sentLoading, () => loadSent());
+const {
+  page: recipientPage, cursors: recipientCursors, nextCursor: nextRecipientCursor, hasMore: recipientHasMore,
+  nextPage: nextRecipientPage, previousPage: previousRecipientPage, resetCursor: resetRecipientCursor,
+} = useCursorPaging(reactive({ page: 1 }), recipientLoading, () => loadRecipients());
 const pageSize = 20;
 const recipientPageSize = 30;
 const unreadOnly = ref(false);
@@ -182,14 +184,12 @@ function categoryClass(value: string) {
 }
 
 let inboxRequest = 0;
+let sentRequest = 0;
+let recipientRequest = 0;
 
 async function load(reset = false) {
   const request = ++inboxRequest;
-  if (reset) {
-    page.value = 1;
-    inboxCursors.value = [];
-    nextInboxCursor.value = undefined;
-  }
+  if (reset) resetInboxCursor();
   loading.value = true;
   try {
     const { data } = await http.get("/notifications", {
@@ -217,53 +217,23 @@ async function load(reset = false) {
   }
 }
 
-async function nextInboxPage() {
-  if (!nextInboxCursor.value || loading.value) return;
-  inboxCursors.value.push(nextInboxCursor.value);
-  page.value++;
-  await load();
-}
-
-async function previousInboxPage() {
-  if (!inboxCursors.value.length || loading.value) return;
-  inboxCursors.value.pop();
-  page.value--;
-  await load();
-}
-
 async function loadSent(reset = false) {
-  if (reset) {
-    sentPage.value = 1;
-    sentCursors.value = [];
-    nextSentCursor.value = undefined;
-  }
-  loading.value = true;
+  const request = ++sentRequest;
+  if (reset) resetSentCursor();
+  sentLoading.value = true;
   try {
     const { data } = await http.get("/notifications/sent", {
       params: { cursor: sentCursors.value.at(-1), pageSize },
     });
+    if (request !== sentRequest) return;
     sentMessages.value = data.items;
     sentHasMore.value = data.hasMore;
     nextSentCursor.value = data.nextCursor;
   } catch (error) {
-    ElMessage.error(apiErrorMessage(error));
+    if (request === sentRequest) ElMessage.error(apiErrorMessage(error));
   } finally {
-    loading.value = false;
+    if (request === sentRequest) sentLoading.value = false;
   }
-}
-
-async function nextSentPage() {
-  if (!nextSentCursor.value || loading.value) return;
-  sentCursors.value.push(nextSentCursor.value);
-  sentPage.value++;
-  await loadSent();
-}
-
-async function previousSentPage() {
-  if (!sentCursors.value.length || loading.value) return;
-  sentCursors.value.pop();
-  sentPage.value--;
-  await loadSent();
 }
 
 async function loadComposer() {
@@ -295,39 +265,23 @@ function recipientParams() {
 
 async function loadRecipients(reset = false) {
   if (!isAdministratorComposer.value) return;
-  if (reset) {
-    recipientPage.value = 1;
-    recipientCursors.value = [];
-    nextRecipientCursor.value = undefined;
-  }
+  const request = ++recipientRequest;
+  if (reset) resetRecipientCursor();
   recipientLoading.value = true;
   try {
     const { data } = await http.get("/notifications/recipients", {
       params: recipientParams(),
     });
+    if (request !== recipientRequest) return;
     recipientItems.value = data.items;
     recipientTotal.value = data.total;
     recipientHasMore.value = data.hasMore;
     nextRecipientCursor.value = data.nextCursor;
   } catch (error) {
-    ElMessage.error(apiErrorMessage(error));
+    if (request === recipientRequest) ElMessage.error(apiErrorMessage(error));
   } finally {
-    recipientLoading.value = false;
+    if (request === recipientRequest) recipientLoading.value = false;
   }
-}
-
-async function nextRecipientPage() {
-  if (!nextRecipientCursor.value || recipientLoading.value) return;
-  recipientCursors.value.push(nextRecipientCursor.value);
-  recipientPage.value++;
-  await loadRecipients();
-}
-
-async function previousRecipientPage() {
-  if (!recipientCursors.value.length || recipientLoading.value) return;
-  recipientCursors.value.pop();
-  recipientPage.value--;
-  await loadRecipients();
 }
 
 async function changeRecipientMode(value: "Scope" | "Filtered" | "Selected") {
@@ -697,7 +651,7 @@ watch(locale, () => {
         >
           {{ t("notificationBatch.previousBatch") }}
         </el-button>
-        <span>{{ t("notificationBatch.batchPage", { page: page }) }}</span>
+        <span>{{ t("notificationBatch.batchPage", { page: inboxPage }) }}</span>
         <el-button
           type="primary"
           :disabled="!inboxHasMore || loading"
@@ -1097,7 +1051,7 @@ watch(locale, () => {
     </section>
 
     <template v-else-if="activeTab === 'sent'">
-      <section v-loading="loading" class="sent-list">
+      <section v-loading="sentLoading" class="sent-list">
         <article v-for="item in sentMessages" :key="item.id" class="sent-card">
           <header>
             <span :class="['category-pill', categoryClass(item.category)]">
@@ -1119,14 +1073,14 @@ watch(locale, () => {
           </footer>
         </article>
         <el-empty
-          v-if="!loading && !sentMessages.length"
+          v-if="!sentLoading && !sentMessages.length"
           :description="t('notificationBatch.noSentMessagesYet')"
         />
       </section>
 
       <div v-if="sentCursors.length || sentHasMore" class="cursor-pager">
         <el-button
-          :disabled="!sentCursors.length || loading"
+          :disabled="!sentCursors.length || sentLoading"
           @click="previousSentPage"
         >
           {{ t("notificationBatch.previousBatch") }}
@@ -1134,7 +1088,7 @@ watch(locale, () => {
         <span>{{ t("notificationBatch.batchPage", { page: sentPage }) }}</span>
         <el-button
           type="primary"
-          :disabled="!sentHasMore || loading"
+          :disabled="!sentHasMore || sentLoading"
           @click="nextSentPage"
         >
           {{ t("notificationBatch.nextBatch") }}

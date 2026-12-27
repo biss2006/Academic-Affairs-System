@@ -428,7 +428,7 @@ const router = createRouter({
         {
           path: 'notifications',
           name: 'notifications',
-          component: () => import('../views/NotificationCenterView.vue'),
+          component: () => import('../modules/notifications/views/NotificationCenterView.vue'),
         },
         {
           path: 'academic-calendar',

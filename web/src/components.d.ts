@@ -77,8 +77,6 @@ declare module 'vue' {
     LocaleSwitcher: typeof import('./components/LocaleSwitcher.vue')['default']
     LoginCaptcha: typeof import('./components/LoginCaptcha.vue')['default']
     NativePlaceCascader: typeof import('./components/NativePlaceCascader.vue')['default']
-    NotificationDeliverySettings: typeof import('./components/NotificationDeliverySettings.vue')['default']
-    NotificationRichTextEditor: typeof import('./components/NotificationRichTextEditor.vue')['default']
     PerformanceReportPanel: typeof import('./components/PerformanceReportPanel.vue')['default']
     PortalRichTextEditor: typeof import('./components/PortalRichTextEditor.vue')['default']
     RecordAttachmentList: typeof import('./components/RecordAttachmentList.vue')['default']
