@@ -48,3 +48,30 @@ test('teacher renders all five charts and changes the historical metric', async 
   await expect(page.locator('.chart canvas')).toHaveCount(5)
   await expect(page.getByRole('button', { name: '定时刷新设置' })).toHaveCount(0)
 })
+
+test('analytics keeps comment drafts and anonymity scoped to the course', async ({ page }) => {
+  await moduleSession(page, 'Teacher', 'mingxu.statistics')
+  const tasks = ['设计基础', '设计实践'].map((courseName, index) => ({
+    gradeSheetId: String(index), courseId: 'course' + index, courseName, teacherNames: ['教师甲'],
+  }))
+  await page.route('**/api/grade-analytics/teaching-classes?*', route =>
+    route.fulfill({ json: { items: tasks, total: 2 } }))
+  for (const task of tasks) {
+    await page.route('**/api/grade-analytics/teaching-classes/' + task.gradeSheetId, route =>
+      route.fulfill({ json: { ...task, summary: { scoreBands: [] } } }))
+  }
+  await page.route('**/api/grade-analytics/courses/*/comments', route => route.fulfill({ json: { items: [] } }))
+  await page.goto('/grade-analytics')
+  const panel = page.locator('.analytics-comments')
+  const draft = panel.locator('textarea')
+  await draft.fill('第一门课程的建议')
+  await panel.locator('.el-checkbox').click()
+  await page.locator('.class-option').last().click()
+  await expect(panel.locator('h3')).toContainText('设计实践')
+  await expect(draft).toHaveValue('')
+  await expect(panel.getByRole('checkbox')).not.toBeChecked()
+  await page.locator('.class-option').first().click()
+  await expect(panel.locator('h3')).toContainText('设计基础')
+  await expect(draft).toHaveValue('第一门课程的建议')
+  await expect(panel.getByRole('checkbox')).toBeChecked()
+})
