@@ -1,20 +1,21 @@
 <script setup lang="ts">
-import CustomExportDialog from '../components/CustomExportDialog.vue'
-import { getDisplayLocale } from '../i18n'
+import CustomExportDialog from '../../../components/CustomExportDialog.vue'
+import MonitoringDeadlines from '../components/MonitoringDeadlines.vue'
+import { getDisplayLocale } from '../../../i18n'
 import { useI18n } from 'vue-i18n'
 const { t, locale } = useI18n()
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { Bell, Check, DataAnalysis, Download, Refresh, Search, Setting, Warning } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
-import http, { apiErrorMessage } from '../api/http'
-import { downloadApiFile } from '../api/excel'
-import { useAuthStore } from '../stores/auth'
+import http, { apiErrorMessage } from '../../../api/http'
+import { downloadApiFile } from '../../../api/excel'
+import { useAuthStore } from '../../../stores/auth'
 import {
   academicTermLabel,
   academicTermOptionClass,
   defaultAcademicTermId,
-} from '../utils/academicTerms'
+} from '../../../utils/academicTerms'
 
 const router = useRouter()
 const auth = useAuthStore()
@@ -31,8 +32,7 @@ const summary = ref<any>({
 const deadlineSummary = ref<any>(null)
 const setting = ref<any>(null)
 const trends = ref<any[]>([])
-const settingDialog = ref(false)
-const settingForm = reactive({ gradeDeadline: '', experimentGradeDeadline: '', reminderCooldownHours: 24 })
+const deadlines = ref<InstanceType<typeof MonitoringDeadlines>>()
 const filters = reactive({
   academicTermId: '',
   collegeId: '',
@@ -90,6 +90,7 @@ let loadRequest = 0
 async function load() {
   const request = ++loadRequest
   loading.value = true
+  setting.value = null
   try {
     const { data } = await http.get('/teaching-monitoring', {
       params: {
@@ -133,27 +134,6 @@ async function exportRows(columns: number[], filename: string, format: string) {
       keyword: filters.keyword.trim() || undefined,
       columns: columns.join(','), format,
     } }, filename)
-  } catch (error) { ElMessage.error(apiErrorMessage(error)) }
-}
-
-function openSetting() {
-  if (!setting.value) return
-  settingForm.gradeDeadline = setting.value.gradeDeadline.slice(0, 16)
-  settingForm.experimentGradeDeadline = setting.value.experimentGradeDeadline.slice(0, 16)
-  settingForm.reminderCooldownHours = setting.value.reminderCooldownHours
-  settingDialog.value = true
-}
-
-async function saveSetting() {
-  try {
-    await http.put(`/teaching-monitoring/settings/${filters.academicTermId}`, {
-      gradeDeadline: new Date(settingForm.gradeDeadline).toISOString(),
-      experimentGradeDeadline: new Date(settingForm.experimentGradeDeadline).toISOString(),
-      reminderCooldownHours: settingForm.reminderCooldownHours,
-    })
-    settingDialog.value = false
-    ElMessage.success(t('teachingMonitoring.saved'))
-    await load()
   } catch (error) { ElMessage.error(apiErrorMessage(error)) }
 }
 
@@ -217,7 +197,7 @@ onMounted(async () => {
       </div>
       <div class="page-actions">
         <el-button :icon="Download" @click="openExportDialog">{{ t('businessLabels.export') }}</el-button>
-        <el-button v-if="canConfigure && filters.academicTermId" :icon="Setting" @click="openSetting">{{ t('teachingMonitoring.deadlines') }}</el-button>
+        <el-button v-if="canConfigure && filters.academicTermId" :icon="Setting" :disabled="!setting || loading" @click="deadlines?.open(filters.academicTermId, setting)">{{ t('teachingMonitoring.deadlines') }}</el-button>
         <el-button :icon="Refresh" :loading="loading" @click="load">{{ t('teachingMonitoring.refresh') }}</el-button>
       </div>
     </header>
@@ -327,7 +307,7 @@ onMounted(async () => {
       <el-icon><Check /></el-icon>
       <p><b>{{ t('teachingMonitoring.definitionLabel') }}</b>{{ t('teachingMonitoring.definition') }}</p>
     </aside>
-    <el-dialog v-model="settingDialog" :title="t('teachingMonitoring.settingsTitle')" width="560px"><el-form label-position="top"><el-form-item :label="t('teachingMonitoring.gradeDeadline')"><el-date-picker v-model="settingForm.gradeDeadline" type="datetime" value-format="YYYY-MM-DDTHH:mm" /></el-form-item><el-form-item :label="t('teachingMonitoring.labDeadlineSetting')"><el-date-picker v-model="settingForm.experimentGradeDeadline" type="datetime" value-format="YYYY-MM-DDTHH:mm" /></el-form-item><el-form-item :label="t('teachingMonitoring.cooldown')"><el-input-number v-model="settingForm.reminderCooldownHours" :min="1" :max="168" /></el-form-item></el-form><template #footer><el-button @click="settingDialog=false">{{ t('businessLabels.cancel') }}</el-button><el-button type="primary" @click="saveSetting">{{ t('businessLabels.save') }}</el-button></template></el-dialog>
+    <MonitoringDeadlines v-if="canConfigure" ref="deadlines" @saved="load" />
   </main>
   <CustomExportDialog ref="exportDialog" @export="exportRows" />
 </template>

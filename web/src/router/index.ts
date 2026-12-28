@@ -216,7 +216,7 @@ const router = createRouter({
         {
           path: 'teaching-monitoring',
           name: 'teaching-monitoring',
-          component: () => import('../views/TeachingMonitoringView.vue'),
+          component: () => import('../modules/teaching/views/TeachingMonitoringView.vue'),
           meta: { roles: ['SuperAdmin', 'AcademicAdmin', 'CollegeAdmin', 'Leader'] },
         },
         {
@@ -446,7 +446,7 @@ const router = createRouter({
         {
           path: 'warnings',
           name: 'warnings',
-          component: () => import('../views/WarningsView.vue'),
+          component: () => import('../modules/students/views/WarningsView.vue'),
           meta: { roles: ['SuperAdmin', 'AcademicAdmin', 'Counselor', 'Student'], pluginId: 'mingxu.student-services' },
         },
         {

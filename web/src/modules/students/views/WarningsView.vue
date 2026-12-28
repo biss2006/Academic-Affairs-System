@@ -1,14 +1,16 @@
 <script setup lang="ts">
-import CustomExportDialog from '../components/CustomExportDialog.vue'
-import { getDisplayLocale } from '../i18n'
+import CustomExportDialog from '../../../components/CustomExportDialog.vue'
+import RiskCaseDialog from '../components/RiskCaseDialog.vue'
+import { useCursorPaging } from '../../../composables/useCursorPaging'
+import { getDisplayLocale } from '../../../i18n'
 import { useI18n } from 'vue-i18n'
 const { t } = useI18n()
 import { computed, onMounted, reactive, ref } from 'vue'
 import { Check, Download, EditPen, Refresh, Search } from '@element-plus/icons-vue'
-import http, { apiErrorMessage } from '../api/http'
-import { downloadApiFile } from '../api/excel'
-import { useAuthStore } from '../stores/auth'
-import { academicTermLabel, academicTermOptionClass, defaultAcademicTermId } from '../utils/academicTerms'
+import http, { apiErrorMessage } from '../../../api/http'
+import { downloadApiFile } from '../../../api/excel'
+import { useAuthStore } from '../../../stores/auth'
+import { academicTermLabel, academicTermOptionClass, defaultAcademicTermId } from '../../../utils/academicTerms'
 
 const auth = useAuthStore()
 const isWarningManager = computed(() => auth.user?.roles.some(r => ['SuperAdmin', 'AcademicAdmin'].includes(r)) ?? false)
@@ -29,10 +31,10 @@ const recordCollegeId = ref('')
 const recordMajorId = ref('')
 const recordClassId = ref('')
 const recordFilterOptions = ref<any>({ grades: [], colleges: [], majors: [], classes: [] })
-const recordsPage = ref(1)
-const recordsCursors = ref<string[]>([])
-const nextRecordsCursor = ref<string>()
-const recordsHasMore = ref(false)
+const {
+  page: recordsPage, cursors: recordsCursors, nextCursor: nextRecordsCursor, hasMore: recordsHasMore,
+  nextPage: nextRecordsPage, previousPage: previousRecordsPage, resetCursor,
+} = useCursorPaging(reactive({ page: 1 }), loading, () => load())
 const recordsPageSize = 20
 const recordMajors = computed(() => recordFilterOptions.value.majors.filter((item: any) => !recordCollegeId.value || item.collegeId === recordCollegeId.value))
 const recordClasses = computed(() => recordFilterOptions.value.classes.filter((item: any) =>
@@ -42,9 +44,7 @@ const riskCases = ref<any[]>([])
 const riskPage = ref(1)
 const riskPageSize = 20
 const riskTotal = ref(0)
-const riskDialogVisible = ref(false)
-const selectedRiskCase = ref<any>(null)
-const riskEntry = reactive({ type: 1, content: '', occurredAt: '' })
+const riskDialog = ref<InstanceType<typeof RiskCaseDialog>>()
 
 function recordRequestParams(includePage = true) {
   return {
@@ -82,16 +82,15 @@ const ruleRows = reactive([
   { type: 4, name: t('businessDefaults.warnings.delayedGraduation'), threshold: 5, isEnabled: true, notifyStudent: true, notifyCounselor: true, description: '', autoCheckEnabled: false, checkDayOfWeek: 0, checkHour: 8, checkMinute: 0, lastCheckAt: null as string | null },
 ])
 
+let listRequest = 0
 async function load(resetRecordsPage = false) {
-  if (resetRecordsPage) {
-    recordsPage.value = 1
-    recordsCursors.value = []
-    nextRecordsCursor.value = undefined
-  }
+  const request = ++listRequest
+  if (resetRecordsPage) resetCursor()
   loading.value = true
   try {
     if (isWarningManager.value && termId.value) {
       const serverRules = (await http.get('/warnings/rules', { params: { academicTermId: termId.value } })).data
+      if (request !== listRequest) return
       // Merge server values into reactive rows
       for (const row of ruleRows) {
         const sr = serverRules.find((r: any) => Number(r.type) === row.type)
@@ -115,11 +114,13 @@ async function load(resetRecordsPage = false) {
         http.get('/warnings/records', { params: recordRequestParams() }),
         http.get('/warnings/records/filter-options', { params: { academicTermId: termId.value || undefined } }),
       ])
+      if (request !== listRequest) return
       records.value = response.data.items
       recordsHasMore.value = response.data.hasMore
       nextRecordsCursor.value = response.data.nextCursor
       recordFilterOptions.value = optionsResponse.data
       const riskResponse = await http.get('/warnings/risk-cases', { params: { mineOnly: isCounselor.value, page: riskPage.value, pageSize: riskPageSize } })
+      if (request !== listRequest) return
       riskCases.value = riskResponse.data.items
       riskTotal.value = riskResponse.data.total
     }
@@ -127,7 +128,11 @@ async function load(resetRecordsPage = false) {
       myWarnings.value = (await http.get('/warnings/my-warnings')).data
       myRiskCases.value = (await http.get('/warnings/my-risk-cases')).data
     }
-  } catch (e) { ElMessage.error(apiErrorMessage(e)) } finally { loading.value = false }
+  } catch (error) {
+    if (request === listRequest) ElMessage.error(apiErrorMessage(error))
+  } finally {
+    if (request === listRequest) loading.value = false
+  }
 }
 
 function onRecordCollegeChange() {
@@ -154,20 +159,6 @@ async function exportRecords(columns: number[], filename: string, format: string
   } catch (e) { ElMessage.error(apiErrorMessage(e)) }
 }
 
-async function nextRecordsPage() {
-  if (!nextRecordsCursor.value || loading.value) return
-  recordsCursors.value.push(nextRecordsCursor.value)
-  recordsPage.value++
-  await load()
-}
-
-async function previousRecordsPage() {
-  if (!recordsCursors.value.length || loading.value) return
-  recordsCursors.value.pop()
-  recordsPage.value--
-  await load()
-}
-
 async function saveRules() {
   try {
     const payload = ruleRows.map(r => ({ type: r.type, name: r.name, threshold: r.threshold, isEnabled: r.isEnabled, notifyStudent: r.notifyStudent, notifyCounselor: r.notifyCounselor, description: r.description, autoCheckEnabled: r.autoCheckEnabled, checkDayOfWeek: r.checkDayOfWeek, checkHour: r.checkHour, checkMinute: r.checkMinute }))
@@ -192,25 +183,6 @@ async function acknowledge(w: any) {
     const { value } = await ElMessageBox.prompt(t('warningsPage.acknowledgePrompt'), t('warningsPage.acknowledgeTitle'), { confirmButtonText: t('warningsPage.confirm'), inputType: 'textarea' })
     await http.post(`/warnings/${w.id}/acknowledge`, { comment: value || null }); ElMessage.success(t('warningsPage.acknowledged')); await load()
   } catch (e: any) { if (e !== 'cancel' && e !== 'close') ElMessage.error(apiErrorMessage(e)) }
-}
-
-async function openRiskCase(row: any) {
-  try { selectedRiskCase.value = (await http.get(`/warnings/risk-cases/${row.id}`)).data; riskEntry.type = 1; riskEntry.content = ''; riskEntry.occurredAt = ''; riskDialogVisible.value = true }
-  catch (e) { ElMessage.error(apiErrorMessage(e)) }
-}
-async function saveRiskCase() {
-  try {
-    const c = selectedRiskCase.value
-    await http.put(`/warnings/risk-cases/${c.id}`, { status: c.status, followUpDueDate: c.followUpDueDate, reviewDate: c.reviewDate || null })
-    ElMessage.success(t('warningsPage.taskUpdated')); await load()
-  } catch (e) { ElMessage.error(apiErrorMessage(e)) }
-}
-async function addRiskEntry() {
-  if (!riskEntry.content.trim()) { ElMessage.warning(t('warningsPage.contentRequired')); return }
-  try {
-    await http.post(`/warnings/risk-cases/${selectedRiskCase.value.id}/entries`, { type: riskEntry.type, content: riskEntry.content, occurredAt: riskEntry.occurredAt || null })
-    await openRiskCase(selectedRiskCase.value); await load(); ElMessage.success(t('warningsPage.entrySaved'))
-  } catch (e) { ElMessage.error(apiErrorMessage(e)) }
 }
 
 onMounted(async () => {
@@ -315,7 +287,7 @@ onMounted(async () => {
         <el-table-column :label="t('warningsPage.followUpDue')" width="120"><template #default="{row}">{{ row.followUpDueDate }}</template></el-table-column>
         <el-table-column :label="t('warningsPage.reviewDate')" width="120"><template #default="{row}">{{ row.reviewDate || t('warningsPage.unset') }}</template></el-table-column>
         <el-table-column :label="t('businessLabels.status')" width="110"><template #default="{row}">{{ ['',t('warningsPage.pendingFollowUp'),t('warningsPage.inProgress'),t('warningsPage.pendingReview'),t('warningsPage.closed')][row.status] }}</template></el-table-column>
-        <el-table-column :label="t('businessLabels.actions')" width="110"><template #default="{row}"><el-button size="small" type="primary" :icon="EditPen" @click="openRiskCase(row)">{{ t('warningsPage.intervene') }}</el-button></template></el-table-column>
+        <el-table-column :label="t('businessLabels.actions')" width="110"><template #default="{row}"><el-button size="small" type="primary" :icon="EditPen" @click="riskDialog?.open(row.id)">{{ t('warningsPage.intervene') }}</el-button></template></el-table-column>
       </el-table>
       <el-pagination v-if="riskTotal > riskPageSize" v-model:current-page="riskPage" :page-size="riskPageSize" :total="riskTotal" layout="total, prev, pager, next" @current-change="load()" />
       <el-empty v-if="!riskCases.length" :description="t('warningsPage.emptyTasks')" :image-size="70" />
@@ -342,15 +314,7 @@ onMounted(async () => {
       </section>
     </section>
   </div>
-  <el-dialog v-model="riskDialogVisible" :title="t('warningsPage.riskDialog')" width="680px" destroy-on-close>
-    <template v-if="selectedRiskCase">
-      <p class="risk-warning"><b>{{ selectedRiskCase.studentName }}</b>（{{ selectedRiskCase.studentNumber }}） · {{ selectedRiskCase.warningDetail }}</p>
-      <el-form label-width="90px" class="risk-form"><el-form-item :label="t('warningsPage.followUpStatus')"><el-select v-model="selectedRiskCase.status"><el-option :value="1" :label="t('warningsPage.pendingFollowUp')"/><el-option :value="2" :label="t('warningsPage.inProgress')"/><el-option :value="3" :label="t('warningsPage.pendingReview')"/><el-option :value="4" :label="t('warningsPage.closed')"/></el-select></el-form-item><el-form-item :label="t('warningsPage.followUpDue')"><el-date-picker v-model="selectedRiskCase.followUpDueDate" type="date" value-format="YYYY-MM-DD" /></el-form-item><el-form-item :label="t('warningsPage.reviewDate')"><el-date-picker v-model="selectedRiskCase.reviewDate" type="date" clearable value-format="YYYY-MM-DD" /></el-form-item><el-form-item><el-button type="primary" @click="saveRiskCase">{{ t('warningsPage.saveTask') }}</el-button></el-form-item></el-form>
-      <el-divider>{{ t('warningsPage.addEntry') }}</el-divider>
-      <el-form label-width="90px"><el-form-item :label="t('warningsPage.entryType')"><el-radio-group v-model="riskEntry.type"><el-radio :value="1">{{ t('warningsPage.interview') }}</el-radio><el-radio :value="2">{{ t('warningsPage.support') }}</el-radio><el-radio :value="3">{{ t('warningsPage.reviewEntry') }}</el-radio></el-radio-group></el-form-item><el-form-item :label="t('warningsPage.occurredAt')"><el-date-picker v-model="riskEntry.occurredAt" type="datetime" clearable value-format="YYYY-MM-DDTHH:mm:ss" /></el-form-item><el-form-item :label="t('warningsPage.content')"><el-input v-model="riskEntry.content" type="textarea" maxlength="2000" show-word-limit :rows="4" :placeholder="t('warningsPage.entryPlaceholder')" /></el-form-item><el-form-item><el-button type="primary" @click="addRiskEntry">{{ t('businessLabels.saveRecords') }}</el-button></el-form-item></el-form>
-      <el-divider>{{ t('warningsPage.history') }}</el-divider><el-timeline><el-timeline-item v-for="entry in selectedRiskCase.entries" :key="entry.id" :timestamp="new Date(entry.occurredAt).toLocaleString(getDisplayLocale())"><b>{{ ['',t('warningsPage.interview'),t('warningsPage.support'),t('warningsPage.reviewEntry')][entry.type] }}</b> · {{ entry.recordedByName }}<p>{{ entry.content }}</p></el-timeline-item></el-timeline>
-    </template>
-  </el-dialog>
+  <RiskCaseDialog v-if="isWarningManager || isCounselor" ref="riskDialog" @changed="load()" />
   <CustomExportDialog ref="exportDialog" @export="exportRecords" />
 </template>
 
@@ -365,7 +329,7 @@ onMounted(async () => {
 .warn-body small { font-size:11px; color:var(--muted); }
 .warn-status { display:flex; align-items:center; gap:8px; }
 .risk-tasks { background:var(--surface); border:1px solid var(--line); border-radius:var(--radius-control); padding:16px 20px; margin-top:20px; }
-.risk-head { display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:12px; }.risk-head h3 { margin:0 0 4px; }.risk-head p { margin:0; font-size:12px; color:var(--muted); }.risk-tasks small { display:block; color:var(--muted); font-size:11px; }.risk-warning { background:#fff7e6; padding:10px 12px; border-radius:var(--radius-xs); }.risk-form { max-width:420px; }
+.risk-head { display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:12px; }.risk-head h3 { margin:0 0 4px; }.risk-head p { margin:0; font-size:12px; color:var(--muted); }.risk-tasks small { display:block; color:var(--muted); font-size:11px; }
 .my-risk-progress { background:var(--surface); border:1px solid var(--line); border-radius:var(--radius-control); padding:16px 20px; }.my-risk-progress h3 { margin:0 0 4px; }.my-risk-progress > div > p { margin:0 0 14px; color:var(--muted); font-size:12px; }.my-risk-case { border-top:1px solid #f0f1f3; padding-top:14px; margin-top:14px; }.my-risk-case:first-of-type { border-top:0; padding-top:0; margin-top:0; }.risk-case-dates { display:flex; flex-wrap:wrap; gap:16px; margin-bottom:12px; font-size:12px; color:var(--muted); }.my-risk-case p { margin:4px 0; white-space:pre-wrap; }.my-risk-case small { color:var(--muted); }
 
 @media (max-width: 600px) {
