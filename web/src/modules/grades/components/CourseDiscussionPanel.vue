@@ -2,7 +2,7 @@
 import { computed, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Delete, Refresh } from '@element-plus/icons-vue'
-import http, { apiErrorMessage } from '../api/http'
+import http, { apiErrorMessage } from '../../../api/http'
 
 type Reply = { id: string; content: string; isAnonymous: boolean; authorName: string; createdAt: string; canDelete: boolean }
 type ReplyCursor = { createdAt: string; id: string }

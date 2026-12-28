@@ -1,0 +1,50 @@
+import { expect, test } from '@playwright/test'
+import { moduleSession } from './module-session'
+
+test.use({ serviceWorkers: 'block' })
+
+test('administrator edits the analytics refresh interval in minutes', async ({ page }) => {
+  await moduleSession(page, 'SuperAdmin', 'mingxu.statistics')
+  await page.route('**/api/licenses/status', route => route.fulfill({ json: { isLicensed: true } }))
+  await page.route('**/api/grade-analytics/teaching-classes*', route => route.fulfill({ json: { items: [], total: 0 } }))
+  const saves: unknown[] = []
+  await page.route('**/api/grade-analytics/refresh-schedule', route => {
+    if (route.request().method() === 'PUT') saves.push(route.request().postDataJSON())
+    return route.fulfill({ json: { isEnabled: true, intervalSeconds: 600, batchSize: 150 } })
+  })
+  await page.goto('/grade-analytics')
+  await page.getByRole('button', { name: '定时刷新设置' }).click()
+  const dialog = page.getByRole('dialog')
+  const minutes = dialog.getByRole('spinbutton').first()
+  await expect(minutes).toHaveValue('10')
+  await minutes.press('ArrowUp')
+  await dialog.getByRole('button', { name: '保存设置' }).click()
+  await expect.poll(() => saves).toEqual([{ isEnabled: true, intervalSeconds: 660, batchSize: 150 }])
+})
+
+test('student switches the course statistics comparison scope', async ({ page }) => {
+  await moduleSession(page, 'Student')
+  const stats = { studentCount: 25, highestScore: 95, lowestScore: 55, distribution: [] }
+  await page.route('**/api/grades/sheets/demo/statistics', route => route.fulfill({ json: {
+    courseName: '设计基础', class: { ...stats, averageScore: 80 }, university: { ...stats, averageScore: 75 },
+  } }))
+  await page.goto('/grades/demo/statistics')
+  await expect(page.locator('.average-score strong')).toContainText('80')
+  await page.locator('.scope-tabs button').last().click()
+  await expect(page.locator('.average-score strong')).toContainText('75')
+})
+
+test('teacher renders all five charts and changes the historical metric', async ({ page }) => {
+  await moduleSession(page, 'Teacher', 'mingxu.statistics')
+  const task = { gradeSheetId: 'sheet', taskNumber: 'A1', courseName: '设计基础', teacherNames: ['教师甲'] }
+  await page.route('**/api/grade-analytics/teaching-classes?*', route =>
+    route.fulfill({ json: { items: [task], total: 1 } }))
+  await page.route('**/api/grade-analytics/teaching-classes/sheet', route =>
+    route.fulfill({ json: { ...task, summary: { studentCount: 2, scoreBands: [{ label: 'A', studentCount: 2 }] },
+      history: [{ termName: '春季', courseAverageScore: 92, coursePassRate: 100 }] } }))
+  await page.goto('/grade-analytics')
+  await expect(page.locator('.chart canvas')).toHaveCount(5)
+  await page.locator('.el-radio-group label').last().click()
+  await expect(page.locator('.chart canvas')).toHaveCount(5)
+  await expect(page.getByRole('button', { name: '定时刷新设置' })).toHaveCount(0)
+})

@@ -17,7 +17,6 @@ declare module 'vue' {
     AttachmentFileList: typeof import('./components/AttachmentFileList.vue')['default']
     AttachmentPicker: typeof import('./components/AttachmentPicker.vue')['default']
     ChinesePostalCodeInput: typeof import('./components/ChinesePostalCodeInput.vue')['default']
-    CourseDiscussionPanel: typeof import('./components/CourseDiscussionPanel.vue')['default']
     CustomExportDialog: typeof import('./components/CustomExportDialog.vue')['default']
     ElAlert: typeof import('element-plus/es')['ElAlert']
     ElBadge: typeof import('element-plus/es')['ElBadge']

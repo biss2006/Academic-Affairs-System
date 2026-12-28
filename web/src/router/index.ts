@@ -364,7 +364,7 @@ const router = createRouter({
         {
           path: 'grades/:sheetId/statistics',
           name: 'course-grade-statistics',
-          component: () => import('../views/CourseGradeStatisticsView.vue'),
+          component: () => import('../modules/grades/views/CourseGradeStatisticsView.vue'),
           meta: {
             roles: ['SuperAdmin', 'AcademicAdmin', 'CollegeAdmin', 'Leader', 'Counselor', 'Student'],
           },
@@ -372,7 +372,7 @@ const router = createRouter({
         {
           path: 'grade-analytics',
           name: 'grade-analytics',
-          component: () => import('../views/GradeAnalyticsView.vue'),
+          component: () => import('../modules/grades/views/GradeAnalyticsView.vue'),
           meta: {
             roles: ['SuperAdmin', 'AcademicAdmin', 'CollegeAdmin', 'Leader', 'Teacher'],
             pluginId: 'mingxu.statistics',

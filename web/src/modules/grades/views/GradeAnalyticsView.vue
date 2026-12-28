@@ -1,15 +1,15 @@
 <script setup lang="ts">
-import { getDisplayLocale } from "../i18n";
+import { getDisplayLocale } from "../../../i18n";
 import { useI18n } from "vue-i18n";
-const { t, locale } = useI18n();
+import GradeRefreshDialog from "../components/GradeRefreshDialog.vue";
+import { useGradeCharts, formatScore as number } from "../composables/useGradeCharts";
+const { t } = useI18n();
 import {
   computed,
   nextTick,
-  onBeforeUnmount,
   onMounted,
   reactive,
   ref,
-  watch,
 } from "vue";
 import {
   Delete,
@@ -18,32 +18,13 @@ import {
   Search,
   Setting,
 } from "@element-plus/icons-vue";
-import * as echarts from "echarts/core";
-import { BarChart, LineChart } from "echarts/charts";
-import {
-  AriaComponent,
-  GridComponent,
-  LegendComponent,
-  TooltipComponent,
-} from "echarts/components";
-import { CanvasRenderer } from "echarts/renderers";
-import http, { apiErrorMessage } from "../api/http";
-import { downloadApiFile } from "../api/excel";
+import http, { apiErrorMessage } from "../../../api/http";
+import { downloadApiFile } from "../../../api/excel";
 import {
   academicTermLabel,
   defaultAcademicTermId,
-} from "../utils/academicTerms";
-import { useAuthStore } from "../stores/auth";
-
-echarts.use([
-  AriaComponent,
-  BarChart,
-  CanvasRenderer,
-  GridComponent,
-  LegendComponent,
-  LineChart,
-  TooltipComponent,
-]);
+} from "../../../utils/academicTerms";
+import { useAuthStore } from "../../../stores/auth";
 
 interface TeachingClassItem {
   gradeSheetId: string;
@@ -138,17 +119,10 @@ const pageSize = 12;
 const loading = ref(false);
 const reportLoading = ref(false);
 const exporting = ref(false);
-const historyMetric = ref<"average" | "passRate" | "excellentRate">("average");
-const scheduleDialogVisible = ref(false);
-const scheduleLoading = ref(false);
-const scheduleSaving = ref(false);
-const schedule = reactive({
-  isEnabled: true,
-  intervalMinutes: 5,
-  batchSize: 100,
-  lastRunAt: null as string | null,
-  nextRunAt: null as string | null,
-});
+const refreshDialog = ref<InstanceType<typeof GradeRefreshDialog>>();
+const {
+  historyMetric, disposeCharts, drawCharts,
+} = useGradeCharts(report);
 const comments = ref<GradeAnalyticsComment[]>([]);
 const commentsLoading = ref(false);
 const commentSubmitting = ref(false);
@@ -160,13 +134,6 @@ const replyDrafts = reactive<Record<string, string>>({});
 const replyAnonymous = reactive<Record<string, boolean>>({});
 const replyOpen = reactive<Record<string, boolean>>({});
 const replyLoading = reactive<Record<string, boolean>>({});
-
-const distributionElement = ref<HTMLElement>();
-const peerAverageElement = ref<HTMLElement>();
-const peerPassElement = ref<HTMLElement>();
-const benchmarkElement = ref<HTMLElement>();
-const historyElement = ref<HTMLElement>();
-const charts: echarts.ECharts[] = [];
 
 const summary = computed(() => report.value?.summary);
 const delta = computed(() => report.value?.universityDelta);
@@ -180,50 +147,10 @@ const commentCourseName = computed(() =>
     ? selectedCourse.value?.courseName
     : report.value?.courseName,
 );
-const historyMetricMeta = computed(
-  () =>
-    ({
-      average: {
-        label: t("gradeAnalyticsScript.averageScore"),
-        course: t("gradeAnalyticsScript.universityCourseAverage"),
-        instructor: t("gradeAnalyticsScript.instructorHistory"),
-        suffix: t("gradeAnalyticsScript.pointSuffix"),
-      },
-      passRate: {
-        label: t("gradeAnalyticsScript.passRate"),
-        course: t("gradeAnalyticsScript.universityCoursePassRate"),
-        instructor: t("gradeAnalyticsScript.instructorHistory"),
-        suffix: "%",
-      },
-      excellentRate: {
-        label: t("gradeAnalyticsScript.excellentRate"),
-        course: t("gradeAnalyticsScript.universityCourseExcellentRate"),
-        instructor: t("gradeAnalyticsScript.instructorHistory"),
-        suffix: "%",
-      },
-    })[historyMetric.value],
-);
-
-function number(value: unknown, digits = 1) {
-  const parsed = Number(value);
-  return Number.isFinite(parsed) ? parsed.toFixed(digits) : "—";
-}
-
 function signed(value: unknown, suffix = "") {
   const parsed = Number(value);
   if (!Number.isFinite(parsed)) return "—";
   return `${parsed > 0 ? "+" : ""}${parsed.toFixed(1)}${suffix}`;
-}
-
-function disposeCharts() {
-  charts.splice(0).forEach((chart) => chart.dispose());
-}
-
-function createChart(element: HTMLElement | undefined) {
-  if (!element) return undefined;
-  const chart = echarts.init(element);
-  charts.push(chart);
-  return chart;
 }
 
 async function loadClasses(reset = false) {
@@ -388,47 +315,6 @@ async function refreshStatistics() {
   } catch (error) {
     ElMessage.error(apiErrorMessage(error));
     reportLoading.value = false;
-  }
-}
-
-async function openScheduleSettings() {
-  scheduleDialogVisible.value = true;
-  scheduleLoading.value = true;
-  try {
-    const data = (await http.get("/grade-analytics/refresh-schedule")).data;
-    schedule.isEnabled = data.isEnabled;
-    schedule.intervalMinutes = Math.max(
-      1,
-      Math.round(data.intervalSeconds / 60),
-    );
-    schedule.batchSize = data.batchSize;
-    schedule.lastRunAt = data.lastRunAt;
-    schedule.nextRunAt = data.nextRunAt;
-  } catch (error) {
-    ElMessage.error(apiErrorMessage(error));
-  } finally {
-    scheduleLoading.value = false;
-  }
-}
-
-async function saveScheduleSettings() {
-  scheduleSaving.value = true;
-  try {
-    await http.put("/grade-analytics/refresh-schedule", {
-      isEnabled: schedule.isEnabled,
-      intervalSeconds: schedule.intervalMinutes * 60,
-      batchSize: schedule.batchSize,
-    });
-    ElMessage.success(
-      t(
-        "gradeAnalyticsScript.scheduledRefreshSettingsForGradeStatisticsAndAcademicOverviewSaved",
-      ),
-    );
-    scheduleDialogVisible.value = false;
-  } catch (error) {
-    ElMessage.error(apiErrorMessage(error));
-  } finally {
-    scheduleSaving.value = false;
   }
 }
 
@@ -600,323 +486,6 @@ async function submitReply(comment: GradeAnalyticsComment) {
   }
 }
 
-function baseGrid(left = 48, right = 24) {
-  return { left, right, top: 42, bottom: 44, containLabel: true };
-}
-
-function drawCharts() {
-  disposeCharts();
-  if (!summary.value) return;
-
-  const distribution = createChart(distributionElement.value);
-  distribution?.setOption({
-    aria: { enabled: true, decal: { show: true } },
-    tooltip: { trigger: "axis", axisPointer: { type: "shadow" } },
-    grid: baseGrid(),
-    xAxis: {
-      type: "category",
-      data: summary.value.scoreBands.map((x: any) => x.label),
-      axisTick: { show: false },
-    },
-    yAxis: {
-      type: "value",
-      minInterval: 1,
-      name: t("gradeAnalyticsScript.students"),
-      splitLine: { lineStyle: { color: "#edf1f6" } },
-    },
-    series: [
-      {
-        name: t("gradeAnalyticsScript.students"),
-        type: "bar",
-        barMaxWidth: 54,
-        data: summary.value.scoreBands.map((x: any, index: number) => ({
-          value: x.studentCount,
-          itemStyle: {
-            color: ["#b9c6d8", "#95a9c5", "#6f8db5", "#496f9f", "#204f87"][
-              index
-            ],
-          },
-        })),
-        label: {
-          show: true,
-          position: "top",
-          formatter: (p: any) =>
-            t("gradeAnalyticsScript.people", { count: p.value }),
-        },
-        itemStyle: { borderRadius: [4, 4, 0, 0] },
-      },
-    ],
-  });
-
-  const peers = report.value.peerTeachingClasses ?? [];
-  const peerNames = peers.map(
-    (x: any) =>
-      `${x.taskNumber} · ${x.teacherNames || t("gradeAnalyticsScript.instructorNotSpecified")}`,
-  );
-  const peerAverage = createChart(peerAverageElement.value);
-  peerAverage?.setOption({
-    aria: { enabled: true, decal: { show: true } },
-    tooltip: {
-      trigger: "axis",
-      axisPointer: { type: "shadow" },
-      valueFormatter: (v: any) =>
-        t("gradeAnalyticsScript.points", { value: number(v) }),
-    },
-    grid: baseGrid(20, 36),
-    xAxis: {
-      type: "value",
-      min: 0,
-      max: 100,
-      name: t("gradeAnalyticsScript.averageScore"),
-      splitLine: { lineStyle: { color: "#edf1f6" } },
-    },
-    yAxis: {
-      type: "category",
-      inverse: true,
-      data: peerNames,
-      axisTick: { show: false },
-      axisLabel: { width: 150, overflow: "truncate" },
-    },
-    series: [
-      {
-        type: "bar",
-        barMaxWidth: 24,
-        data: peers.map((x: any) => ({
-          value: x.averageScore,
-          itemStyle: { color: x.isSelected ? "#204f87" : "#aebdd1" },
-        })),
-        label: {
-          show: true,
-          position: "right",
-          formatter: (p: any) => number(p.value),
-        },
-        itemStyle: { borderRadius: [0, 4, 4, 0] },
-      },
-    ],
-  });
-
-  const peerPass = createChart(peerPassElement.value);
-  peerPass?.setOption({
-    aria: { enabled: true, decal: { show: true } },
-    tooltip: {
-      trigger: "axis",
-      axisPointer: { type: "shadow" },
-      valueFormatter: (v: any) => `${number(v)}%`,
-    },
-    grid: baseGrid(20, 42),
-    xAxis: {
-      type: "value",
-      min: 0,
-      max: 100,
-      name: t("gradeAnalyticsScript.passRate"),
-      axisLabel: { formatter: "{value}%" },
-      splitLine: { lineStyle: { color: "#edf1f6" } },
-    },
-    yAxis: {
-      type: "category",
-      inverse: true,
-      data: peerNames,
-      axisTick: { show: false },
-      axisLabel: { width: 150, overflow: "truncate" },
-    },
-    series: [
-      {
-        type: "bar",
-        barMaxWidth: 18,
-        data: peers.map((x: any) => ({
-          value: x.passRate,
-          itemStyle: { color: x.isSelected ? "#b8732d" : "#dcc3a5" },
-        })),
-        label: {
-          show: true,
-          position: "right",
-          formatter: (p: any) => `${number(p.value)}%`,
-        },
-        itemStyle: { borderRadius: [0, 4, 4, 0] },
-      },
-    ],
-  });
-
-  const benchmarks = report.value.scopeBenchmarks ?? [];
-  const benchmark = createChart(benchmarkElement.value);
-  benchmark?.setOption({
-    aria: { enabled: true, decal: { show: true } },
-    tooltip: {
-      trigger: "axis",
-      formatter: (params: any) => {
-        const item = benchmarks[params[0]?.dataIndex ?? 0];
-        return t("gradeAnalyticsScript.benchmarkTooltip", {
-          scope: item.scope,
-          name: item.name,
-          count: item.studentCount,
-          highest: number(item.highestScore),
-          average: number(item.averageScore),
-          lowest: number(item.lowestScore),
-          pass: number(item.passRate),
-        });
-      },
-    },
-    legend: {
-      top: 0,
-      data: [
-        t("gradeAnalyticsScript.scoreRange"),
-        t("gradeAnalyticsScript.averageScore"),
-        t("gradeAnalyticsScript.passRate"),
-      ],
-    },
-    grid: { left: 30, right: 54, top: 58, bottom: 52, containLabel: true },
-    xAxis: {
-      type: "category",
-      data: benchmarks.map((x: any) => `${x.scope}\n${x.name}`),
-      axisTick: { show: false },
-    },
-    yAxis: [
-      {
-        type: "value",
-        min: 0,
-        max: 100,
-        name: t("gradeAnalyticsScript.score"),
-        splitLine: { lineStyle: { color: "#edf1f6" } },
-      },
-      {
-        type: "value",
-        min: 0,
-        max: 100,
-        name: t("gradeAnalyticsScript.passRate"),
-        axisLabel: { formatter: "{value}%" },
-        splitLine: { show: false },
-      },
-    ],
-    series: [
-      {
-        name: t("gradeAnalyticsScript.rangeStart"),
-        type: "bar",
-        stack: "range",
-        silent: true,
-        itemStyle: { color: "transparent" },
-        data: benchmarks.map((x: any) => x.lowestScore),
-      },
-      {
-        name: t("gradeAnalyticsScript.scoreRange"),
-        type: "bar",
-        stack: "range",
-        barWidth: 20,
-        itemStyle: { color: "#a7b8cf", borderRadius: 6 },
-        data: benchmarks.map((x: any) => x.highestScore - x.lowestScore),
-      },
-      {
-        name: t("gradeAnalyticsScript.averageScore"),
-        type: "line",
-        symbolSize: 9,
-        lineStyle: { color: "#204f87", width: 3 },
-        itemStyle: { color: "#204f87" },
-        data: benchmarks.map((x: any) => x.averageScore),
-      },
-      {
-        name: t("gradeAnalyticsScript.passRate"),
-        type: "line",
-        yAxisIndex: 1,
-        symbol: "diamond",
-        symbolSize: 9,
-        lineStyle: { color: "#b8732d", type: "dashed", width: 2 },
-        itemStyle: { color: "#b8732d" },
-        data: benchmarks.map((x: any) => x.passRate),
-      },
-    ],
-  });
-
-  drawHistoryChart();
-}
-
-function drawHistoryChart() {
-  const old = charts.find((chart) => chart.getDom() === historyElement.value);
-  if (old) {
-    old.dispose();
-    charts.splice(charts.indexOf(old), 1);
-  }
-  const history = report.value?.history ?? [];
-  const chart = createChart(historyElement.value);
-  if (!chart) return;
-  const field =
-    historyMetric.value === "average"
-      ? "AverageScore"
-      : historyMetric.value === "passRate"
-        ? "PassRate"
-        : "ExcellentRate";
-  const courseField = `course${field}`;
-  const instructorField = field[0].toLowerCase() + field.slice(1);
-  const seriesType = history.length >= 4 ? "line" : "bar";
-  chart.setOption({
-    aria: { enabled: true, decal: { show: true } },
-    tooltip: {
-      trigger: "axis",
-      valueFormatter: (v: any) =>
-        `${number(v)}${historyMetricMeta.value.suffix}`,
-    },
-    legend: {
-      top: 0,
-      data: [
-        historyMetricMeta.value.course,
-        historyMetricMeta.value.instructor,
-      ],
-    },
-    grid: { left: 46, right: 28, top: 58, bottom: 54, containLabel: true },
-    xAxis: {
-      type: "category",
-      data: history.map((x: any) => x.termName),
-      axisLabel: { rotate: history.length > 5 ? 24 : 0 },
-    },
-    yAxis: {
-      type: "value",
-      min: 0,
-      max: 100,
-      name: historyMetricMeta.value.label,
-      axisLabel: {
-        formatter: historyMetric.value === "average" ? "{value}" : "{value}%",
-      },
-      splitLine: { lineStyle: { color: "#edf1f6" } },
-    },
-    series: [
-      {
-        name: historyMetricMeta.value.course,
-        type: seriesType,
-        smooth: seriesType === "line",
-        symbol: "circle",
-        symbolSize: 8,
-        barMaxWidth: 34,
-        itemStyle: { color: "#9eafc5" },
-        lineStyle: { color: "#9eafc5", width: 2 },
-        data: history.map((x: any) => x[courseField]),
-      },
-      {
-        name: historyMetricMeta.value.instructor,
-        type: seriesType,
-        smooth: seriesType === "line",
-        symbol: "diamond",
-        symbolSize: 9,
-        barMaxWidth: 34,
-        itemStyle: { color: "#204f87" },
-        lineStyle: { color: "#204f87", width: 3 },
-        data: history.map((x: any) => x.instructor?.[instructorField] ?? null),
-      },
-    ],
-  });
-}
-
-function resizeCharts() {
-  charts.forEach((chart) => chart.resize());
-}
-
-watch(locale, async () => {
-  await nextTick();
-  if (summary.value) drawCharts();
-});
-
-watch(historyMetric, async () => {
-  await nextTick();
-  drawHistoryChart();
-});
-
 onMounted(async () => {
   try {
     const [termResponse, collegeResponse] = await Promise.all([
@@ -930,13 +499,8 @@ onMounted(async () => {
     ElMessage.error(apiErrorMessage(error));
   }
   await loadClasses(true);
-  window.addEventListener("resize", resizeCharts);
 });
 
-onBeforeUnmount(() => {
-  window.removeEventListener("resize", resizeCharts);
-  disposeCharts();
-});
 </script>
 
 <template>
@@ -957,7 +521,7 @@ onBeforeUnmount(() => {
         <el-button
           v-if="canManageSchedule"
           :icon="Setting"
-          @click="openScheduleSettings"
+          @click="refreshDialog?.open()"
           >{{ t("workflowBatch.scheduledRefreshSettings") }}</el-button
         >
         <el-button :icon="Refresh" @click="refreshStatistics">{{
@@ -980,73 +544,7 @@ onBeforeUnmount(() => {
       }}</el-radio-button>
     </el-radio-group>
 
-    <el-dialog
-      v-model="scheduleDialogVisible"
-      :title="
-        t('workflowBatch.scheduledGradeStatisticsAndAcademicOverviewRefresh')
-      "
-      width="520px"
-    >
-      <el-form v-loading="scheduleLoading" label-width="130px">
-        <el-form-item :label="t('workflowBatch.enableScheduledRefresh')">
-          <el-switch v-model="schedule.isEnabled" />
-        </el-form-item>
-        <el-form-item :label="t('workflowBatch.refreshInterval')">
-          <el-input-number
-            v-model="schedule.intervalMinutes"
-            :min="1"
-            :max="1440"
-            :disabled="!schedule.isEnabled"
-          />
-          <span class="schedule-unit">{{ t("workflowBatch.minutes") }}</span>
-        </el-form-item>
-        <el-form-item :label="t('workflowBatch.maximumPerRun')">
-          <el-input-number
-            v-model="schedule.batchSize"
-            :min="1"
-            :max="5000"
-            :step="50"
-            :disabled="!schedule.isEnabled"
-          />
-          <span class="schedule-unit">{{
-            t("workflowBatch.courseTermsAlsoRefreshesAcademicOverview")
-          }}</span>
-        </el-form-item>
-        <el-form-item :label="t('baseData.operationalStatus')">
-          <div class="schedule-status">
-            <span>{{
-              t("gradeAnalysisTemplate.lastScanValue", {
-                value: schedule.lastRunAt
-                  ? new Date(schedule.lastRunAt).toLocaleString(
-                      getDisplayLocale(),
-                    )
-                  : t("gradeAnalysisTemplate.neverRun"),
-              })
-            }}</span>
-            <span v-if="schedule.isEnabled">{{
-              t("gradeAnalysisTemplate.nextScanValue", {
-                value: schedule.nextRunAt
-                  ? new Date(schedule.nextRunAt).toLocaleString(
-                      getDisplayLocale(),
-                    )
-                  : t("gradeAnalysisTemplate.willRunShortlyAfterBeingEnabled"),
-              })
-            }}</span>
-          </div>
-        </el-form-item>
-      </el-form>
-      <template #footer>
-        <el-button @click="scheduleDialogVisible = false">{{
-          t("businessLabels.cancel")
-        }}</el-button>
-        <el-button
-          type="primary"
-          :loading="scheduleSaving"
-          @click="saveScheduleSettings"
-          >{{ t("workflowBatch.saveSettings") }}</el-button
-        >
-      </template>
-    </el-dialog>
+    <GradeRefreshDialog v-if="canManageSchedule" ref="refreshDialog" />
 
     <section class="filter-bar">
       <el-select
@@ -2169,17 +1667,6 @@ onBeforeUnmount(() => {
 .chart-caption {
   margin-top: 9px;
   text-align: left;
-}
-.schedule-unit {
-  margin-left: 10px;
-  color: var(--muted);
-  font-size: 12px;
-}
-.schedule-status {
-  display: grid;
-  gap: 3px;
-  color: var(--muted);
-  font-size: 12px;
 }
 .chart {
   height: 310px;
