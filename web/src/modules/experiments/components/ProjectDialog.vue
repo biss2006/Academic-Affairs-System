@@ -5,7 +5,9 @@ import { ElMessage } from "element-plus";
 import http, { apiErrorMessage } from "../../../api/http";
 import { computed, reactive, ref } from "vue";
 import { projectNameLines } from "../projectNames";
-import type { LabProject, LabEntry, LabTask, ProjectOptions } from "../types/projects";
+import type { LabProject, LabEntry, ProjectOptions } from "../types/projects";
+import ProjectTaskPicker from "./ProjectTaskPicker.vue";
+import ProjectScheduleFields from "./ProjectScheduleFields.vue";
 
 const props = defineProps<{ options: ProjectOptions }>();
 const courseKeyword = defineModel<string>("courseKeyword", { required: true });
@@ -38,22 +40,6 @@ const selectedScheduleEntry = computed(() =>
     (entry) => entry.id === projectForm.scheduleEntryId,
   ),
 );
-const taskGroups = computed(() => {
-  const groups = new Map<string, { key: string; termName: string; courseCode: string; courseName: string; tasks: LabTask[] }>();
-  props.options.tasks.forEach((task) => {
-    const key = `${task.academicTermId}-${task.courseId}`;
-    const group = groups.get(key) ?? {
-      key,
-      termName: task.termName,
-      courseCode: task.courseCode,
-      courseName: task.courseName,
-      tasks: [] as LabTask[],
-    };
-    group.tasks.push(task);
-    groups.set(key, group);
-  });
-  return [...groups.values()];
-});
 function resetProjectForm() {
   editingProjectId.value = "";
   correctingPublishedProject.value = false;
@@ -343,73 +329,17 @@ defineExpose({ openCreateProject, openEditProject, openCorrectPublishedProject }
               :value="task.id"
             />
           </el-select>
-          <el-checkbox-group
+          <ProjectTaskPicker
             v-else
             v-model="projectForm.teachingTaskIds"
-            class="grouped-task-picker"
+            v-model:course-keyword="courseKeyword"
+            v-model:offering-college-id="offeringCollegeId"
+            :options="options"
+            :selected-task="selectedTask"
+            :arrangement-mode="projectForm.arrangementMode"
             @change="onTaskChange"
-          >
-            <div class="task-option-filters">
-              <el-select
-                v-model="offeringCollegeId"
-                clearable
-                filterable
-                :placeholder="t('courses.college')"
-                @change="emit('search')"
-              >
-                <el-option
-                  v-for="college in options.colleges"
-                  :key="college.collegeId"
-                  :label="college.collegeName"
-                  :value="college.collegeId"
-                />
-              </el-select>
-              <el-input
-                v-model="courseKeyword"
-                clearable
-                :placeholder="t('experimentsTemplate.courseNameOrCode2')"
-                @keyup.enter="emit('search')"
-              />
-              <el-button @click="emit('search')">{{
-                t("businessLabels.search")
-              }}</el-button>
-            </div>
-            <section
-              v-for="group in taskGroups"
-              :key="group.key"
-              class="task-picker-course"
-            >
-              <header>
-                <span>{{ group.termName }}</span>
-                <b>{{ group.courseCode }} · {{ group.courseName }}</b>
-              </header>
-              <div>
-                <el-checkbox
-                  v-for="task in group.tasks"
-                  :key="task.id"
-                  :value="task.id"
-                  :disabled="
-                    projectForm.arrangementMode === 'SelfScheduled' &&
-                    !!selectedTask &&
-                    (task.academicTermId !== selectedTask.academicTermId ||
-                      task.courseId !== selectedTask.courseId)
-                  "
-                >
-                  <b>{{ task.taskNumber }}</b>
-                  <span>{{ task.classNames.join("、") || task.name }}</span>
-                </el-checkbox>
-              </div>
-            </section>
-            <el-empty
-              v-if="!taskGroups.length"
-              :image-size="46"
-              :description="
-                t(
-                  'experimentsTemplate.noMatchingPublishedClassesAdjustTheFilters',
-                )
-              "
-            />
-          </el-checkbox-group>
+            @search="emit('search')"
+          />
           <small v-if="!editingProjectId" class="form-help">
             <template v-if="projectForm.arrangementMode === 'Centralized'">{{
               t("experimentsDynamic.selectedClasses", {
@@ -521,62 +451,13 @@ defineExpose({ openCreateProject, openEditProject, openCorrectPublishedProject }
         </template>
       </div>
 
-      <div class="form-section">
-        <header>
-          <span>{{ t('displayLabels.route') }}</span
-          ><b>{{ t("experimentsTemplate.chooseArrangementMode") }}</b>
-        </header>
-        <el-radio-group
-          v-model="projectForm.arrangementMode"
-          class="mode-choice"
-          :disabled="!!editingProjectId || correctingPublishedProject"
-        >
-          <el-radio-button value="Centralized">
-            <b>{{ t("experimentsTemplate.scheduled") }}</b><small>{{
-              t("experimentsTemplate.useThePublishedTimetableLabClass")
-            }}</small>
-          </el-radio-button>
-          <el-radio-button value="SelfScheduled">
-            <b>{{ t("experimentsTemplate.selfBooked") }}</b><small>{{
-              t("experimentsTemplate.openMultipleSessionsForStudentsToBook")
-            }}</small>
-          </el-radio-button>
-        </el-radio-group>
-        <el-form-item
-          :label="t('experimentsTemplate.projectOpenDates')"
-          required
-        >
-          <el-date-picker
-            v-model="projectForm.dates"
-            :disabled="correctingPublishedProject"
-            type="daterange"
-            value-format="YYYY-MM-DD"
-            :range-separator="t('experimentsTemplate.to')"
-            :start-placeholder="t('businessLabels.startDate')"
-            :end-placeholder="t('businessLabels.endDate')"
-          />
-        </el-form-item>
-        <el-form-item
-          v-if="projectForm.arrangementMode === 'SelfScheduled'"
-          :label="t('experimentsTemplate.studentBookingPeriod')"
-          required
-        >
-          <el-date-picker
-            v-model="projectForm.selectionTimes"
-            :disabled="correctingPublishedProject"
-            type="datetimerange"
-            value-format="YYYY-MM-DDTHH:mm:ss"
-            :range-separator="t('experimentsTemplate.to')"
-            :start-placeholder="t('experimentsTemplate.bookingStarts')"
-            :end-placeholder="t('experimentsTemplate.bookingEnds')"
-          />
-          <small class="form-help">{{
-            t(
-              "experimentsTemplate.studentsCanBookOneActiveSessionDuringThisPeriodAndMayBookAgainIfTheyWithdrawOrTheSessionIsCancelled",
-            )
-          }}</small>
-        </el-form-item>
-      </div>
+      <ProjectScheduleFields
+        v-model:arrangement-mode="projectForm.arrangementMode"
+        v-model:dates="projectForm.dates"
+        v-model:selection-times="projectForm.selectionTimes"
+        :editing="!!editingProjectId"
+        :correcting-published-project="correctingPublishedProject"
+      />
 
       <div class="form-section">
         <header>
@@ -645,115 +526,5 @@ defineExpose({ openCreateProject, openEditProject, openCorrectPublishedProject }
   display: grid;
   gap: 13px;
 }
-.grouped-task-picker {
-  display: grid;
-  gap: 10px;
-  max-height: 310px;
-  overflow: auto;
-  padding: 10px;
-  border: 1px solid #d8e3e8;
-  background: var(--surface);
-}
-.task-option-filters {
-  display: grid;
-  grid-template-columns: minmax(150px, 1fr) minmax(180px, 1.2fr) auto;
-  gap: 8px;
-}
-.task-picker-course {
-  overflow: hidden;
-  border: 1px solid #e0e8eb;
-}
-.task-picker-course header {
-  display: flex;
-  align-items: baseline;
-  gap: 8px;
-  padding: 8px 10px;
-  background: #f3f7f8;
-}
-.task-picker-course header span {
-  color: #738994;
-  font:
-    700 10px/1 Consolas,
-    monospace;
-}
-.task-picker-course header b {
-  color: #314f60;
-  font-size: 12px;
-}
-.task-picker-course > div {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
-  gap: 2px 12px;
-  padding: 8px 10px;
-}
-.task-picker-course :deep(.el-checkbox) {
-  height: auto;
-  margin-right: 0;
-  white-space: normal;
-}
-.task-picker-course :deep(.el-checkbox__label) {
-  display: inline-flex;
-  gap: 6px;
-  min-width: 0;
-  color: #536b78;
-  font-size: 12px;
-}
-.task-picker-course :deep(.el-checkbox__label b) {
-  flex: 0 0 auto;
-  color: #284757;
-}
-.form-help {
-  display: block;
-  margin-top: 7px;
-  color: var(--muted);
-  line-height: 1.5;
-}
-.form-section {
-  padding: 14px 15px 1px;
-  border: 1px solid var(--line);
-  background: var(--surface-muted);
-}
-.form-section > header {
-  display: flex;
-  align-items: baseline;
-  gap: 9px;
-  margin-bottom: 13px;
-}
-.form-section > header span {
-  color: var(--lab-teal);
-  font:
-    700 10px/1 Consolas,
-    monospace;
-  letter-spacing: 0.08em;
-}
-.form-section > header b {
-  color: var(--lab-ink);
-  font-size: 14px;
-}
-.mode-choice {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  margin-bottom: 16px;
-}
-.mode-choice :deep(.el-radio-button__inner) {
-  display: grid;
-  gap: 5px;
-  width: 100%;
-  padding: 13px;
-}
-.mode-choice b {
-  font-size: 13px;
-}
-.mode-choice small {
-  font-size: 10px;
-  font-weight: 400;
-}
-.mobile-project-cards {
-  display: none;
-}
-@media (max-width: 760px) {
-  .mode-choice {
-    grid-template-columns: 1fr;
-  }
-}
 </style>
+<style scoped src="../projectForm.css"></style>

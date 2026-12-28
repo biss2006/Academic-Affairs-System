@@ -1,0 +1,28 @@
+.form-help {
+  display: block;
+  margin-top: 7px;
+  color: var(--muted);
+  line-height: 1.5;
+}
+.form-section {
+  padding: 14px 15px 1px;
+  border: 1px solid var(--line);
+  background: var(--surface-muted);
+}
+.form-section > header {
+  display: flex;
+  align-items: baseline;
+  gap: 9px;
+  margin-bottom: 13px;
+}
+.form-section > header span {
+  color: var(--lab-teal);
+  font:
+    700 10px/1 Consolas,
+    monospace;
+  letter-spacing: 0.08em;
+}
+.form-section > header b {
+  color: var(--lab-ink);
+  font-size: 14px;
+}

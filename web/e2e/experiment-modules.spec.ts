@@ -178,3 +178,25 @@ test('changing the course cancels stale options and management queries', async (
   await expect(list).toContainText('新课程')
   await expect(list).not.toContainText('old')
 })
+
+test('self-scheduled projects restrict task selection to the same course and term', async ({ page }) => {
+  const tasks = ['A', 'A', 'B', 'A'].map((courseId, index) => ({
+    id: String(index), courseId, courseCode: courseId, courseName: courseId, taskNumber: `CS-0${index}`,
+    academicTermId: index === 3 ? 'other' : 'term', termName: 'Spring', classNames: [],
+    termStartDate: '2030-01-01', termEndDate: '2030-06-01',
+  }))
+  await page.route('**/api/experiments/options*', route => route.fulfill({ json: {
+    tasks, colleges: [], scheduleEntries: [], periods: [], teachers: [], classrooms: [],
+  } }))
+  await page.goto('/experiments')
+  await page.getByRole('button', { name: '批量设置实验任务' }).first().click()
+  const dialog = page.getByRole('dialog')
+  await dialog.locator('.mode-choice label').last().click()
+  const choices = dialog.locator('.task-picker-course .el-checkbox')
+  await choices.first().click()
+  await expect(choices.nth(1).locator('input')).toBeEnabled()
+  await expect(choices.nth(2).locator('input')).toBeDisabled()
+  await expect(choices.nth(3).locator('input')).toBeDisabled()
+  await dialog.locator('.mode-choice label').first().click()
+  await expect(choices.nth(2).locator('input')).toBeEnabled()
+})
