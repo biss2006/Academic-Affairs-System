@@ -3,7 +3,7 @@ import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { DataAnalysis, Refresh } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
-import http, { apiErrorMessage } from '../api/http'
+import http, { apiErrorMessage } from '../../../api/http'
 
 interface Status {
   enabled: boolean
@@ -33,7 +33,9 @@ function dateOnly(value: Date) {
   return new Date(value.getTime() - offset).toISOString().slice(0, 10)
 }
 
+let requestVersion = 0
 async function load() {
+  const version = ++requestVersion
   loading.value = true
   try {
     const [statusResponse, overviewResponse] = await Promise.all([
@@ -42,14 +44,16 @@ async function load() {
         params: { from: dateOnly(range.value[0]), to: dateOnly(range.value[1]) },
       }),
     ])
+    if (version !== requestVersion) return
     status.value = statusResponse.data
     attendance.value = overviewResponse.data.attendance ?? []
     grades.value = overviewResponse.data.grades ?? []
     audit.value = overviewResponse.data.audit ?? []
   } catch (error) {
+    if (version !== requestVersion) return
     ElMessage.error(apiErrorMessage(error) || t('eventAnalytics.loadFailed'))
   } finally {
-    loading.value = false
+    if (version === requestVersion) loading.value = false
   }
 }
 

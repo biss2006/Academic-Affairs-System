@@ -6,7 +6,7 @@ import * as echarts from 'echarts/core'
 import { LineChart } from 'echarts/charts'
 import { AriaComponent, GridComponent, LegendComponent, TooltipComponent } from 'echarts/components'
 import { CanvasRenderer } from 'echarts/renderers'
-import http, { apiErrorMessage } from '../api/http'
+import http, { apiErrorMessage } from '../../../api/http'
 
 echarts.use([AriaComponent, CanvasRenderer, GridComponent, LegendComponent, LineChart, TooltipComponent])
 
@@ -20,7 +20,7 @@ const metricRows = () => {
   const metrics = overview.value?.metrics
   if (!metrics) return []
   return [
-    { key: 'gpa', label: 'GPA', hint: t('academicOverview.metric.gpaHint'), metric: metrics.gpa },
+    { key: 'gpa', label: t('displayLabels.gpa'), hint: t('academicOverview.metric.gpaHint'), metric: metrics.gpa },
     { key: 'weighted', label: t('academicOverview.metric.weighted'), hint: t('academicOverview.metric.weightedHint'), metric: metrics.weightedAverageScore },
     { key: 'average', label: t('academicOverview.metric.average'), hint: t('academicOverview.metric.averageHint'), metric: metrics.averageScore },
   ]
@@ -36,8 +36,9 @@ function rank(rank: any) {
 }
 
 function drawTrend() {
-  if (!trendElement.value) return
   trendChart?.dispose()
+  trendChart = undefined
+  if (!trendElement.value) return
   const trend = overview.value?.termTrend ?? []
   if (!trend.length) return
   trendChart = echarts.init(trendElement.value)
@@ -46,7 +47,7 @@ function drawTrend() {
     aria: { enabled: true },
     color: ['#315a9b', '#25816e', '#d07a28'],
     grid: { top: 56, right: 54, bottom: 58, left: 54, containLabel: true },
-    legend: { top: 12, data: ['GPA', t('academicOverview.metric.weighted'), t('academicOverview.metric.average')] },
+    legend: { top: 12, data: [t('displayLabels.gpa'), t('academicOverview.metric.weighted'), t('academicOverview.metric.average')] },
     tooltip: {
       trigger: 'axis',
       valueFormatter: (value: number | string) => value == null ? '—' : Number(value).toFixed(2),
@@ -59,11 +60,11 @@ function drawTrend() {
       axisLabel: { interval: 0, rotate: trend.length > 5 ? 28 : 0 },
     },
     yAxis: [
-      { type: 'value', name: 'GPA', min: 0, max: 4, interval: 1 },
+      { type: 'value', name: t('displayLabels.gpa'), min: 0, max: 4, interval: 1 },
       { type: 'value', name: t('academicOverview.scoreAxis'), min: 0, max: 100, interval: 20 },
     ],
     series: [
-      { name: 'GPA', type: 'line', yAxisIndex: 0, smooth: true, connectNulls: false, data: trend.map((item: any) => item.gpa), symbolSize: 8 },
+      { name: t('displayLabels.gpa'), type: 'line', yAxisIndex: 0, smooth: true, connectNulls: false, data: trend.map((item: any) => item.gpa), symbolSize: 8 },
       { name: t('academicOverview.metric.weighted'), type: 'line', yAxisIndex: 1, smooth: true, connectNulls: false, data: trend.map((item: any) => item.weightedAverageScore), symbolSize: 8 },
       { name: t('academicOverview.metric.average'), type: 'line', yAxisIndex: 1, smooth: true, connectNulls: false, data: trend.map((item: any) => item.averageScore), symbolSize: 8 },
     ],
@@ -71,6 +72,7 @@ function drawTrend() {
 }
 
 async function load() {
+  if (loading.value) return
   loading.value = true
   try {
     overview.value = (await http.get('/grades/student/academic-overview')).data

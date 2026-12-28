@@ -358,7 +358,7 @@ const router = createRouter({
         {
           path: 'academic-overview',
           name: 'academic-overview',
-          component: () => import('../views/AcademicOverviewView.vue'),
+          component: () => import('../modules/grades/views/AcademicOverviewView.vue'),
           meta: { roles: ['Student'] },
         },
         {
@@ -381,7 +381,7 @@ const router = createRouter({
         {
           path: 'event-analytics',
           name: 'event-analytics',
-          component: () => import('../views/EventAnalyticsView.vue'),
+          component: () => import('../modules/statistics/views/EventAnalyticsView.vue'),
           meta: {
             roles: ['SuperAdmin', 'AcademicAdmin', 'CollegeAdmin', 'Leader'],
             pluginId: 'mingxu.statistics',
@@ -557,7 +557,7 @@ const router = createRouter({
         {
           path: 'statistics',
           name: 'statistics',
-          component: () => import('../views/StatisticsView.vue'),
+          component: () => import('../modules/statistics/views/StatisticsView.vue'),
           meta: {
             roles: ['SuperAdmin', 'AcademicAdmin', 'CollegeAdmin', 'Leader'],
             pluginId: 'mingxu.statistics',

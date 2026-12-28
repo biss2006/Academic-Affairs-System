@@ -1,17 +1,12 @@
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n'
 const { t, locale } = useI18n()
-import { nextTick, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
+import { nextTick, onMounted, reactive, ref, watch } from 'vue'
 import { Download, Search } from '@element-plus/icons-vue'
-import * as echarts from 'echarts/core'
-import { BarChart, LineChart, PieChart } from 'echarts/charts'
-import { GridComponent, LegendComponent, TitleComponent, TooltipComponent } from 'echarts/components'
-import { CanvasRenderer } from 'echarts/renderers'
-import { downloadApiFile } from '../api/excel'
-import http from '../api/http'
-import { academicTermLabel, academicTermOptionClass, defaultAcademicTermId } from '../utils/academicTerms'
-
-echarts.use([BarChart, LineChart, PieChart, TitleComponent, TooltipComponent, LegendComponent, GridComponent, CanvasRenderer])
+import { useStatisticsCharts } from '../composables/useStatisticsCharts'
+import { downloadApiFile } from '../../../api/excel'
+import http from '../../../api/http'
+import { academicTermLabel, academicTermOptionClass, defaultAcademicTermId } from '../../../utils/academicTerms'
 
 // ── Reference data ──
 const terms = ref<any[]>([])
@@ -21,15 +16,7 @@ const courseCategories = ref<any[]>([])
 // ── Active tab ──
 const activeTab = ref('students')
 
-// ── Chart instance management ──
-const chartMap = new Map<string, echarts.ECharts>()
-function setChart(key: string, inst: echarts.ECharts) {
-  chartMap.get(key)?.dispose()
-  chartMap.set(key, inst)
-}
-function disposeCharts(prefix: string) {
-  for (const [k, v] of chartMap) { if (k.startsWith(prefix)) { v.dispose(); chartMap.delete(k) } }
-}
+const { disposeCharts, renderPie, renderBar, renderBarHorizontal, renderLine } = useStatisticsCharts()
 
 function courseNatureLabel(value: string, fallback: string) {
   const keys: Record<string, string> = { GeneralRequired: 'generalRequired', MajorRequired: 'majorRequired', MajorElective: 'majorElective', GeneralElective: 'generalElective', Practice: 'practice' }
@@ -47,10 +34,6 @@ function scoreBandLabel(range: string, fallback: string) {
   return keys[range] ? t(`statisticsStatuses.${keys[range]}`) : fallback
 }
 
-onUnmounted(() => { for (const v of chartMap.values()) v.dispose(); chartMap.clear() })
-
-window.addEventListener('resize', () => { for (const v of chartMap.values()) v.resize() })
-
 // ── Shared filter state ──
 const globalTermId = ref<string>()
 
@@ -62,12 +45,7 @@ const studentStats = ref<any>(null); const studentLoading = ref(false)
 async function loadStudentStats() {
   studentLoading.value = true
   try {
-    const params: any = {}
-    if (globalTermId.value) params.academicTermId = globalTermId.value
-    if (studentFilter.collegeId) params.collegeId = studentFilter.collegeId
-    if (studentFilter.majorId) params.majorId = studentFilter.majorId
-    if (studentFilter.classId) params.classId = studentFilter.classId
-    if (studentFilter.grade) params.grade = studentFilter.grade
+    const params = buildFilterParams('students')
     const { data } = await http.get('/statistics/students/summary', { params })
     studentStats.value = data
     await nextTick()
@@ -137,12 +115,7 @@ const gradeStats = ref<any>(null); const gradeLoading = ref(false)
 async function loadGradeStats() {
   gradeLoading.value = true
   try {
-    const params: any = {}
-    if (globalTermId.value) params.academicTermId = globalTermId.value
-    if (gradeFilter.collegeId) params.collegeId = gradeFilter.collegeId
-    if (gradeFilter.majorId) params.majorId = gradeFilter.majorId
-    if (gradeFilter.classId) params.classId = gradeFilter.classId
-    if (gradeFilter.courseId) params.courseId = gradeFilter.courseId
+    const params = buildFilterParams('grades')
     const { data } = await http.get('/statistics/grades/summary', { params })
     gradeStats.value = data
     await nextTick()
@@ -183,10 +156,7 @@ const passRateStats = ref<any>(null); const passRateLoading = ref(false)
 async function loadPassRateStats() {
   passRateLoading.value = true
   try {
-    const params: any = {}
-    if (globalTermId.value) params.academicTermId = globalTermId.value
-    if (passRateFilter.collegeId) params.collegeId = passRateFilter.collegeId
-    if (passRateFilter.courseId) params.courseId = passRateFilter.courseId
+    const params = buildFilterParams('pass-rates')
     const { data } = await http.get('/statistics/pass-rates/summary', { params })
     passRateStats.value = data
     await nextTick()
@@ -212,9 +182,7 @@ const workloadStats = ref<any>(null); const workloadLoading = ref(false)
 async function loadWorkloadStats() {
   workloadLoading.value = true
   try {
-    const params: any = {}
-    if (globalTermId.value) params.academicTermId = globalTermId.value
-    if (workloadFilter.collegeId) params.collegeId = workloadFilter.collegeId
+    const params = buildFilterParams('teacher-workload')
     const { data } = await http.get('/statistics/teacher-workload/summary', { params })
     workloadStats.value = data
     await nextTick()
@@ -254,10 +222,7 @@ const classroomStats = ref<any>(null); const classroomLoading = ref(false)
 async function loadClassroomStats() {
   classroomLoading.value = true
   try {
-    const params: any = {}
-    if (globalTermId.value) params.academicTermId = globalTermId.value
-    if (classroomFilter.buildingId) params.buildingId = classroomFilter.buildingId
-    if (classroomFilter.campusId) params.campusId = classroomFilter.campusId
+    const params = buildFilterParams('classroom-utilization')
     const { data } = await http.get('/statistics/classroom-utilization/summary', { params })
     classroomStats.value = data
     await nextTick()
@@ -275,69 +240,6 @@ function renderClassroomCharts(d: any) {
   const bts = d.byTimeSlot ?? []
   renderBar(key + 'slot', 'cr-slot-chart', bts.map((x: any) => t('statisticsPage.period', { number: x.period })), bts.map((x: any) => +(x.utilizationRate * 100).toFixed(1)), t('statisticsPage.slotUtilization'))
   renderBar(key + 'type', 'cr-type-chart', d.byClassroomType?.map((x: any) => x.roomType) ?? [], d.byClassroomType?.map((x: any) => +(x.utilizationRate * 100).toFixed(1)) ?? [], t('statisticsPage.typeUtilization'))
-}
-
-// ── Reusable chart renderers ──
-function ensureDom(id: string): HTMLElement | null {
-  return document.getElementById(id)
-}
-
-function renderPie(chartKey: string, domId: string, data: { name: string; value: number }[], title: string) {
-  const dom = ensureDom(domId)
-  if (!dom) return
-  const inst = echarts.init(dom)
-  inst.setOption({
-    title: { text: title, left: 'center', textStyle: { fontSize: 14 } },
-    tooltip: { trigger: 'item', formatter: '{b}: {c} ({d}%)' },
-    legend: { bottom: 0, type: 'scroll' },
-    series: [{ type: 'pie', radius: ['35%', '65%'], center: ['50%', '55%'], data, label: { formatter: '{b}\n{d}%' } }]
-  })
-  setChart(chartKey, inst)
-}
-
-function renderBar(chartKey: string, domId: string, categories: string[], values: number[], title: string) {
-  const dom = ensureDom(domId)
-  if (!dom) return
-  const inst = echarts.init(dom)
-  inst.setOption({
-    title: { text: title, left: 'center', textStyle: { fontSize: 14 } },
-    tooltip: { trigger: 'axis' },
-    grid: { left: '3%', right: '4%', bottom: '12%', containLabel: true },
-    xAxis: { type: 'category', data: categories, axisLabel: { rotate: 30, fontSize: 11 } },
-    yAxis: { type: 'value' },
-    series: [{ type: 'bar', data: values, itemStyle: { color: '#409EFF' } }]
-  })
-  setChart(chartKey, inst)
-}
-
-function renderBarHorizontal(chartKey: string, domId: string, categories: string[], values: number[], title: string) {
-  const dom = ensureDom(domId)
-  if (!dom) return
-  const inst = echarts.init(dom)
-  inst.setOption({
-    title: { text: title, left: 'center', textStyle: { fontSize: 14 } },
-    tooltip: { trigger: 'axis' },
-    grid: { left: '3%', right: '4%', bottom: '3%', containLabel: true },
-    xAxis: { type: 'value' },
-    yAxis: { type: 'category', data: categories.reverse(), axisLabel: { fontSize: 11 } },
-    series: [{ type: 'bar', data: values.reverse(), itemStyle: { color: '#67C23A' } }]
-  })
-  setChart(chartKey, inst)
-}
-
-function renderLine(chartKey: string, domId: string, categories: string[], values: number[], title: string) {
-  const dom = ensureDom(domId)
-  if (!dom) return
-  const inst = echarts.init(dom)
-  inst.setOption({
-    title: { text: title, left: 'center', textStyle: { fontSize: 14 } },
-    tooltip: { trigger: 'axis' },
-    grid: { left: '3%', right: '4%', bottom: '12%', containLabel: true },
-    xAxis: { type: 'category', data: categories, axisLabel: { rotate: 30, fontSize: 11 } },
-    yAxis: { type: 'value' },
-    series: [{ type: 'line', data: values, smooth: true, itemStyle: { color: '#E6A23C' }, areaStyle: { color: 'rgba(230,162,60,0.15)' } }]
-  })
-  setChart(chartKey, inst)
 }
 
 // ── Excel export ──
