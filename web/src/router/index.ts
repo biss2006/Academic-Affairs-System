@@ -433,7 +433,7 @@ const router = createRouter({
         {
           path: 'academic-calendar',
           name: 'academic-calendar',
-          component: () => import('../views/AcademicCalendarView.vue'),
+          component: () => import('../modules/calendar/views/AcademicCalendarView.vue'),
         },
         {
           path: 'approvals',

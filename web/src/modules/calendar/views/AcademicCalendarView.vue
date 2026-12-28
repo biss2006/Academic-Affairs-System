@@ -1,42 +1,24 @@
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref, watch } from "vue";
+import { computed, onMounted, ref, watch } from "vue";
+import HolidaySyncDialog from "../components/HolidaySyncDialog.vue";
+import CalendarEventDialog from "../components/CalendarEventDialog.vue";
+import type { CalendarEvent } from "../types/event";
 import { useI18n } from "vue-i18n";
 import { ElMessage, ElMessageBox } from "element-plus";
 import { ArrowLeft, ArrowRight, Plus } from "@element-plus/icons-vue";
-import http from "../api/http";
-import { useAuthStore } from "../stores/auth";
+import http, { apiErrorMessage } from "../../../api/http";
+import { useAuthStore } from "../../../stores/auth";
 import {
   academicTermLabel,
   defaultAcademicTermId,
-} from "../utils/academicTerms";
-interface CalendarEvent {
-  id: string;
-  academicTermId: string;
-  title: string;
-  kind: number | string;
-  startsOn: string;
-  endsOn?: string;
-  reminderDays: number;
-  audienceRoles: string[];
-  description?: string;
-  isEnabled: boolean;
-}
-interface HolidayPreview {
-  name: string;
-  date: string;
-  isOffDay: boolean;
-}
+} from "../../../utils/academicTerms";
+const editor = ref<InstanceType<typeof CalendarEventDialog>>();
+const holidays = ref<InstanceType<typeof HolidaySyncDialog>>();
 const auth = useAuthStore(),
   terms = ref<any[]>([]),
   events = ref<CalendarEvent[]>([]),
   selectedTermId = ref(""),
   loading = ref(false),
-  dialogVisible = ref(false),
-  holidayDialogVisible = ref(false),
-  holidayLoading = ref(false),
-  holidayDays = ref<HolidayPreview[]>([]),
-  holidayYear = ref(new Date().getFullYear()),
-  editingId = ref<string>(),
   cursor = ref(new Date(new Date().getFullYear(), new Date().getMonth(), 1));
 const { locale, t } = useI18n();
 const canManage = computed(
@@ -51,17 +33,6 @@ const roles = computed(() => roleKeys.map((role) => [role, t(`calendar.roles.${r
 const kindValues = [1, 2, 3, 4, 5, 6, 99];
 const kinds = computed(() => kindValues.map((kind) => [kind, label(kind)]));
 const weekdays = computed(() => Array.from({ length: 7 }, (_, index) => new Intl.DateTimeFormat(locale.value, { weekday: "short" }).format(new Date(2026, 10, 2 + index))));
-const form = reactive<any>({
-  academicTermId: "",
-  title: "",
-  kind: 99,
-  startsOn: "",
-  endsOn: "",
-  reminderDays: 7,
-  audienceRoles: [],
-  description: "",
-  isEnabled: true,
-});
 function key(date: Date) {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
 }
@@ -185,7 +156,9 @@ function audience(item: CalendarEvent) {
         .join(t("common.listSeparator"))
     : t("calendar.allRoles");
 }
+let listRequest = 0;
 async function load() {
+  const request = ++listRequest;
   loading.value = true;
   try {
     const calendarRequest = http.get(
@@ -200,6 +173,7 @@ async function load() {
       ? http.get("/exams/my-schedule")
       : Promise.resolve({ data: [] });
     const [calendar, exams] = await Promise.all([calendarRequest, examRequest]);
+    if (request !== listRequest) return;
     const examEvents = (exams.data as any[]).map((exam) => ({
       id: `exam-${exam.id}`,
       academicTermId: selectedTermId.value,
@@ -213,82 +187,11 @@ async function load() {
       source: "ExamSchedule",
     }));
     events.value = [...calendar.data, ...examEvents];
+  } catch (error) {
+    if (request === listRequest) ElMessage.error(apiErrorMessage(error));
   } finally {
-    loading.value = false;
+    if (request === listRequest) loading.value = false;
   }
-}
-async function previewHolidays() {
-  holidayLoading.value = true;
-  try {
-    const { data } = await http.get(
-      `/academic-calendar/holidays/${holidayYear.value}`,
-    );
-    holidayDays.value = data.days;
-  } finally {
-    holidayLoading.value = false;
-  }
-}
-async function openHolidaySync() {
-  holidayDialogVisible.value = true;
-  await previewHolidays();
-}
-async function syncHolidays() {
-  if (!selectedTermId.value)
-    return ElMessage.warning(t("calendar.messages.selectTerm"));
-  await ElMessageBox.confirm(
-    t("calendar.messages.syncConfirm", { year: holidayYear.value }),
-    t("calendar.sync.title"),
-    { type: "warning", confirmButtonText: t("calendar.sync.confirm") },
-  );
-  holidayLoading.value = true;
-  try {
-    const { data } = await http.put("/academic-calendar/holidays/sync", {
-      academicTermId: selectedTermId.value,
-      year: holidayYear.value,
-    });
-    ElMessage.success(t("calendar.messages.synced", { count: data.syncedCount, days: data.sourceDayCount }));
-    holidayDialogVisible.value = false;
-    await load();
-  } finally {
-    holidayLoading.value = false;
-  }
-}
-function open(item?: CalendarEvent) {
-  editingId.value = item?.id;
-  Object.assign(
-    form,
-    item
-      ? { ...item, endsOn: item.endsOn ?? "" }
-      : {
-          academicTermId:
-            selectedTermId.value || defaultAcademicTermId(terms.value) || "",
-          title: "",
-          kind: 99,
-          startsOn: today,
-          endsOn: "",
-          reminderDays: 7,
-          audienceRoles: [],
-          description: "",
-          isEnabled: true,
-        },
-  );
-  dialogVisible.value = true;
-}
-async function save() {
-  if (!form.academicTermId || !form.title.trim() || !form.startsOn)
-    return ElMessage.warning(t("calendar.messages.required"));
-  const body = {
-    ...form,
-    title: form.title.trim(),
-    endsOn: form.endsOn || null,
-    description: form.description?.trim() || null,
-  };
-  if (editingId.value)
-    await http.put(`/academic-calendar/${editingId.value}`, body);
-  else await http.post("/academic-calendar", body);
-  ElMessage.success(t("calendar.messages.saved"));
-  dialogVisible.value = false;
-  await load();
 }
 async function remove(item: CalendarEvent) {
   await ElMessageBox.confirm(t("calendar.messages.deleteConfirm", { title: item.title }), t("calendar.messages.deleteTitle"), {
@@ -314,8 +217,8 @@ watch(locale, load);
         <p>{{ t('calendar.description') }}</p>
       </div>
       <div v-if="canManage" class="calendar-masthead-actions">
-        <el-button @click="openHolidaySync">{{ t('calendar.sync.action') }}</el-button>
-        <el-button type="primary" :icon="Plus" @click="open()"
+        <el-button @click="holidays?.open()">{{ t('calendar.sync.action') }}</el-button>
+        <el-button type="primary" :icon="Plus" @click="editor?.open()"
           >{{ t('calendar.add') }}</el-button
         >
       </div>
@@ -384,7 +287,7 @@ watch(locale, load);
                 :style="{ gridColumn: `${segment.startColumn} / span ${segment.length}`, gridRow: segment.lane + 1 }"
                 :class="['calendar-event', kindKey(segment.item.kind), { due: due(segment.item) }]"
                 :title="segment.item.title"
-                @click="canManage && open(segment.item)"
+                @click="canManage && editor?.open(segment.item)"
               ><span>{{ segment.item.title.replace(/\s*[（(].*[）)]$/, "") }}</span></button>
             </div>
           </section>
@@ -415,7 +318,7 @@ watch(locale, load);
               >
             </div>
             <div v-if="canManage" class="agenda-actions">
-              <el-button text @click="open(item)">{{ t('calendar.edit') }}</el-button
+              <el-button text @click="editor?.open(item)">{{ t('calendar.edit') }}</el-button
               ><el-button text type="danger" @click="remove(item)"
                 >{{ t('calendar.delete') }}</el-button
               >
@@ -425,112 +328,18 @@ watch(locale, load);
         <el-empty v-else :image-size="60" :description="t('calendar.empty')" />
       </aside>
     </div>
-    <el-dialog
-      v-model="dialogVisible"
-      :title="editingId ? t('calendar.dialog.edit') : t('calendar.dialog.add')"
-      width="620px"
-      destroy-on-close
-      ><el-form label-width="98px"
-        ><el-form-item :label="t('calendar.form.term')" required
-          ><el-select v-model="form.academicTermId"
-            ><el-option
-              v-for="term in terms"
-              :key="term.id"
-              :label="academicTermLabel(term)"
-              :value="term.id" /></el-select></el-form-item
-        ><el-form-item :label="t('calendar.form.name')" required
-          ><el-input v-model="form.title" maxlength="120" /></el-form-item
-        ><el-form-item :label="t('calendar.form.type')"
-          ><el-select v-model="form.kind"
-            ><el-option
-              v-for="kind in kinds"
-              :key="kind[0]"
-              :label="kind[1]"
-              :value="kind[0]" /></el-select></el-form-item
-        ><el-form-item :label="t('calendar.form.range')" required
-          ><el-date-picker
-            v-model="form.startsOn"
-            type="date"
-            value-format="YYYY-MM-DD" /><span class="range-separator">{{ t('calendar.form.to') }}</span
-          ><el-date-picker
-            v-model="form.endsOn"
-            type="date"
-            value-format="YYYY-MM-DD"
-            clearable /></el-form-item
-        ><el-form-item :label="t('calendar.form.reminder')"
-          ><el-input-number v-model="form.reminderDays" :min="0" :max="90" />
-          <span class="form-hint">{{ t('calendar.form.reminderHint') }}</span></el-form-item
-        ><el-form-item :label="t('calendar.form.roles')"
-          ><el-checkbox-group v-model="form.audienceRoles"
-            ><el-checkbox
-              v-for="role in roles"
-              :key="role[0]"
-              :label="role[0]"
-              >{{ role[1] }}</el-checkbox
-            ></el-checkbox-group
-          >
-          <div class="form-hint">{{ t('calendar.form.rolesHint') }}</div></el-form-item
-        ><el-form-item :label="t('calendar.form.description')"
-          ><el-input
-            v-model="form.description"
-            type="textarea"
-            :rows="3"
-            maxlength="1000"
-            show-word-limit /></el-form-item
-        ><el-form-item :label="t('calendar.form.enabled')"
-          ><el-switch v-model="form.isEnabled" /></el-form-item></el-form
-      ><template #footer
-        ><el-button @click="dialogVisible = false">{{ t('calendar.cancel') }}</el-button
-        ><el-button type="primary" @click="save">{{ t('calendar.save') }}</el-button></template
-      ></el-dialog
-    ><el-dialog
-      v-model="holidayDialogVisible"
-      :title="t('calendar.sync.title')"
-      width="620px"
-      destroy-on-close
-    >
-      <p class="holiday-sync-intro">
-        {{ t('calendar.sync.intro') }}
-      </p>
-      <div class="holiday-sync-controls">
-        <el-input-number
-          v-model="holidayYear"
-          :min="2000"
-          :max="2100"
-          controls-position="right"
-        />
-        <el-button :loading="holidayLoading" @click="previewHolidays"
-          >{{ t('calendar.sync.preview') }}</el-button
-        >
-      </div>
-      <div v-loading="holidayLoading" class="holiday-preview">
-        <el-empty
-          v-if="!holidayDays.length"
-          :image-size="50"
-          :description="t('calendar.sync.previewHint')"
-        />
-        <div v-else class="holiday-preview-list">
-          <span
-            v-for="item in holidayDays"
-            :key="`${item.date}-${item.name}`"
-            :class="{ workday: !item.isOffDay }"
-          >
-            <b>{{ item.date }}</b
-            >{{ item.name }} · {{ item.isOffDay ? t('calendar.sync.dayOff') : t('calendar.sync.workday') }}
-          </span>
-        </div>
-      </div>
-      <template #footer>
-        <el-button @click="holidayDialogVisible = false">{{ t('calendar.cancel') }}</el-button>
-        <el-button
-          type="primary"
-          :loading="holidayLoading"
-          :disabled="!holidayDays.length"
-          @click="syncHolidays"
-          >{{ t('calendar.sync.submit') }}</el-button
-        >
-      </template>
-    </el-dialog>
+    <template v-if="canManage">
+      <CalendarEventDialog
+        ref="editor"
+        :terms="terms"
+        :term-id="selectedTermId"
+        :roles="roles"
+        :kinds="kinds"
+        :today="today"
+        @saved="load"
+      />
+      <HolidaySyncDialog ref="holidays" :term-id="selectedTermId" @synced="load" />
+    </template>
   </section>
 </template>
 <style scoped>
@@ -766,54 +575,6 @@ watch(locale, load);
   grid-column: 2;
   display: flex;
   gap: 3px;
-}
-.range-separator {
-  padding: 0 8px;
-  color:var(--muted);
-}
-.form-hint {
-  color:var(--muted);
-  font-size: 13px;
-}
-.holiday-sync-intro {
-  margin: 0 0 16px;
-  color: #60798a;
-  line-height: 1.65;
-}
-.holiday-sync-controls {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-.holiday-preview {
-  min-height: 130px;
-  margin-top: 14px;
-  padding: 10px;
-  border: 1px solid #e1eaed;
-  background: var(--surface-muted);
-}
-.holiday-preview-list {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-.holiday-preview-list span {
-  padding: 5px 7px;
-  color: #9c3439;
-  border-left: 2px solid #c24348;
-  background: #fff1f1;
-  font-size: 12px;
-}
-.holiday-preview-list span.workday {
-  color: #835d20;
-  border-left-color: #c08831;
-  background: #fff7e9;
-}
-.holiday-preview-list b {
-  margin-right: 5px;
-  font:
-    700 11px ui-monospace,
-    monospace;
 }
 @media (max-width: 980px) {
   .calendar-layout {
