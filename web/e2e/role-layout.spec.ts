@@ -6,7 +6,7 @@ test.use({ serviceWorkers: 'block' })
 const routes: Record<string, string[]> = {
   SuperAdmin: [
     '/classroom-repairs', '/venue-displays', '/academic-calendar', '/grades/demo/statistics',
-    '/teaching-monitoring', '/campus-registrations', '/plugins', '/official-documents',
+    '/statistics', '/event-analytics', '/campus-wallets', '/teaching-monitoring', '/campus-registrations', '/plugins', '/official-documents',
     '/teachers', '/students', '/student-status-changes', '/student-disciplines',
     '/base-data/facilities', '/teaching-preferences',
     '/courses', '/course-equivalency-rules', '/course-enrollments',
