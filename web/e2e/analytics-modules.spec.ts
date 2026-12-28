@@ -75,3 +75,18 @@ test('analytics keeps comment drafts and anonymity scoped to the course', async 
   await expect(draft).toHaveValue('第一门课程的建议')
   await expect(panel.getByRole('checkbox')).toBeChecked()
 })
+
+test('course overview selects a course and renders its teaching classes', async ({ page }) => {
+  await moduleSession(page, 'SuperAdmin', 'mingxu.statistics')
+  await page.route('**/api/licenses/status', route => route.fulfill({ json: { isLicensed: true } }))
+  await page.route('**/api/grade-analytics/teaching-classes*', route => route.fulfill({ json: { items: [], total: 0 } }))
+  const summary = { courseId: 'demo', courseName: 'Algebra', studentCount: 10, calculatedAt: '2026-01-01' }
+  await page.route('**/api/grade-analytics/courses?*', route => route.fulfill({ json: { items: [summary], total: 1 } }))
+  await page.route('**/api/grade-analytics/courses/demo*', route => route.fulfill({
+    json: { summary, distribution: [], terms: [], studentOrigins: [], teachingClasses: [{ taskNumber: 'ALG-001' }] },
+  }))
+  await page.goto('/grade-analytics')
+  await page.locator('.analysis-mode label').last().click()
+  await expect(page.locator('.class-option')).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.locator('.teaching-class-detail')).toContainText('ALG-001')
+})

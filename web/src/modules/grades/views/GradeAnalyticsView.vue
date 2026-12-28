@@ -26,42 +26,9 @@ import {
 } from "../../../utils/academicTerms";
 import { useAuthStore } from "../../../stores/auth";
 
-interface TeachingClassItem {
-  gradeSheetId: string;
-  teachingTaskId: string;
-  taskNumber: string;
-  taskName: string;
-  courseCode: string;
-  courseName: string;
-  termName: string;
-  academicTermId: string;
-  teacherNames: string[];
-  classNames: string[];
-  studentCount: number;
-  averageScore: number;
-  passRate: number;
-  excellentRate: number;
-  calculatedAt: string;
-}
-
-interface CourseOverviewItem {
-  courseId: string;
-  courseCode: string;
-  courseName: string;
-  collegeId: string;
-  collegeName: string;
-  termCount: number;
-  teachingClassCount: number;
-  studentCount: number;
-  passedCount: number;
-  excellentCount: number;
-  highestScore: number;
-  averageScore: number;
-  lowestScore: number;
-  passRate: number;
-  excellentRate: number;
-  calculatedAt: string;
-}
+import AnalyticsList from "../components/AnalyticsList.vue";
+import CourseAnalyticsDetails from "../components/CourseAnalyticsDetails.vue";
+import type { TeachingClassItem, CourseOverviewItem, CourseReport } from "../types/analytics";
 
 const terms = ref<any[]>([]);
 const colleges = ref<any[]>([]);
@@ -91,7 +58,7 @@ const page = ref(1);
 const total = ref(0);
 const courses = ref<CourseOverviewItem[]>([]);
 const selectedCourse = ref<CourseOverviewItem>();
-const courseReport = ref<any>();
+const courseReport = ref<CourseReport>();
 const courseTotal = ref(0);
 const coursePage = ref(1);
 const courseReportLoading = ref(false);
@@ -213,7 +180,7 @@ async function loadCourseReport(item = selectedCourse.value) {
   courseReportLoading.value = true;
   try {
     const result = (
-      await http.get(`/grade-analytics/courses/${item.courseId}`, {
+      await http.get<CourseReport>(`/grade-analytics/courses/${item.courseId}`, {
         params: { academicTermId: termId.value },
       })
     ).data;
@@ -456,59 +423,17 @@ onMounted(async () => {
     </section>
 
     <section v-if="analysisMode === 'classes'" class="analytics-shell">
-      <aside class="class-rail" v-loading="loading">
-        <header>
-          <strong>{{ t("workflowBatch.availableTeachingClasses") }}</strong
-          ><small>{{
-            t("gradeAnalysisTemplate.countWithStatistics", { count: total })
-          }}</small>
-        </header>
-        <button
-          v-for="item in classes"
-          :key="item.gradeSheetId"
-          type="button"
-          :class="[
-            'class-option',
-            { active: selected?.gradeSheetId === item.gradeSheetId },
-          ]"
-          @click="loadReport(item)"
-        >
-          <span class="course-code"
-            >{{ item.courseCode }} · {{ item.taskNumber }}</span
-          >
-          <strong>{{ item.courseName }}</strong>
-          <small>{{
-            t("gradeAnalysisTemplate.teachersCountStudents", {
-              teachers:
-                item.teacherNames.join(t("academicPlanning.separator")) ||
-                t("gradeAnalysisTemplate.instructorNotSpecified"),
-              count: item.studentCount,
-            })
-          }}</small>
-          <span class="option-metrics">{{
-            t("gradeAnalysisTemplate.averageAveragePassRateRate", {
-              average: number(item.averageScore),
-              rate: number(item.passRate),
-            })
-          }}</span>
-        </button>
-        <el-empty
-          v-if="!loading && !classes.length"
-          :image-size="72"
-          :description="
-            t('workflowBatch.noPublishedGradeStatisticsInYourScope')
-          "
-        />
-        <el-pagination
-          v-if="total > pageSize"
-          small
-          layout="prev, pager, next"
-          :total="total"
-          :page-size="pageSize"
-          v-model:current-page="page"
-          @current-change="loadClasses()"
-        />
-      </aside>
+      <AnalyticsList
+        v-model:page="page"
+        :title="t('workflowBatch.availableTeachingClasses')"
+        :items="classes"
+        :selected-id="selected?.gradeSheetId"
+        :loading="loading"
+        :total="total"
+        :page-size="pageSize"
+        @select-class="loadReport"
+        @paginate="loadClasses()"
+      />
 
       <main class="analysis-canvas" v-loading="reportLoading">
         <el-empty
@@ -747,59 +672,17 @@ onMounted(async () => {
     </section>
 
     <section v-else class="analytics-shell course-overview-shell">
-      <aside class="class-rail" v-loading="loading">
-        <header>
-          <strong>{{ t("workflowBatch.availableCourses") }}</strong
-          ><small>{{
-            t("gradeAnalysisTemplate.countWithStatistics", {
-              count: courseTotal,
-            })
-          }}</small>
-        </header>
-        <button
-          v-for="item in courses"
-          :key="item.courseId"
-          type="button"
-          :class="[
-            'class-option',
-            { active: selectedCourse?.courseId === item.courseId },
-          ]"
-          @click="loadCourseReport(item)"
-        >
-          <span class="course-code"
-            >{{ item.courseCode }} · {{ item.collegeName }}</span
-          >
-          <strong>{{ item.courseName }}</strong>
-          <small>{{
-            t("gradeAnalysisTemplate.classesTeachingClassesStudentsStudents", {
-              classes: item.teachingClassCount,
-              students: item.studentCount,
-            })
-          }}</small>
-          <span class="option-metrics">{{
-            t("gradeAnalysisTemplate.averageAveragePassRateRate", {
-              average: number(item.averageScore),
-              rate: number(item.passRate),
-            })
-          }}</span>
-        </button>
-        <el-empty
-          v-if="!loading && !courses.length"
-          :image-size="72"
-          :description="
-            t('workflowBatch.noPublishedGradeStatisticsInYourScope')
-          "
-        />
-        <el-pagination
-          v-if="courseTotal > pageSize"
-          small
-          layout="prev, pager, next"
-          :total="courseTotal"
-          :page-size="pageSize"
-          v-model:current-page="coursePage"
-          @current-change="loadCourses()"
-        />
-      </aside>
+      <AnalyticsList
+        v-model:page="coursePage"
+        :title="t('workflowBatch.availableCourses')"
+        :items="courses"
+        :selected-id="selectedCourse?.courseId"
+        :loading="loading"
+        :total="courseTotal"
+        :page-size="pageSize"
+        @select-course="loadCourseReport"
+        @paginate="loadCourses()"
+      />
 
       <main class="analysis-canvas" v-loading="courseReportLoading">
         <el-empty
@@ -902,161 +785,7 @@ onMounted(async () => {
               }}</small>
             </article>
           </section>
-          <section class="detail-grid">
-            <article class="detail-card">
-              <h4>{{ t("workflowBatch.scoreDistribution") }}</h4>
-              <el-table :data="courseReport.distribution" size="small" stripe>
-                <el-table-column
-                  prop="label"
-                  :label="t('courseStats.scoreBand')"
-                />
-                <el-table-column
-                  prop="studentCount"
-                  :label="t('businessLabels.count')"
-                  align="right"
-                />
-                <el-table-column
-                  :label="t('workflowBatch.percentage')"
-                  align="right"
-                  ><template #default="scope"
-                    >{{
-                      number(
-                        (scope.row.studentCount /
-                          courseReport.summary.studentCount) *
-                          100,
-                        1,
-                      )
-                    }}%</template
-                  ></el-table-column
-                >
-              </el-table>
-            </article>
-            <article class="detail-card">
-              <h4>{{ t("workflowBatch.trendsByTerm") }}</h4>
-              <el-table :data="courseReport.terms" size="small" stripe>
-                <el-table-column
-                  prop="termName"
-                  :label="t('businessLabels.term')"
-                  min-width="110"
-                />
-                <el-table-column
-                  prop="studentCount"
-                  :label="t('businessLabels.count')"
-                  align="right"
-                />
-                <el-table-column :label="t('courseStats.average')" align="right"
-                  ><template #default="scope">{{
-                    number(scope.row.averageScore)
-                  }}</template></el-table-column
-                >
-                <el-table-column
-                  :label="t('courseStats.passRate')"
-                  align="right"
-                  ><template #default="scope"
-                    >{{ number(scope.row.passRate) }}%</template
-                  ></el-table-column
-                >
-              </el-table>
-            </article>
-            <article class="detail-card">
-              <h4>{{ t("workflowBatch.studentsByCollege") }}</h4>
-              <el-table :data="courseReport.studentOrigins" size="small" stripe>
-                <el-table-column
-                  prop="collegeName"
-                  :label="t('businessLabels.college')"
-                  min-width="110"
-                />
-                <el-table-column
-                  prop="studentCount"
-                  :label="t('businessLabels.count')"
-                  align="right"
-                />
-                <el-table-column :label="t('courseStats.average')" align="right"
-                  ><template #default="scope">{{
-                    number(scope.row.averageScore)
-                  }}</template></el-table-column
-                >
-                <el-table-column
-                  :label="t('courseStats.passRate')"
-                  align="right"
-                  ><template #default="scope"
-                    >{{ number(scope.row.passRate) }}%</template
-                  ></el-table-column
-                >
-              </el-table>
-            </article>
-          </section>
-          <section class="detail-card teaching-class-detail">
-            <h4>{{ t("workflowBatch.teachingClassComparison") }}</h4>
-            <el-table
-              :data="courseReport.teachingClasses"
-              size="small"
-              stripe
-              max-height="360"
-            >
-              <el-table-column
-                prop="termName"
-                :label="t('businessLabels.term')"
-                width="110"
-              />
-              <el-table-column
-                prop="taskNumber"
-                :label="t('batchBusiness.teachingClass')"
-                width="115"
-              />
-              <el-table-column
-                prop="teacherNames"
-                :label="t('batchBusiness.instructor')"
-                min-width="110"
-              />
-              <el-table-column
-                prop="studentCount"
-                :label="t('businessLabels.count')"
-                align="right"
-                width="70"
-              />
-              <el-table-column
-                :label="t('courseStats.average')"
-                align="right"
-                width="85"
-                ><template #default="scope">{{
-                  number(scope.row.averageScore)
-                }}</template></el-table-column
-              >
-              <el-table-column
-                :label="t('workflowBatch.median')"
-                align="right"
-                width="85"
-                ><template #default="scope">{{
-                  number(scope.row.medianScore)
-                }}</template></el-table-column
-              >
-              <el-table-column
-                :label="t('workflowBatch.standardDeviation')"
-                align="right"
-                width="85"
-                ><template #default="scope">{{
-                  number(scope.row.standardDeviation, 2)
-                }}</template></el-table-column
-              >
-              <el-table-column
-                :label="t('courseStats.passRate')"
-                align="right"
-                width="85"
-                ><template #default="scope"
-                  >{{ number(scope.row.passRate) }}%</template
-                ></el-table-column
-              >
-              <el-table-column
-                :label="t('workflowBatch.excellentRate')"
-                align="right"
-                width="85"
-                ><template #default="scope"
-                  >{{ number(scope.row.excellentRate) }}%</template
-                ></el-table-column
-              >
-            </el-table>
-          </section>
+          <CourseAnalyticsDetails :course-report="courseReport" />
         </template>
       </main>
     </section>
@@ -1103,87 +832,6 @@ onMounted(async () => {
   grid-template-columns: 292px minmax(0, 1fr);
   gap: 18px;
   align-items: start;
-}
-.class-rail {
-  position: sticky;
-  top: 18px;
-  max-height: calc(100vh - 36px);
-  overflow: auto;
-  background: var(--surface-muted);
-  border: 1px solid var(--line);
-}
-.class-rail > header {
-  position: sticky;
-  top: 0;
-  z-index: 2;
-  display: flex;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 15px 16px;
-  background: #eef2f7;
-  border-bottom: 1px solid var(--line);
-}
-.class-rail > header small {
-  color: var(--muted);
-}
-.class-option {
-  width: 100%;
-  padding: 15px 16px;
-  border: 0;
-  border-bottom: 1px solid #e1e6ed;
-  background: transparent;
-  color: #475467;
-  text-align: left;
-  cursor: pointer;
-  transition:
-    background 0.18s ease,
-    box-shadow 0.18s ease;
-}
-.class-option:hover {
-  background: var(--surface);
-}
-.class-option.active {
-  background: var(--surface);
-  box-shadow: inset 4px 0 var(--blue);
-}
-.class-option:focus-visible {
-  outline: 2px solid var(--blue);
-  outline-offset: -3px;
-}
-.class-option > * {
-  display: block;
-}
-.class-option strong {
-  margin: 5px 0;
-  color: var(--ink);
-  font-size: 14px;
-}
-.class-option small {
-  overflow: hidden;
-  color: var(--muted);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.course-code {
-  color:var(--muted);
-  font:
-    11px Consolas,
-    monospace;
-}
-.option-metrics {
-  margin-top: 9px;
-  color: var(--muted);
-  font-size: 11px;
-}
-.option-metrics b {
-  color: var(--blue);
-  font:
-    700 13px Consolas,
-    monospace;
-}
-.class-rail :deep(.el-pagination) {
-  justify-content: center;
-  padding: 14px 4px;
 }
 .analysis-canvas {
   min-width: 0;
@@ -1353,28 +1001,6 @@ onMounted(async () => {
 .chart-large {
   height: 360px;
 }
-.detail-grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 18px;
-  margin-top: 18px;
-}
-.detail-card {
-  min-width: 0;
-  padding: 18px;
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-card);
-  box-shadow: var(--shadow-card);
-}
-.detail-card h4 {
-  margin: 0 0 14px;
-  color: var(--ink);
-  font-size: 15px;
-}
-.teaching-class-detail {
-  margin-top: 18px;
-}
 .date-metric {
   font-size: 17px !important;
 }
@@ -1388,9 +1014,6 @@ onMounted(async () => {
   .chart-card-wide {
     grid-column: auto;
   }
-  .detail-grid {
-    grid-template-columns: 1fr;
-  }
 }
 @media (max-width: 820px) {
   .filter-bar {
@@ -1402,10 +1025,6 @@ onMounted(async () => {
   }
   .analytics-shell {
     grid-template-columns: 1fr;
-  }
-  .class-rail {
-    position: static;
-    max-height: 390px;
   }
   .kpi-strip {
     grid-template-columns: repeat(2, 1fr);
