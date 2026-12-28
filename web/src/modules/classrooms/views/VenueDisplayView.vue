@@ -2,15 +2,29 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute } from 'vue-router'
-import http from '../api/http'
-import { branding } from '../config/branding'
+import { useVenueRefresh } from '../composables/useVenueRefresh'
+import { branding } from '../../../config/branding'
 
 const route = useRoute()
 const { locale, t } = useI18n()
 const type = computed(() => route.params.type as 'classroom' | 'building')
 const id = computed(() => route.params.id as string)
-const data = ref<any>(); const now = ref(new Date()); const page = ref(0); const pageSize = ref(1); const isFullscreen = ref(false); const isQrExpanded = ref(false); const board = ref<HTMLElement>()
-let clockTimer = 0; let refreshTimer = 0; let pageTimer = 0; let resizeObserver: ResizeObserver | undefined; let loading = false
+const now = ref(new Date())
+const page = ref(0)
+const pageSize = ref(1)
+const isFullscreen = ref(false)
+const isQrExpanded = ref(false)
+const board = ref<HTMLElement>()
+let clockTimer = 0
+let pageTimer = 0
+let resizeObserver: ResizeObserver | undefined
+let fullscreenTimer = 0
+let disposed = false
+const data = useVenueRefresh(type, id, fitPage)
+watch([type, id], () => {
+  isQrExpanded.value = false
+  page.value = 0
+})
 const title = computed(() => type.value === 'classroom' ? data.value?.classroom : data.value?.building)
 const timeText = computed(() => now.value.toLocaleTimeString(locale.value, { hour: '2-digit', minute: '2-digit', second: '2-digit' }))
 const displayItems = computed(() => type.value === 'classroom' ? data.value?.entries ?? [] : data.value?.rooms ?? [])
@@ -18,59 +32,45 @@ const announcements = computed(() => data.value?.announcements ?? [])
 // Duplicate every sequence so the -50% marquee distance always covers one complete run, including a single long announcement.
 const tickerItems = computed(() => [...announcements.value, ...announcements.value])
 const pageCount = computed(() => Math.max(1, Math.ceil(displayItems.value.length / pageSize.value)))
-const visibleItems = computed(() => displayItems.value.slice(page.value * pageSize.value, (page.value + 1) * pageSize.value))
+const start = computed(() => page.value * pageSize.value)
+const visibleEntries = computed(() => data.value?.entries?.slice(start.value, start.value + pageSize.value))
+const visibleRooms = computed(() => data.value?.rooms?.slice(start.value, start.value + pageSize.value))
 const reportQrUrl = computed(() => `/api/classroom-repairs/report/${id.value}/qr`)
 function toMinutes(value?: string) { const [hour = '0', minute = '0'] = (value ?? '').split(':'); return Number(hour) * 60 + Number(minute) }
-const currentEntry = computed(() => type.value === 'classroom' ? (data.value?.entries ?? []).find((entry: any) => { const slot = data.value?.slots?.find((item: any) => item.periodNumber === entry.startPeriod); const end = data.value?.slots?.find((item: any) => item.periodNumber === entry.startPeriod + entry.periodCount - 1); const time = now.value.getHours() * 60 + now.value.getMinutes(); return slot && end && time >= toMinutes(slot.startsAt) && time < toMinutes(end.endsAt) }) : null)
-async function load() {
-  if (loading) return
-  loading = true
-  try {
-    data.value = (await http.get(`/venue-displays/${type.value}s/${id.value}`, { skipAuthSession: true })).data
-    await nextTick()
-    fitPage()
-  } finally {
-    loading = false
-  }
-}
-function scheduleRefresh() {
-  window.clearTimeout(refreshTimer)
-  const today = data.value?.today
-  const boundaries = (data.value?.slots ?? []).flatMap((slot: any) => [slot.startsAt, slot.endsAt])
-    .map((time: string) => new Date(`${today}T${time}`).getTime())
-    .filter((time: number) => time > Date.now())
-  const nextBoundary = boundaries.length ? Math.min(...boundaries) : Number.POSITIVE_INFINITY
-  // Keep approved reservations and timetable changes reasonably fresh, while refreshing immediately after a class boundary.
-  const delay = Math.max(1_000, Math.min(60_000, nextBoundary - Date.now() + 1_000))
-  refreshTimer = window.setTimeout(() => void refresh(), delay)
-}
-async function refresh() {
-  try {
-    await load()
-  } catch {
-    // Keep the last successful screen visible and retry soon instead of blanking the display.
-    refreshTimer = window.setTimeout(() => void refresh(), 15_000)
-    return
-  }
-  scheduleRefresh()
-}
-function fitPage() { const height = board.value?.clientHeight ?? window.innerHeight - 230; if (type.value === 'classroom') { const columns = window.innerWidth >= 1180 ? 2 : 1; pageSize.value = Math.max(1, Math.floor(height / (window.innerWidth >= 760 ? 176 : 148)) * columns) } else pageSize.value = Math.max(1, Math.floor(height / 66)); page.value = Math.min(page.value, pageCount.value - 1); restartPaging() }
+const currentEntry = computed(() => type.value === 'classroom' ? (data.value?.entries ?? []).find((entry) => { const slot = data.value?.slots?.find((item) => item.periodNumber === entry.startPeriod); const end = data.value?.slots?.find((item) => item.periodNumber === entry.startPeriod + entry.periodCount - 1); const time = now.value.getHours() * 60 + now.value.getMinutes(); return slot && end && time >= toMinutes(slot.startsAt) && time < toMinutes(end.endsAt) }) : null)
+function fitPage() { if (disposed) return; const height = board.value?.clientHeight ?? window.innerHeight - 230; if (type.value === 'classroom') { const columns = window.innerWidth >= 1180 ? 2 : 1; pageSize.value = Math.max(1, Math.floor(height / (window.innerWidth >= 760 ? 176 : 148)) * columns) } else pageSize.value = Math.max(1, Math.floor(height / 66)); page.value = Math.min(page.value, pageCount.value - 1); restartPaging() }
 function nextPage() { if (pageCount.value > 1) page.value = (page.value + 1) % pageCount.value }
 function previousPage() { if (pageCount.value > 1) page.value = (page.value - 1 + pageCount.value) % pageCount.value }
 function restartPaging() { window.clearInterval(pageTimer); if (pageCount.value > 1) pageTimer = window.setInterval(nextPage, 25000) }
 async function toggleFullscreen() { if (document.fullscreenElement) await document.exitFullscreen(); else await document.documentElement.requestFullscreen() }
-function handleFullscreen() { isFullscreen.value = Boolean(document.fullscreenElement); window.setTimeout(fitPage, 100) }
+function handleFullscreen() { isFullscreen.value = Boolean(document.fullscreenElement); window.clearTimeout(fullscreenTimer); fullscreenTimer = window.setTimeout(fitPage, 100) }
 function handleKeydown(event: KeyboardEvent) { if (event.key === 'ArrowRight') nextPage(); if (event.key === 'ArrowLeft') previousPage(); if (event.key.toLowerCase() === 'f') void toggleFullscreen() }
 watch(() => displayItems.value.length, () => { page.value = 0; void nextTick(fitPage) })
-function handleVisibilityChange() { if (!document.hidden) void refresh() }
-onMounted(async () => { await refresh(); resizeObserver = new ResizeObserver(fitPage); if (board.value) resizeObserver.observe(board.value); window.addEventListener('resize', fitPage); window.addEventListener('keydown', handleKeydown); document.addEventListener('fullscreenchange', handleFullscreen); document.addEventListener('visibilitychange', handleVisibilityChange); clockTimer = window.setInterval(() => { now.value = new Date() }, 1000) })
-onBeforeUnmount(() => { window.clearInterval(clockTimer); window.clearTimeout(refreshTimer); window.clearInterval(pageTimer); resizeObserver?.disconnect(); window.removeEventListener('resize', fitPage); window.removeEventListener('keydown', handleKeydown); document.removeEventListener('fullscreenchange', handleFullscreen); document.removeEventListener('visibilitychange', handleVisibilityChange) })
+onMounted(() => {
+  resizeObserver = new ResizeObserver(fitPage)
+  if (board.value) resizeObserver.observe(board.value)
+  window.addEventListener('resize', fitPage)
+  window.addEventListener('keydown', handleKeydown)
+  document.addEventListener('fullscreenchange', handleFullscreen)
+  clockTimer = window.setInterval(() => { now.value = new Date() }, 1000)
+})
+
+onBeforeUnmount(() => {
+  disposed = true
+  window.clearInterval(clockTimer)
+  window.clearInterval(pageTimer)
+  window.clearTimeout(fullscreenTimer)
+  resizeObserver?.disconnect()
+  window.removeEventListener('resize', fitPage)
+  window.removeEventListener('keydown', handleKeydown)
+  document.removeEventListener('fullscreenchange', handleFullscreen)
+})
 </script>
 
 <template>
   <main class="venue-display" :class="[`venue-${type}`, { fullscreen: isFullscreen }]">
     <header class="display-header"><div class="identity"><span>{{ branding.institutionName }} · {{ t('venueDisplay.smartSpace') }}</span><h1>{{ title?.name ?? t('venueDisplay.loading') }}</h1><p>{{ title?.campusName }} · {{ title?.buildingName ?? title?.code }} · {{ data?.term ?? t('venueDisplay.currentDay') }}</p></div><div v-if="type === 'classroom'" class="now-playing"><span>{{ t('venueDisplay.currentStatus') }}</span><b>{{ currentEntry?.courseName ?? t('venueDisplay.noCurrentCourse') }}</b><small v-if="currentEntry">{{ t('venueDisplay.periodRange', { start: currentEntry.startPeriod, end: currentEntry.startPeriod + currentEntry.periodCount - 1 }) }}</small></div><button v-if="type === 'classroom'" class="repair-code" type="button" @click="isQrExpanded = true"><img :src="reportQrUrl" :alt="t('venueDisplay.repairQr')"><div><b>{{ t('venueDisplay.scanRepair') }}</b><small>{{ t('venueDisplay.enlargeQr') }}</small></div></button><time>{{ timeText }}<small>{{ data?.today }}</small></time><button class="fullscreen-button" type="button" @click="toggleFullscreen">{{ isFullscreen ? t('venueDisplay.exitFullscreen') : t('venueDisplay.fullscreen') }}</button></header>
-    <section ref="board" class="display-board"><template v-if="type === 'classroom'"><article v-for="entry in visibleItems" :key="`${entry.startPeriod}-${entry.courseName}`" class="course-card" :class="{ reservation: entry.isReservation, current: entry === currentEntry }"><div class="period">{{ entry.startPeriod }}<small>{{ t('venueDisplay.periodEnd', { end: entry.startPeriod + entry.periodCount - 1 }) }}</small></div><div><span v-if="entry.isReservation" class="reservation-label">{{ t('venueDisplay.reserved') }}</span><h2>{{ entry.courseName }}</h2><p>{{ entry.classNames?.join(t('common.listSeparator')) }}<i></i>{{ entry.teacherNames?.join(t('common.listSeparator')) }}</p></div></article><div v-if="data && !data.entries?.length" class="empty"><b>{{ t('venueDisplay.noClasses') }}</b><small>{{ t('venueDisplay.borrowHint') }}</small></div></template><template v-else><div class="room-head"><b>{{ t('venueDisplay.classroom') }}</b><span v-for="slot in data?.slots" :key="slot.periodNumber">{{ slot.periodNumber }}<small>{{ slot.startsAt?.slice(0,5) }}</small></span></div><article v-for="room in visibleItems" :key="room.code" class="room-row"><b>{{ room.name }}</b><span v-for="slot in data?.slots" :key="slot.periodNumber" :class="{ free: room.freePeriods?.includes(slot.periodNumber) }">{{ room.freePeriods?.includes(slot.periodNumber) ? t('venueDisplay.free') : t('venueDisplay.occupied') }}</span></article></template></section>
+    <section ref="board" class="display-board"><template v-if="type === 'classroom'"><article v-for="entry in visibleEntries" :key="`${entry.startPeriod}-${entry.courseName}`" class="course-card" :class="{ reservation: entry.isReservation, current: entry === currentEntry }"><div class="period">{{ entry.startPeriod }}<small>{{ t('venueDisplay.periodEnd', { end: entry.startPeriod + entry.periodCount - 1 }) }}</small></div><div><span v-if="entry.isReservation" class="reservation-label">{{ t('venueDisplay.reserved') }}</span><h2>{{ entry.courseName }}</h2><p>{{ entry.classNames?.join(t('common.listSeparator')) }}<i></i>{{ entry.teacherNames?.join(t('common.listSeparator')) }}</p></div></article><div v-if="data && !data.entries?.length" class="empty"><b>{{ t('venueDisplay.noClasses') }}</b><small>{{ t('venueDisplay.borrowHint') }}</small></div></template><template v-else><div class="room-head"><b>{{ t('venueDisplay.classroom') }}</b><span v-for="slot in data?.slots" :key="slot.periodNumber">{{ slot.periodNumber }}<small>{{ slot.startsAt?.slice(0,5) }}</small></span></div><article v-for="room in visibleRooms" :key="room.code" class="room-row"><b>{{ room.name }}</b><span v-for="slot in data?.slots" :key="slot.periodNumber" :class="{ free: room.freePeriods?.includes(slot.periodNumber) }">{{ room.freePeriods?.includes(slot.periodNumber) ? t('venueDisplay.free') : t('venueDisplay.occupied') }}</span></article></template></section>
     <aside v-if="announcements.length" class="announcement-ticker" :aria-label="t('venueDisplay.announcements')"><b>{{ t('venueDisplay.notice') }}</b><div class="ticker-window"><div class="ticker-track"><span v-for="(announcement, index) in tickerItems" :key="`${announcement.id}-${index}`" :class="{ urgent: announcement.isUrgent }"><em v-if="announcement.isUrgent">{{ t('venueDisplay.urgent') }}</em><strong>{{ announcement.title }}</strong><i>—</i>{{ announcement.content }}</span></div></div></aside>
     <footer v-if="pageCount > 1"><button type="button" @click="previousPage">‹</button><span v-for="index in pageCount" :key="index" :class="{ active: index - 1 === page }"></span><b>{{ page + 1 }} / {{ pageCount }}</b><button type="button" @click="nextPage">›</button><small>{{ t('venueDisplay.pagingHint') }}</small></footer>
     <div v-if="isQrExpanded" class="qr-overlay" role="dialog" aria-modal="true" :aria-label="t('venueDisplay.repairQr')" @click.self="isQrExpanded = false"><button type="button" :aria-label="t('venueDisplay.closeQr')" @click="isQrExpanded = false">×</button><div><img :src="reportQrUrl" :alt="t('venueDisplay.enlargedQr')"><b>{{ t('venueDisplay.scanRepair') }}</b><span>{{ t('venueDisplay.submitTo', { room: title?.name }) }}</span></div></div>

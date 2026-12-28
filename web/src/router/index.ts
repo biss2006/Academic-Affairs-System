@@ -37,7 +37,7 @@ const router = createRouter({
     {
       path: '/venue-display/:type(classroom|building)/:id',
       name: 'venue-display',
-      component: () => import('../views/VenueDisplayView.vue'),
+      component: () => import('../modules/classrooms/views/VenueDisplayView.vue'),
       meta: { public: true },
     },
     {
@@ -55,7 +55,7 @@ const router = createRouter({
     {
       path: '/classroom-repairs/report/:classroomId',
       name: 'classroom-repair-report',
-      component: () => import('../views/ClassroomRepairReportView.vue'),
+      component: () => import('../modules/classrooms/views/ClassroomRepairReportView.vue'),
       meta: { public: true },
     },
     {
@@ -234,7 +234,7 @@ const router = createRouter({
         {
           path: 'venue-displays',
           name: 'venue-displays',
-          component: () => import('../views/VenueDisplaysView.vue'),
+          component: () => import('../modules/classrooms/views/VenueDisplaysView.vue'),
           meta: { roles: ['SuperAdmin', 'AcademicAdmin'] },
         },
         {
@@ -259,7 +259,7 @@ const router = createRouter({
         {
           path: 'classroom-repairs',
           name: 'classroom-repairs',
-          component: () => import('../views/ClassroomRepairsView.vue'),
+          component: () => import('../modules/classrooms/views/ClassroomRepairsView.vue'),
           meta: { roles: ['SuperAdmin', 'AcademicAdmin', 'MaintenanceAdmin', 'MaintenanceStaff'], pluginId: 'mingxu.campus-services' },
         },
         {

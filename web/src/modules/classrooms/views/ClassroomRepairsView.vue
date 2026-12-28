@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
+import EquipmentDialog from '../components/EquipmentDialog.vue'
 import { useI18n } from 'vue-i18n'
 import * as QRCode from 'qrcode'
 import { ElMessage } from 'element-plus'
-import http from '../api/http'
-import { useAuthStore } from '../stores/auth'
+import http from '../../../api/http'
+import { useAuthStore } from '../../../stores/auth'
 
 const auth = useAuthStore()
 const { locale, t } = useI18n()
@@ -23,9 +24,6 @@ const qrDataUrl = ref('')
 const qrUrl = ref('')
 const qrClassroomId = ref('')
 const equipmentVisible = ref(false)
-const equipmentClassroomId = ref('')
-const equipmentRows = ref<any[]>([])
-const equipmentForm = ref({ name: '', category: 1, notes: '' })
 const detailVisible = ref(false)
 const detail = ref<any>()
 const isManager = computed(() => auth.user?.roles.some(role => ['SuperAdmin', 'AcademicAdmin', 'MaintenanceAdmin'].includes(role)) ?? false)
@@ -48,8 +46,6 @@ async function openComplete(ticket: any) { selected.value = ticket; result.value
 async function submitComplete() { if (!result.value) return ElMessage.warning(t('repairManagement.messages.resultRequired')); await http.put(`/classroom-repairs/${selected.value.id}/complete`, { repairResult: result.value }); ElMessage.success(t('repairManagement.messages.completed')); completeVisible.value = false; load() }
 async function showQr(ticket: any) { qrUrl.value = `${location.origin}${import.meta.env.BASE_URL.replace(/\/$/, '')}/classroom-repairs/report/${ticket.classroomId}`; qrDataUrl.value = await QRCode.toDataURL(qrUrl.value, { width: 280, margin: 1 }); qrVisible.value = true }
 async function showClassroomQr() { if (!qrClassroomId.value) return ElMessage.warning(t('repairManagement.messages.selectClassroom')); await showQr({ classroomId: qrClassroomId.value }) }
-async function loadEquipment() { if (!equipmentClassroomId.value) return; equipmentRows.value = (await http.get(`/classroom-repairs/classrooms/${equipmentClassroomId.value}/equipment`)).data }
-async function addEquipment() { if (!equipmentForm.value.name) return ElMessage.warning(t('repairManagement.messages.equipmentRequired')); await http.post(`/classroom-repairs/classrooms/${equipmentClassroomId.value}/equipment`, equipmentForm.value); equipmentForm.value = { name: '', category: 1, notes: '' }; await loadEquipment() }
 function statusValue(value: number | string) {
   if (typeof value === 'number') return value
   return ({ Submitted: 1, Assigned: 2, InProgress: 3, Completed: 4 } as Record<string, number>)[value] ?? 1
@@ -68,11 +64,11 @@ onMounted(load)
     <el-dialog v-model="detailVisible" :title="t('repairManagement.detailTitle')" width="min(680px, calc(100vw - 32px))"><template v-if="detail"><div class="ticket-state"><el-tag :type="statusType(detail.status)">{{ statusName(detail.status) }}</el-tag><span>{{ detail.buildingName }} · {{ detail.classroomName }}</span></div><el-descriptions :column="1" border><el-descriptions-item :label="t('repairManagement.item')">{{ detail.equipmentName || detail.faultItem }}</el-descriptions-item><el-descriptions-item :label="t('repairManagement.detailsLabel')">{{ detail.description }}</el-descriptions-item><el-descriptions-item :label="t('repairManagement.reporter')">{{ detail.reporterName }} · {{ detail.reporterContact }}</el-descriptions-item><el-descriptions-item :label="t('repairManagement.assignee')">{{ detail.assigneeName || t('repairManagement.notAssigned') }}</el-descriptions-item><el-descriptions-item :label="t('repairManagement.reportedAt')">{{ new Date(detail.createdAt).toLocaleString(locale) }}</el-descriptions-item><el-descriptions-item v-if="detail.startedAt" :label="t('repairManagement.startedAt')">{{ new Date(detail.startedAt).toLocaleString(locale) }}</el-descriptions-item><el-descriptions-item v-if="detail.completedAt" :label="t('repairManagement.completedAt')">{{ new Date(detail.completedAt).toLocaleString(locale) }}</el-descriptions-item><el-descriptions-item v-if="detail.repairResult" :label="t('repairManagement.result')">{{ detail.repairResult }}</el-descriptions-item></el-descriptions></template></el-dialog>
     <el-dialog v-model="assignVisible" :title="t('repairManagement.assignTitle')" width="420px"><el-alert v-if="selected && statusValue(selected.status) === 1" :title="t('repairManagement.assignNotice')" type="warning" :closable="false" style="margin-bottom: 16px" /><el-select v-model="assigneeId" :placeholder="t('repairManagement.selectWorker')" style="width:100%"><el-option v-for="worker in workers" :key="worker.id" :label="worker.displayName" :value="worker.id" /></el-select><template #footer><el-button @click="assignVisible=false">{{ t('repairManagement.cancel') }}</el-button><el-button type="primary" @click="submitAssign">{{ t('repairManagement.confirmAssign') }}</el-button></template></el-dialog>
     <el-dialog v-model="completeVisible" :title="t('repairManagement.resultTitle')" width="520px"><el-input v-model="result" type="textarea" :rows="5" maxlength="2000" show-word-limit :placeholder="t('repairManagement.resultPlaceholder')" /><template #footer><el-button @click="completeVisible=false">{{ t('repairManagement.cancel') }}</el-button><el-button type="success" @click="submitComplete">{{ t('repairManagement.completeTicket') }}</el-button></template></el-dialog>
-    <el-dialog v-model="equipmentVisible" :title="t('repairManagement.equipmentTitle')" width="620px"><el-select v-model="equipmentClassroomId" filterable :placeholder="t('repairManagement.selectClassroom')" style="width:100%" @change="loadEquipment"><el-option v-for="room in classrooms" :key="room.id" :label="`${room.buildingName} · ${room.name}`" :value="room.id" /></el-select><template v-if="equipmentClassroomId"><el-table :data="equipmentRows" size="small" class="equipment-table"><el-table-column prop="name" :label="t('repairManagement.equipment')"/><el-table-column :label="t('repairManagement.availability')" width="100"><template #default="{ row }"><el-tag :type="row.isAvailable ? 'success' : 'danger'">{{ row.isAvailable ? t('repairManagement.available') : t('repairManagement.unavailable') }}</el-tag></template></el-table-column><el-table-column prop="notes" :label="t('repairManagement.notes')"/></el-table><div class="equipment-add"><el-input v-model="equipmentForm.name" :placeholder="t('repairManagement.equipmentPlaceholder')"/><el-select v-model="equipmentForm.category"><el-option :label="t('repairManagement.categories.multimedia')" :value="1"/><el-option :label="t('repairManagement.categories.furniture')" :value="2"/><el-option :label="t('repairManagement.categories.utilities')" :value="3"/><el-option :label="t('repairManagement.categories.hvac')" :value="4"/><el-option :label="t('repairManagement.categories.other')" :value="5"/></el-select><el-button type="primary" @click="addEquipment">{{ t('repairManagement.add') }}</el-button></div></template></el-dialog>
+    <EquipmentDialog v-if="isManager" v-model="equipmentVisible" :classrooms="classrooms" />
     <el-dialog v-model="qrVisible" :title="t('repairManagement.qrTitle')" width="380px" center><el-select v-if="!qrDataUrl" v-model="qrClassroomId" filterable :placeholder="t('repairManagement.selectClassroom')" style="width:100%"><el-option v-for="room in classrooms" :key="room.id" :label="`${room.buildingName} · ${room.name}`" :value="room.id" /></el-select><el-button v-if="!qrDataUrl" type="primary" class="qr-generate" @click="showClassroomQr">{{ t('repairManagement.generateQr') }}</el-button><img v-if="qrDataUrl" :src="qrDataUrl" class="qr" :alt="t('repairManagement.qrAlt')"><p class="qr-hint">{{ t('repairManagement.qrHint') }}</p></el-dialog>
   </section>
 </template>
 
 <style scoped>
-.toolbar .el-select { width:150px; }.qr { display:block; width:280px; max-width:100%; margin:18px auto 0; }.qr-generate { width:100%; margin-top:14px; }.qr-hint { color:var(--muted); line-height:1.6; text-align:center; }.equipment-table { margin:16px 0; }.equipment-add { display:grid; grid-template-columns:1fr 110px auto; gap:10px; }.ticket-state{display:flex;align-items:center;gap:12px;margin-bottom:18px;color:var(--text-secondary);font-weight:700}.page-shell :deep(.el-table__row){cursor:pointer} @media(max-width:600px){.equipment-add{grid-template-columns:1fr}}
+.toolbar .el-select { width:150px; }.qr { display:block; width:280px; max-width:100%; margin:18px auto 0; }.qr-generate { width:100%; margin-top:14px; }.qr-hint { color:var(--muted); line-height:1.6; text-align:center; }.ticket-state{display:flex;align-items:center;gap:12px;margin-bottom:18px;color:var(--text-secondary);font-weight:700}.page-shell :deep(.el-table__row){cursor:pointer}
 </style>

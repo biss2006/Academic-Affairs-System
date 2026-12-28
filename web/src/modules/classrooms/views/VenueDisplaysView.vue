@@ -1,11 +1,13 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import http from '../api/http'
-import { downloadApiPostFile } from '../api/excel'
-import { defaultAcademicTermId } from '../utils/academicTerms'
+import http, { apiErrorMessage } from '../../../api/http'
+import { downloadApiPostFile } from '../../../api/excel'
 
-const terms = ref<any[]>([]); const buildings = ref<any[]>([]); const classrooms = ref<any[]>([]); const termId = ref(''); const buildingId = ref(''); const classroomId = ref('')
+const buildings = ref<any[]>([])
+const classrooms = ref<any[]>([])
+const buildingId = ref('')
+const classroomId = ref('')
 const { locale, t } = useI18n()
 const selectedClassrooms = ref<string[]>([]); const selectedBuildings = ref<string[]>([]); const announcements = ref<any[]>([]); const campuses = ref<any[]>([]); const editingId = ref<string>(); const dialogVisible = ref(false); const saving = ref(false)
 const form = ref<any>(emptyForm())
@@ -17,7 +19,23 @@ function emptyForm() { return { title: '', content: '', scope: 1, targetId: '', 
 function scopeLabel(scope: number) { return t(`venueManager.scopes.${scope}`) }
 function targetLabel(item: any) { if (item.scope === 1) return t('venueManager.allDisplays'); const collection = item.scope === 2 ? campuses.value : item.scope === 3 ? buildings.value : classrooms.value; const target = collection.find((x: any) => x.id === item.targetId); return target ? (target.buildingName ? `${target.buildingName} · ${target.name}` : target.name) : t('venueManager.targetRemoved') }
 function toInput(value?: string) { return value ? value.slice(0, 16) : '' }
-async function load() { const publicData = (await http.get('/timetables/options')).data; terms.value = publicData.terms; termId.value = defaultAcademicTermId(terms.value) ?? ''; const data = (await http.get('/timetables/management/options', { params: { academicTermId: termId.value } })).data; buildings.value = data.buildings; classrooms.value = data.classrooms; const management = (await http.get('/venue-display-announcements/options')).data; campuses.value = management.campuses; buildings.value = management.buildings; classrooms.value = management.classrooms; announcements.value = (await http.get('/venue-display-announcements')).data }
+let loadRequest = 0
+async function load() {
+  const request = ++loadRequest
+  try {
+    const [options, messages] = await Promise.all([
+      http.get('/venue-display-announcements/options'),
+      http.get('/venue-display-announcements'),
+    ])
+    if (request !== loadRequest) return
+    campuses.value = options.data.campuses
+    buildings.value = options.data.buildings
+    classrooms.value = options.data.classrooms
+    announcements.value = messages.data
+  } catch (error) {
+    if (request === loadRequest) ElMessage.error(apiErrorMessage(error))
+  }
+}
 async function copy(value: string) { await window.navigator.clipboard.writeText(value); ElMessage.success(t('venueManager.messages.copied')) }
 async function exportLinks() { if (!selectedClassrooms.value.length && !selectedBuildings.value.length) return ElMessage.warning(t('venueManager.messages.selectExport')); await downloadApiPostFile('/timetables/management/display-links/export.xlsx', { classroomIds: selectedClassrooms.value, buildingIds: selectedBuildings.value }, t('venueManager.exportFilename')) }
 function edit(item?: any) { editingId.value = item?.id; form.value = item ? { ...item, targetId: item.targetId ?? '', startsAt: toInput(item.startsAt), endsAt: toInput(item.endsAt) } : emptyForm(); dialogVisible.value = true }

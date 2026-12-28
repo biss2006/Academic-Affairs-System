@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, watch, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { useI18n } from 'vue-i18n'
-import http from '../api/http'
+import http, { apiErrorMessage } from '../../../api/http'
 
 const route = useRoute()
 const { t } = useI18n()
@@ -12,18 +12,28 @@ const loading = ref(true)
 const submitting = ref(false)
 const classroom = ref<any>()
 const equipment = ref<any[]>([])
-const form = ref({ classroomEquipmentId: '', category: 1, faultItem: '', description: '', reporterName: '', reporterContact: '' })
+const emptyForm = () => ({ classroomEquipmentId: '', category: 1, faultItem: '', description: '', reporterName: '', reporterContact: '' })
+const form = ref(emptyForm())
 
+let requestId = 0
 async function load() {
+  const request = ++requestId
   loading.value = true
   try {
     const { data } = await http.get(`/classroom-repairs/report/${classroomId.value}`)
+    if (request !== requestId) return
     classroom.value = data.classroom
     equipment.value = data.equipment
-  } catch (_) { ElMessage.error(t('repairReport.messages.notFound')) } finally { loading.value = false }
+  } catch {
+    if (request === requestId) ElMessage.error(t('repairReport.messages.notFound'))
+  } finally {
+    if (request === requestId) loading.value = false
+  }
 }
 
 async function submit() {
+  if (submitting.value || !classroom.value) return
+  const request = requestId
   if (!form.value.faultItem || !form.value.description || !form.value.reporterName || !form.value.reporterContact) {
     ElMessage.warning(t('repairReport.messages.required'))
     return
@@ -34,13 +44,23 @@ async function submit() {
       ...form.value,
       classroomEquipmentId: form.value.classroomEquipmentId || null,
     })
+    if (request !== requestId) return
     ElMessage.success(t('repairReport.messages.submitted'))
-    form.value = { classroomEquipmentId: '', category: 1, faultItem: '', description: '', reporterName: '', reporterContact: '' }
+    form.value = emptyForm()
     await load()
-  } finally { submitting.value = false }
+  } catch (error) {
+    if (request === requestId) ElMessage.error(apiErrorMessage(error))
+  } finally {
+    submitting.value = false
+  }
 }
 
-onMounted(load)
+watch(classroomId, () => {
+  classroom.value = undefined
+  equipment.value = []
+  form.value = emptyForm()
+  void load()
+}, { immediate: true })
 </script>
 
 <template>
