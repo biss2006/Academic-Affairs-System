@@ -246,16 +246,16 @@ const router = createRouter({
         {
           path: 'campus-registrations',
           name: 'campus-registrations',
-          component: () => import('../views/CampusRegistrationsView.vue'),
+          component: () => import('../modules/campus-services/views/CampusRegistrationsView.vue'),
           meta: { roles: ['SuperAdmin', 'AcademicAdmin', 'CollegeAdmin', 'Student'], pluginId: 'mingxu.campus-services' },
         },
         {
           path: 'campus-wallets',
           name: 'campus-wallets',
-          component: () => import('../views/CampusWalletManagementView.vue'),
+          component: () => import('../modules/campus-services/views/CampusWalletManagementView.vue'),
           meta: { roles: ['SuperAdmin', 'AcademicAdmin', 'CollegeAdmin'], pluginId: 'mingxu.campus-services' },
         },
-        { path: 'tuition', name: 'tuition', component: () => import('../views/TuitionView.vue'), meta: { roles: ['SuperAdmin','AcademicAdmin','Student'], pluginId: 'mingxu.campus-services' } },
+        { path: 'tuition', name: 'tuition', component: () => import('../modules/campus-services/views/TuitionView.vue'), meta: { roles: ['SuperAdmin','AcademicAdmin','Student'], pluginId: 'mingxu.campus-services' } },
         {
           path: 'classroom-repairs',
           name: 'classroom-repairs',

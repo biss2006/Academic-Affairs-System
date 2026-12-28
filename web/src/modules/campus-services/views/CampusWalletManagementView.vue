@@ -1,10 +1,10 @@
 <script setup lang="ts">
-import CustomExportDialog from '../components/CustomExportDialog.vue'
+import CustomExportDialog from '../../../components/CustomExportDialog.vue'
 import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import http, { apiErrorMessage } from '../api/http'
-import { downloadApiFile } from '../api/excel'
+import http, { apiErrorMessage } from '../../../api/http'
+import { downloadApiFile } from '../../../api/excel'
 
 interface WalletStudent { id: string; studentNumber: string; name: string; collegeName: string; majorName: string; className: string; balance: number; lastChangedAt?: string }
 interface Option { id: string; name: string }

@@ -2,8 +2,8 @@
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import http, { apiErrorMessage } from '../api/http'
-import { useAuthStore } from '../stores/auth'
+import http, { apiErrorMessage } from '../../../api/http'
+import { useAuthStore } from '../../../stores/auth'
 
 interface FeeItem { id: string; name: string; description: string | null; presetAmounts: number[]; allowCustomAmount: boolean; isEnabled: boolean }
 interface FeePayment { id: string; itemName: string; amount: number; createdAt: string; studentNumber: string; studentName: string }

@@ -1,13 +1,13 @@
 <script setup lang="ts">
-import CustomExportDialog from '../components/CustomExportDialog.vue'
-import { getDisplayLocale } from '../i18n'
+import CustomExportDialog from '../../../components/CustomExportDialog.vue'
+import { getDisplayLocale } from '../../../i18n'
 import { useI18n } from 'vue-i18n'
 const { t } = useI18n()
 import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import http, { apiErrorMessage } from '../api/http'
-import { downloadApiFile } from '../api/excel'
-import { useAuthStore } from '../stores/auth'
+import http, { apiErrorMessage } from '../../../api/http'
+import { downloadApiFile } from '../../../api/excel'
+import { useAuthStore } from '../../../stores/auth'
 
 type ProjectStatus = 'Draft' | 'Published' | 'Closed'
 type ApplicationStatus = 'PendingReview' | 'PendingPayment' | 'Confirmed' | 'Waitlisted' | 'Rejected' | 'Cancelled'
