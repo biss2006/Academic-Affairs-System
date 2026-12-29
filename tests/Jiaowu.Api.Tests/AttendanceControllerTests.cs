@@ -458,7 +458,8 @@ public sealed class AttendanceControllerTests
             CancellationToken.None));
         Assert.True(System.Text.Json.JsonSerializer.SerializeToElement(repeat.Value)
             .GetProperty("AlreadyCheckedIn").GetBoolean());
-        var stored = await db.AttendanceRecords.AsNoTracking().SingleAsync(x => x.Id == locationRecord.Id);
+        var stored = await db.AttendanceRecords.AsNoTracking().SingleAsync(x =>
+            x.AttendanceSheetId == locationSheet.Id && x.StudentId == firstStudent.Id);
         Assert.Equal(originalTime, stored.CheckInAt);
         Assert.Equal(originalDistance, stored.CheckInDistanceMeters);
         Assert.Equal(39.9001m, stored.CheckInLatitude);
