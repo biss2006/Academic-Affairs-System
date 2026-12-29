@@ -1,11 +1,13 @@
 <script setup lang="ts">
+import AttendanceTaskList from "../components/AttendanceTaskList.vue";
+import { useAttendanceSelection } from "../composables/useAttendanceSelection";
 import AttendanceRecordTable from "../components/AttendanceRecordTable.vue";
 import AttendanceSheetDialog from "../components/AttendanceSheetDialog.vue";
 import { getDisplayLocale } from "../../../i18n";
 import { serverUtcTime, useCheckInClock } from "../composables/useCheckInClock";
 import { useI18n } from "vue-i18n";
 const { t } = useI18n();
-import { computed, onMounted, ref } from "vue";
+import { computed, ref } from "vue";
 import {
   Check,
   Clock,
@@ -24,39 +26,26 @@ import { downloadApiFile, importExcel } from "../../../api/excel";
 import {
   academicTermLabel,
   academicTermOptionClass,
-  defaultAcademicTermId,
 } from "../../../utils/academicTerms";
 
-const loading = ref(false);
-const detailLoading = ref(false);
-const terms = ref<any[]>([]);
-const tasks = ref<any[]>([]);
-const sheets = ref<any[]>([]);
-const selectedTask = ref<any>(null);
-const selectedSheet = ref<any>(null);
-const sheetDetail = ref<any>(null);
+const {
+  loading, detailLoading, terms, tasks,
+  sheets, selectedTask, selectedSheet, sheetDetail,
+  termId, taskKeyword, taskClassKeyword, taskPage,
+  taskPageSize, taskTotal, sheetKeyword, sheetStatus,
+  sheetMethod, sheetPage, sheetPageSize, sheetTotal,
+  studentKeyword, classFilter, attentionFilter, changeTaskPage,
+  loadTasks, selectTask, resetTaskFilters, resetSheetFilters,
+  loadSheets, selectSheet,
+} = useAttendanceSelection();
+
 const sheetEditor = ref<InstanceType<typeof AttendanceSheetDialog>>();
 const eligibilityDialog = ref(false);
 const eligibilityRows = ref<any[]>([]);
 const qrDialog = ref<InstanceType<typeof CheckInQrDialog>>();
 const { now, remainingTime } = useCheckInClock();
 const fileInput = ref<HTMLInputElement>();
-const termId = ref<string>();
-const taskKeyword = ref("");
-const taskClassKeyword = ref("");
-const taskPage = ref(1);
-const taskPageSize = 12;
-const taskTotal = ref(0);
-const sheetKeyword = ref("");
-const sheetStatus = ref<string>();
-const sheetMethod = ref<string>();
-const sheetPage = ref(1);
-const sheetPageSize = 12;
-const sheetTotal = ref(0);
 const activeMode = ref<"rollcall" | "statistics">("rollcall");
-const studentKeyword = ref("");
-const classFilter = ref("");
-const attentionFilter = ref("");
 
 const statusOptions = computed(() => [
   { value: "Present", label: t("teacherAttendanceScript.present") },
@@ -77,111 +66,6 @@ const statusLabels = computed<Record<string, string>>(() =>
     statusOptions.value.map((item) => [item.value, item.label]),
   ),
 );
-
-async function loadTasks(resetPage = false) {
-  loading.value = true;
-  try {
-    if (resetPage) taskPage.value = 1;
-    const response = (
-      await http.get("/attendance/my-tasks", {
-        params: {
-          academicTermId: termId.value || undefined,
-          keyword: taskKeyword.value.trim() || undefined,
-          classKeyword: taskClassKeyword.value.trim() || undefined,
-          page: taskPage.value,
-          pageSize: taskPageSize,
-        },
-      })
-    ).data;
-    tasks.value = response.items;
-    taskTotal.value = response.total;
-    const preferred =
-      tasks.value.find((item: any) => item.id === selectedTask.value?.id) ??
-      tasks.value[0];
-    if (preferred) await selectTask(preferred);
-    else {
-      selectedTask.value = null;
-      sheets.value = [];
-      sheetTotal.value = 0;
-    }
-  } catch (error) {
-    ElMessage.error(apiErrorMessage(error));
-  } finally {
-    loading.value = false;
-  }
-}
-
-async function selectTask(task: any) {
-  selectedTask.value = task;
-  selectedSheet.value = null;
-  sheetDetail.value = null;
-  studentKeyword.value = "";
-  classFilter.value = "";
-  attentionFilter.value = "";
-  sheetPage.value = 1;
-  sheetKeyword.value = "";
-  sheetStatus.value = undefined;
-  sheetMethod.value = undefined;
-  await loadSheets();
-}
-
-function resetTaskFilters() {
-  taskKeyword.value = "";
-  taskClassKeyword.value = "";
-  termId.value = defaultAcademicTermId(terms.value);
-  loadTasks(true);
-}
-
-function resetSheetFilters() {
-  sheetKeyword.value = "";
-  sheetStatus.value = undefined;
-  sheetMethod.value = undefined;
-  loadSheets(true);
-}
-
-async function loadSheets(resetPage = false) {
-  if (!selectedTask.value) return;
-  try {
-    if (resetPage) sheetPage.value = 1;
-    const response = (
-      await http.get("/attendance/sheets", {
-        params: {
-          teachingTaskId: selectedTask.value.id,
-          keyword: sheetKeyword.value.trim() || undefined,
-          status: sheetStatus.value,
-          checkInMethod: sheetMethod.value,
-          page: sheetPage.value,
-          pageSize: sheetPageSize,
-        },
-      })
-    ).data;
-    sheets.value = response.items;
-    sheetTotal.value = response.total;
-    if (
-      !sheets.value.some((sheet: any) => sheet.id === selectedSheet.value?.id)
-    ) {
-      selectedSheet.value = null;
-      sheetDetail.value = null;
-    }
-  } catch (error) {
-    sheets.value = [];
-    sheetTotal.value = 0;
-    ElMessage.error(apiErrorMessage(error));
-  }
-}
-
-async function selectSheet(sheet: any) {
-  selectedSheet.value = sheet;
-  detailLoading.value = true;
-  try {
-    sheetDetail.value = (await http.get(`/attendance/sheets/${sheet.id}`)).data;
-  } catch (error) {
-    sheetDetail.value = null;
-    ElMessage.error(apiErrorMessage(error));
-  } finally {
-    detailLoading.value = false;
-  }
-}
 
 async function loadEligibility() {
   try {
@@ -386,12 +270,6 @@ function isDraft(status: string | number) {
   return normalizeStatus(status) === "Draft" || status === 1;
 }
 
-onMounted(async () => {
-  terms.value = (await http.get("/base-data/terms")).data;
-  termId.value = defaultAcademicTermId(terms.value);
-  await loadTasks();
-});
-
 </script>
 
 <template>
@@ -469,56 +347,15 @@ onMounted(async () => {
       :class="{ 'statistics-mode': activeMode === 'statistics' }"
       v-loading="loading"
     >
-      <aside class="attendance-task-list">
-        <button
-          v-for="task in tasks"
-          :key="task.id"
-          type="button"
-          :class="{
-            active: selectedTask?.id === task.id,
-            'is-archived': task.status === 'Closed',
-          }"
-          @click="selectTask(task)"
-        >
-          <span>{{ task.courseCode }} · {{ task.taskNumber }}</span>
-          <b>{{ task.courseName }}</b>
-          <small>{{
-            t(
-              "teacherAttendanceTemplate.termStudentsStudentsSheetsAttendanceSheetsArchived",
-              {
-                term: task.termName,
-                students: task.studentCount,
-                sheets: task.sheetCount,
-                archived:
-                  task.status === "Closed"
-                    ? t("teacherAttendanceTemplate.archived")
-                    : "",
-              },
-            )
-          }}</small>
-        </button>
-        <el-empty
-          v-if="!tasks.length"
-          :description="
-            t('attendanceBatch.noTeachingClassesAreAvailableForAttendance')
-          "
-        />
-        <el-pagination
-          v-if="taskTotal > taskPageSize"
-          small
-          background
-          layout="prev, pager, next"
-          :current-page="taskPage"
-          :page-size="taskPageSize"
-          :total="taskTotal"
-          @current-change="
-            (page: number) => {
-              taskPage = page;
-              loadTasks();
-            }
-          "
-        />
-      </aside>
+      <AttendanceTaskList
+        :tasks="tasks"
+        :selected-task="selectedTask"
+        :task-total="taskTotal"
+        :task-page="taskPage"
+        :task-page-size="taskPageSize"
+        @select="selectTask"
+        @page="changeTaskPage"
+      />
 
       <template v-if="activeMode === 'rollcall'">
         <main class="attendance-detail">
@@ -889,49 +726,6 @@ onMounted(async () => {
 .attendance-workspace.statistics-mode {
   grid-template-columns: 260px minmax(0, 1fr);
 }
-.attendance-task-list {
-  border-right: 1px solid var(--line);
-  overflow-y: auto;
-  max-height: 720px;
-}
-.attendance-task-list button {
-  display: grid;
-  gap: 3px;
-  width: 100%;
-  padding: 12px 14px;
-  border: none;
-  border-bottom: 1px solid var(--line);
-  background: none;
-  cursor: pointer;
-  text-align: left;
-  transition: background 0.15s;
-}
-.attendance-task-list button:hover {
-  background: var(--surface-muted);
-}
-.attendance-task-list button.active {
-  padding-left: 11px;
-  color: var(--indigo);
-  background: var(--selection-surface);
-  border-left: 3px solid var(--selection-border);
-}
-.attendance-task-list button.is-archived {
-  color: var(--muted);
-  background: var(--surface-muted);
-}
-.attendance-task-list button > span {
-  color: #00665e;
-  font:
-    700 10px/1.2 Consolas,
-    monospace;
-}
-.attendance-task-list button > b {
-  font-size: 13px;
-}
-.attendance-task-list button > small {
-  color: var(--muted);
-  font-size: 10px;
-}
 .attendance-detail {
   display: flex;
   flex-direction: column;
@@ -973,7 +767,6 @@ onMounted(async () => {
 .attendance-sheet-filters .el-select {
   width: 115px;
 }
-.attendance-task-list :deep(.el-pagination),
 .attendance-detail :deep(.el-pagination) {
   justify-content: center;
   padding: 10px;
@@ -1140,7 +933,6 @@ onMounted(async () => {
   font-weight: 700;
 }
 @media (prefers-reduced-motion: reduce) {
-  .attendance-task-list button,
   .attendance-sheet-list > button {
     transition: none;
   }
@@ -1150,11 +942,6 @@ onMounted(async () => {
   .attendance-workspace,
   .attendance-workspace.statistics-mode {
     grid-template-columns: 1fr;
-  }
-  .attendance-task-list {
-    max-height: 200px;
-    border-right: none;
-    border-bottom: 1px solid var(--line);
   }
   .attendance-detail {
     border-right: none;

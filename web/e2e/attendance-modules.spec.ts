@@ -127,3 +127,60 @@ test('bulk attendance counts mixed status formats and preserves notes when savin
   await page.getByRole('button', { name: /^保\s*存$/ }).click()
   await expect.poll(() => writes).toEqual([{ records: sheet.records.map(record => ({ ...record, status: 'Absent' })) }])
 })
+
+test('a late sheet response cannot replace the current roll call', async ({ page }) => {
+  await moduleSession(page, 'Teacher')
+  const sheets = ['Earlier', 'Current'].map(id => ({
+    id, name: id, attendanceDate: '2026-03-10', status: 'Draft', checkInMethod: 'Manual', records: [],
+  }))
+  await page.route('**/attendance/my-tasks*', route => route.fulfill({ json: {
+    items: [{ id: 'design', courseName: 'Design' }], total: 1,
+  } }))
+  await page.route('**/attendance/sheets?*', route => route.fulfill({ json: { items: sheets, total: 2 } }))
+  let release!: () => void
+  const delayed = new Promise<void>(resolve => { release = resolve })
+  await page.route('**/attendance/sheets/Earlier', async route => {
+    await delayed
+    await route.fulfill({ json: { sheet: sheets[0], canEdit: true } })
+  })
+  await page.route('**/attendance/sheets/Current', route => route.fulfill({ json: { sheet: sheets[1], canEdit: true } }))
+  await page.goto('/teacher-attendance')
+  const list = page.locator('.attendance-sheet-list')
+  const first = page.waitForRequest('**/attendance/sheets/Earlier')
+  await list.getByText('Earlier').click()
+  await first
+  await list.getByText('Current').click()
+  const panel = page.locator('.attendance-panel')
+  await expect(panel).toContainText('Current')
+  const response = page.waitForResponse('**/attendance/sheets/Earlier')
+  release()
+  await (await response).finished()
+  await page.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))))
+  await expect(panel).toContainText('Current')
+})
+
+test('student archive groups sessions and refreshes after an appeal', async ({ page }) => {
+  await moduleSession(page, 'Student')
+  const submissions: unknown[] = []
+  await page.route('**/attendance/my-records', route => route.fulfill({ json:
+    ['Present', 'Absent'].map(status => ({
+      status, attendanceSheetId: status, sheetName: status, attendanceDate: '2026-03-10',
+      teachingTaskId: 'design', courseName: 'Design', teacherNames: ['Lee'],
+      appealStatus: status === 'Absent' && submissions.length ? 'Pending' : 'None',
+    })),
+  }))
+  await page.route('**/attendance/records/appeal', route => {
+    submissions.push(route.request().postDataJSON())
+    return route.fulfill({ status: 204 })
+  })
+  await page.goto('/my-attendance')
+  await expect(page.locator('.course-record')).toHaveCount(1)
+  await expect(page.locator('.course-rate')).toContainText('50.0%')
+  const appeal = page.locator('.session-row button')
+  await appeal.click()
+  const dialog = page.getByRole('dialog')
+  await dialog.locator('textarea').fill('Correction')
+  await dialog.locator('.el-dialog__footer button').last().click()
+  await expect(appeal).toHaveCount(0)
+  expect(submissions).toEqual([{ attendanceSheetId: 'Absent', reason: 'Correction' }])
+})

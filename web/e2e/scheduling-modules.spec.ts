@@ -245,3 +245,20 @@ test('timetable queries once per resource and ignores a superseded class respons
   await expect(page.locator('.course-block')).toContainText('Course teacher')
   expect(queries).toEqual(['class:v1', 'teacher:v1'])
 })
+
+test('overview sorts exams by date and retains flexible courses', async ({ page }) => {
+  await moduleSession(page, 'Student')
+  await page.route('**/api/timetables/options', route => route.fulfill({ json: { terms: [term], classes: [], colleges: [], majors: [] } }))
+  await page.route('**/api/timetables/mine?*', route => route.fulfill({ json: {
+    term: { ...term, startDate: '2026-03-02', totalWeeks: 16 }, subject: { name: 'Design' },
+    entries: [], slots: [], experimentEntries: [],
+    flexibleCourses: [{ id: 'studio', courseName: 'Studio', teacherNames: ['Lee'], startWeek: 1, endWeek: 4, weeklyHours: 2, totalHours: 8 }],
+    examEntries: ['2026-03-16', '2026-03-09'].map(examDate => ({
+      id: examDate, courseName: examDate, examDate, dayOfWeek: 1, startPeriod: 1, periodCount: 2, teacherNames: [],
+    })),
+  } }))
+  await page.goto('/my-timetable')
+  await page.locator('.timetable-toolbar .el-radio-button').first().click()
+  await expect(page.locator('.exam-summary strong')).toHaveText(['2026-03-09', '2026-03-16'])
+  await expect(page.locator('.flexible-course-list')).toContainText('Studio')
+})

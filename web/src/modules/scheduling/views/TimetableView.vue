@@ -1,11 +1,14 @@
 <script setup lang="ts">
+import { getDisplayLocale } from "../../../i18n";
+import TimetableFlexibleCourses from "../components/TimetableFlexibleCourses.vue";
+import TimetableActivityOverview from "../components/TimetableActivityOverview.vue";
+import { useTimetableCalendar } from "../composables/useTimetableCalendar";
 import { useTimetableQuery } from "../composables/useTimetableQuery";
 import TimetableGrid from "../components/TimetableGrid.vue";
 import CalendarSubscriptionDialog from "../components/CalendarSubscriptionDialog.vue";
-import { getDisplayLocale } from "../../../i18n";
 import { useI18n } from "vue-i18n";
 const { t } = useI18n();
-import { computed, ref, watch } from "vue";
+import { ref } from "vue";
 import {
   ArrowLeft,
   ArrowRight,
@@ -16,7 +19,6 @@ import {
 import { apiErrorMessage } from "../../../api/http";
 import { downloadApiFile } from "../../../api/excel";
 import TimetableBatchExport from "../components/TimetableBatchExport.vue";
-import { entryKey } from "../timetableLayout";
 import {
   academicTermLabel,
   academicTermOptionClass,
@@ -36,297 +38,15 @@ const {
 } = useTimetableQuery();
 const exportingPdf = ref(false);
 const calendar = ref<InstanceType<typeof CalendarSubscriptionDialog>>();
-const viewMode = ref<"overview" | "week" | "day">("week");
-const selectedWeek = ref(1);
-const selectedDay = ref(1);
-const loadedTermId = ref("");
-const weekdays = computed(() => [
-  "",
-  t("timetableScript.mon"),
-  t("timetableScript.tue"),
-  t("timetableScript.wed"),
-  t("timetableScript.thu"),
-  t("timetableScript.fri"),
-  t("timetableScript.sat"),
-  t("timetableScript.sun"),
-]);
-const patternLabels = computed<Record<string, string>>(() => ({
-  All: t("timetableScript.everyWeek"),
-  Odd: t("timetableScript.oddWeeks"),
-  Even: t("timetableScript.evenWeeks"),
-}));
-const planStatusLabels = computed<Record<string, string>>(() => ({
-  Draft: t("timetableScript.draft"),
-  Published: t("timetableScript.published"),
-  Archived: t("timetableScript.archived"),
-}));
-const experimentModeLabels = computed<Record<string, string>>(() => ({
-  Centralized: t("timetableScript.scheduled"),
-  SelfScheduled: t("timetableScript.selfBooked"),
-}));
-
-const slotMap = computed<Map<number, any>>(
-  () =>
-    new Map<number, any>(
-      (timetable.value?.slots ?? []).map((item: any) => [
-        item.periodNumber,
-        item,
-      ]),
-    ),
-);
-const termMonday = computed(() => {
-  const start = parseDate(timetable.value?.term?.startDate);
-  if (!start) return null;
-  const offset = start.getDay() === 0 ? 6 : start.getDay() - 1;
-  return addDays(start, -offset);
-});
-const examEntries = computed(() => {
-  if (!termMonday.value) return [];
-  return (timetable.value?.examEntries ?? []).flatMap((entry: any) => {
-    const examDate = parseDate(entry.examDate);
-    if (!examDate) return [];
-    const week =
-      Math.floor(
-        (examDate.getTime() - termMonday.value!.getTime()) / (7 * 86400000),
-      ) + 1;
-    if (week < 1) return [];
-    return [
-      {
-        ...entry,
-        startWeek: week,
-        endWeek: week,
-        weekPattern: "All",
-      },
-    ];
-  });
-});
-const experimentEntries = computed(() => {
-  if (!termMonday.value) return [];
-  return (timetable.value?.experimentEntries ?? []).flatMap((entry: any) => {
-    const experimentDate = parseDate(entry.experimentDate);
-    if (!experimentDate) return [];
-    const week =
-      Math.floor(
-        (experimentDate.getTime() - termMonday.value!.getTime()) /
-          (7 * 86400000),
-      ) + 1;
-    if (week < 1) return [];
-    return [
-      {
-        ...entry,
-        startWeek: week,
-        endWeek: week,
-        weekPattern: "All",
-      },
-    ];
-  });
-});
-const timedEntries = computed(() => [
-  ...(timetable.value?.entries ?? []),
-  ...examEntries.value,
-  ...experimentEntries.value,
-]);
-const hasTimedEntries = computed(() => timedEntries.value.length > 0);
-const maxPeriods = computed(() => {
-  const slotMaximum = Math.max(
-    0,
-    ...(timetable.value?.slots ?? []).map((x: any) => x.periodNumber),
-  );
-  const entryMaximum = Math.max(
-    0,
-    ...timedEntries.value.map((x: any) => x.startPeriod + x.periodCount - 1),
-  );
-  return Math.max(8, slotMaximum, entryMaximum);
-});
-const totalWeeks = computed(() => {
-  const end = parseDate(timetable.value?.term?.endDate);
-  if (!termMonday.value || !end) return 1;
-  const dateWeeks = Math.ceil(
-    (end.getTime() - termMonday.value.getTime() + 86400000) / (7 * 86400000),
-  );
-  const entryWeeks = Math.max(
-    1,
-    ...timedEntries.value.map((entry: any) => entry.endWeek),
-  );
-  return Math.max(1, dateWeeks, entryWeeks);
-});
-const currentTermWeek = computed(() => {
-  if (!termMonday.value) return null;
-  const now = new Date();
-  now.setHours(0, 0, 0, 0);
-  const week =
-    Math.floor((now.getTime() - termMonday.value.getTime()) / (7 * 86400000)) +
-    1;
-  return week >= 1 && week <= totalWeeks.value ? week : null;
-});
-const weekEntries = computed(() =>
-  timedEntries.value.filter((entry: any) =>
-    occursInWeek(entry, selectedWeek.value),
-  ),
-);
-const dayEntries = computed(() =>
-  weekEntries.value.filter(
-    (entry: any) => entry.dayOfWeek === selectedDay.value,
-  ),
-);
-const sortedExamEntries = computed(() =>
-  examEntries.value
-    .slice()
-    .sort(
-      (a: any, b: any) =>
-        String(a.examDate).localeCompare(String(b.examDate)) ||
-        a.startPeriod - b.startPeriod ||
-        String(a.courseCode).localeCompare(String(b.courseCode)),
-    ),
-);
-const sortedExperimentEntries = computed(() =>
-  experimentEntries.value
-    .slice()
-    .sort(
-      (a: any, b: any) =>
-        String(a.experimentDate).localeCompare(String(b.experimentDate)) ||
-        a.startPeriod - b.startPeriod ||
-        String(a.experimentProjectCode).localeCompare(
-          String(b.experimentProjectCode),
-        ),
-    ),
-);
-const visibleGridEntries = computed(() =>
-  viewMode.value === "overview"
-    ? (timetable.value?.entries ?? [])
-    : weekEntries.value,
-);
-const hasOverviewCourseEntries = computed(
-  () => (timetable.value?.entries ?? []).length > 0,
-);
-const selectedWeekLabel = computed(() => weekLabel(selectedWeek.value));
-const selectedDayDate = computed(() => {
-  if (!termMonday.value) return "";
-  return formatMonthDay(
-    addDays(
-      termMonday.value,
-      (selectedWeek.value - 1) * 7 + selectedDay.value - 1,
-    ),
-  );
-});
-
-function weeks(entry: any) {
-  const pattern = patternLabels.value[entry.weekPattern];
-  return t("timetableScript.weeks", {
-    start: entry.startWeek,
-    end: entry.endWeek,
-    pattern: entry.weekPattern === "All" ? "" : ` · ${pattern}`,
-  });
-}
-
-function entryTiming(entry: any) {
-  const periods = t("timetableScript.periods", {
-    start: entry.startPeriod,
-    end: entry.startPeriod + entry.periodCount - 1,
-  });
-  if (entry.isExperiment) {
-    return `${formatActivityDate(entry.experimentDate, t("timetableScript.labDateToBeDetermined"))} · ${periods}`;
-  }
-  return entry.isExam
-    ? `${formatActivityDate(entry.examDate, t("timetableScript.examDateToBeDetermined"))} · ${periods}`
-    : `${weeks(entry)} · ${periods}`;
-}
-
-function formatExamDate(value?: string) {
-  return formatActivityDate(value, t("timetableScript.examDateToBeDetermined"));
-}
-
-function formatActivityDate(
-  value?: string,
-  fallback = t("timetableScript.dateToBeDetermined"),
-) {
-  const date = parseDate(value);
-  return date
-    ? new Intl.DateTimeFormat(getDisplayLocale(), {
-        month: "numeric",
-        day: "numeric",
-      }).format(date)
-    : fallback;
-}
-
-function experimentMode(entry: any) {
-  return (
-    experimentModeLabels.value[entry.experimentArrangementMode] ??
-    t("timetableScript.labArrangement")
-  );
-}
-
-function location(entry: any) {
-  return [entry.campusName, entry.buildingName, entry.classroomName]
-    .filter(Boolean)
-    .join(" · ");
-}
-
-function parseDate(value?: string) {
-  if (!value) return null;
-  const date = new Date(`${value.slice(0, 10)}T00:00:00`);
-  return Number.isNaN(date.getTime()) ? null : date;
-}
-
-function addDays(date: Date, days: number) {
-  const result = new Date(date);
-  result.setDate(result.getDate() + days);
-  return result;
-}
-
-function formatMonthDay(date: Date) {
-  return new Intl.DateTimeFormat(getDisplayLocale(), {
-    month: "numeric",
-    day: "numeric",
-  }).format(date);
-}
-
-function weekLabel(week: number) {
-  if (!termMonday.value) return t("timetableScript.weekOnly", { week });
-  const start = addDays(termMonday.value, (week - 1) * 7);
-  const termEnd = parseDate(timetable.value?.term?.endDate);
-  const calculatedEnd = addDays(start, 6);
-  const end = termEnd && calculatedEnd > termEnd ? termEnd : calculatedEnd;
-  return t("timetableScript.weekRange", {
-    week,
-    start: formatMonthDay(start),
-    end: formatMonthDay(end),
-  });
-}
-
-function weekdayDate(day: number) {
-  if (viewMode.value !== "week" || !termMonday.value) return "";
-  return formatMonthDay(
-    addDays(termMonday.value, (selectedWeek.value - 1) * 7 + day - 1),
-  );
-}
-
-function occursInWeek(entry: any, week: number) {
-  if (week < entry.startWeek || week > entry.endWeek) return false;
-  if (entry.weekPattern === "Odd") return week % 2 === 1;
-  if (entry.weekPattern === "Even") return week % 2 === 0;
-  return true;
-}
-
-function syncSelectedWeek() {
-  const termKey = timetable.value?.term?.id ?? "";
-  if (termKey !== loadedTermId.value) {
-    loadedTermId.value = termKey;
-    selectedWeek.value = currentTermWeek.value ?? 1;
-  } else {
-    selectedWeek.value = Math.min(
-      Math.max(1, selectedWeek.value),
-      totalWeeks.value,
-    );
-  }
-}
-
-function changeWeek(delta: number) {
-  selectedWeek.value = Math.min(
-    totalWeeks.value,
-    Math.max(1, selectedWeek.value + delta),
-  );
-}
+const {
+  viewMode, selectedWeek, selectedDay, weekdays,
+  planStatusLabels, slotMap, examEntries, experimentEntries,
+  hasTimedEntries, maxPeriods, totalWeeks, currentTermWeek,
+  weekEntries, dayEntries, sortedExamEntries, sortedExperimentEntries,
+  visibleGridEntries, hasOverviewCourseEntries, selectedWeekLabel, selectedDayDate,
+  entryTiming, formatExamDate, formatActivityDate, experimentMode,
+  location, weekLabel, weekdayDate, changeWeek,
+} = useTimetableCalendar(timetable);
 
 async function exportExcel() {
   try {
@@ -408,9 +128,6 @@ async function exportPdf() {
   }
 }
 
-watch(timetable, (result) => {
-  if (result) syncSelectedWeek();
-});
 </script>
 
 <template>
@@ -860,52 +577,10 @@ watch(timetable, (result) => {
           </div>
         </div>
 
-        <section
+        <TimetableFlexibleCourses
           v-if="timetable?.flexibleCourses?.length"
-          class="flexible-courses"
-        >
-          <div class="flexible-heading">
-            <div>
-              <span>{{ t("attendanceBatch.flexibleCourses") }}</span>
-              <strong>{{
-                t("attendanceBatch.doesNotOccupyRegularClassTimeOrRooms")
-              }}</strong>
-            </div>
-            <small>{{
-              t("timetableTemplate.countCourses", {
-                count: timetable.flexibleCourses.length,
-              })
-            }}</small>
-          </div>
-          <div class="flexible-course-list">
-            <article
-              v-for="course in timetable.flexibleCourses"
-              :key="course.id"
-            >
-              <span>{{ course.courseCode }} · {{ course.taskNumber }}</span>
-              <strong>{{ course.courseName }}</strong>
-              <p>
-                {{
-                  course.teacherNames.join(t("academicPlanning.separator")) ||
-                  t("timetableTemplate.instructorToBeAssigned")
-                }}
-              </p>
-              <small>
-                {{
-                  t(
-                    "timetableTemplate.weeksStartEndWeeklyHoursPerWeekTotalHoursTotal",
-                    {
-                      start: course.startWeek,
-                      end: course.endWeek,
-                      weekly: course.weeklyHours,
-                      total: course.totalHours,
-                    },
-                  )
-                }}
-              </small>
-            </article>
-          </div>
-        </section>
+          :courses="timetable.flexibleCourses"
+        />
 
         <div
           v-if="
@@ -986,126 +661,16 @@ watch(timetable, (result) => {
           "
         />
 
-        <section
-          v-if="viewMode === 'overview' && sortedExamEntries.length"
-          class="exam-overview"
-        >
-          <header>
-            <div>
-              <span>{{ t("dashboard.student.sections.exams") }}</span>
-              <strong>{{ t("attendanceBatch.publishedExamSchedule") }}</strong>
-            </div>
-            <small>{{
-              t("timetableTemplate.countExamsSortedByExamDate", {
-                count: sortedExamEntries.length,
-              })
-            }}</small>
-          </header>
-          <div class="exam-overview-list">
-            <article v-for="entry in sortedExamEntries" :key="entryKey(entry)">
-              <div class="exam-date">
-                <strong>{{ formatExamDate(entry.examDate) }}</strong>
-                <span>{{ weekdays[entry.dayOfWeek] }}</span>
-                <small>{{
-                  t("timetableTemplate.weekWeek", { week: entry.startWeek })
-                }}</small>
-              </div>
-              <div class="exam-summary">
-                <span
-                  >{{ entry.courseCode }} ·
-                  {{
-                    entry.examPlanName || t("timetableTemplate.publishedExam")
-                  }}</span
-                >
-                <strong>{{ entry.courseName }}</strong>
-                <p>{{ location(entry) }}</p>
-                <small>
-                  {{
-                    t("timetableTemplate.weekWeekPeriodsStartEnd", {
-                      week: entry.startWeek,
-                      start: entry.startPeriod,
-                      end: entry.startPeriod + entry.periodCount - 1,
-                    })
-                  }}
-                </small>
-                <small v-if="entry.examRoomCount > 1">
-                  {{
-                    t(
-                      "timetableTemplate.instructorTeachersStudentsCanSignInToViewTheirRoomAndInvigilators",
-                      {
-                        teachers:
-                          entry.teacherNames.join(
-                            t("academicPlanning.separator"),
-                          ) || t("timetableTemplate.toBeAssigned"),
-                      },
-                    )
-                  }}
-                </small>
-                <small v-else>{{
-                  entry.teacherNames.join(t("academicPlanning.separator")) ||
-                  t("timetableTemplate.invigilatorToBeAssigned")
-                }}</small>
-              </div>
-            </article>
-          </div>
-        </section>
-
-        <section
-          v-if="viewMode === 'overview' && sortedExperimentEntries.length"
-          class="exam-overview experiment-overview"
-        >
-          <header>
-            <div>
-              <span>{{ t("attendanceBatch.labSchedule") }}</span>
-              <strong>{{ t("attendanceBatch.myLabSchedule") }}</strong>
-            </div>
-            <small>{{
-              t("timetableTemplate.countLabsBookingChangesSyncAutomatically", {
-                count: sortedExperimentEntries.length,
-              })
-            }}</small>
-          </header>
-          <div class="exam-overview-list">
-            <article
-              v-for="entry in sortedExperimentEntries"
-              :key="entryKey(entry)"
-            >
-              <div class="exam-date">
-                <strong>{{
-                  formatActivityDate(
-                    entry.experimentDate,
-                    t("timetableTemplate.dateToBeDetermined"),
-                  )
-                }}</strong>
-                <span>{{ weekdays[entry.dayOfWeek] }}</span>
-                <small>{{
-                  t("timetableTemplate.weekWeek", { week: entry.startWeek })
-                }}</small>
-              </div>
-              <div class="exam-summary">
-                <span
-                  >{{ entry.experimentProjectCode }} ·
-                  {{ experimentMode(entry) }}</span
-                >
-                <strong>{{ entry.experimentProjectName }}</strong>
-                <p>{{ entry.courseName }} · {{ location(entry) }}</p>
-                <small>
-                  {{
-                    t("timetableTemplate.weekWeekPeriodsStartEnd", {
-                      week: entry.startWeek,
-                      start: entry.startPeriod,
-                      end: entry.startPeriod + entry.periodCount - 1,
-                    })
-                  }}
-                </small>
-                <small>{{
-                  entry.teacherNames.join(t("academicPlanning.separator")) ||
-                  t("timetableTemplate.labInstructorToBeAssigned")
-                }}</small>
-              </div>
-            </article>
-          </div>
-        </section>
+        <TimetableActivityOverview
+          v-if="viewMode === 'overview'"
+          :sorted-exam-entries="sortedExamEntries"
+          :sorted-experiment-entries="sortedExperimentEntries"
+          :weekdays="weekdays"
+          :format-activity-date="formatActivityDate"
+          :format-exam-date="formatExamDate"
+          :location="location"
+          :experiment-mode="experimentMode"
+        />
       </div>
     </section>
 
@@ -1263,67 +828,6 @@ watch(timetable, (result) => {
   color:var(--muted);
   font-size: 13px;
 }
-.flexible-courses {
-  margin-bottom: 20px;
-  border: 1px solid #cfe1dc;
-  background: #f5faf8;
-}
-.flexible-heading {
-  padding: 12px 15px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  border-bottom: 1px solid #dce9e5;
-}
-.flexible-heading > div {
-  display: flex;
-  align-items: baseline;
-  gap: 10px;
-}
-.flexible-heading span {
-  color: #176b5d;
-  font-size: 12px;
-  font-weight: 750;
-}
-.flexible-heading strong {
-  color: #506c65;
-  font-size: 12px;
-}
-.flexible-heading small {
-  color: #718b84;
-}
-.flexible-course-list {
-  padding: 12px;
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
-  gap: 10px;
-}
-.flexible-course-list article {
-  padding: 12px 13px;
-  display: grid;
-  gap: 4px;
-  border-left: 3px solid #2d8975;
-  background: var(--surface);
-}
-.flexible-course-list article > span {
-  color: #277766;
-  font:
-    700 10px/1.3 Consolas,
-    monospace;
-}
-.flexible-course-list article strong {
-  color: #173f38;
-  font-size: 14px;
-}
-.flexible-course-list article p {
-  margin: 0;
-  color: #5e746f;
-  font-size: 12px;
-}
-.flexible-course-list article small {
-  color: #778b86;
-  font-size: 11px;
-}
 .timetable-view-section {
   border: 1px solid var(--line);
 }
@@ -1349,149 +853,6 @@ watch(timetable, (result) => {
 .view-context small {
   color:var(--muted);
   font-size: 11px;
-}
-.exam-overview {
-  margin-top: 20px;
-  border: 1px solid #e2d6cf;
-  background: #fffaf7;
-}
-.exam-overview > header {
-  padding: 14px 16px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  border-bottom: 1px solid #eaded7;
-  background: #fff5ef;
-}
-.exam-overview > header > div {
-  display: flex;
-  align-items: baseline;
-  gap: 10px;
-}
-.exam-overview > header span {
-  color: #a34f2b;
-  font:
-    700 10px/1.4 Consolas,
-    monospace;
-  letter-spacing: 0.08em;
-}
-.exam-overview > header strong {
-  color: #633824;
-  font-size: 15px;
-}
-.exam-overview > header small {
-  color: #8e6f60;
-}
-.exam-overview-list {
-  padding: 14px;
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
-  gap: 12px;
-}
-.exam-overview-list article {
-  min-width: 0;
-  display: grid;
-  grid-template-columns: 88px minmax(0, 1fr);
-  border: 1px solid #eadbd2;
-  border-left: 4px solid #b65b32;
-  background: var(--surface);
-}
-.exam-date {
-  padding: 13px 10px;
-  display: grid;
-  align-content: start;
-  gap: 4px;
-  border-right: 1px solid #efe3dc;
-  background: #fff7f2;
-  text-align: center;
-}
-.exam-date strong {
-  color: #8c4022;
-  font-size: 14px;
-}
-.exam-date span {
-  color: #76594b;
-  font-size: 12px;
-}
-.exam-date small {
-  color: #9a7a6b;
-  font-size: 11px;
-}
-.exam-summary {
-  min-width: 0;
-  padding: 12px 14px;
-  display: grid;
-  gap: 5px;
-}
-.exam-summary > span {
-  overflow: hidden;
-  color: #a0502d;
-  font:
-    700 10px/1.4 Consolas,
-    monospace;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.exam-summary > strong {
-  color: #533225;
-  font-size: 15px;
-}
-.exam-summary p {
-  margin: 0;
-  color: #6e584e;
-  font-size: 12px;
-}
-.exam-summary small {
-  color: #8a7469;
-  font-size: 11px;
-  line-height: 1.5;
-}
-.experiment-overview {
-  border-color: #cfe4df;
-  background: #f8fcfb;
-}
-.experiment-overview > header {
-  border-bottom-color: #d8ebe7;
-  background: #eff9f6;
-}
-.experiment-overview > header span {
-  color: #168276;
-}
-.experiment-overview > header strong {
-  color: #174f49;
-}
-.experiment-overview > header small {
-  color: #63827d;
-}
-.experiment-overview .exam-overview-list article {
-  border-color: #d5e8e4;
-  border-left-color: #168276;
-}
-.experiment-overview .exam-date {
-  border-right-color: #dbece8;
-  background: #f0faf7;
-}
-.experiment-overview .exam-date strong {
-  color: #176b62;
-}
-.experiment-overview .exam-date span {
-  color: #4c706b;
-}
-.experiment-overview .exam-date small {
-  color: #718d88;
-}
-.experiment-overview .exam-summary > span {
-  color: #168276;
-}
-.experiment-overview .exam-summary > strong {
-  color: #174f49;
-}
-.experiment-overview .exam-summary p {
-  color: #506f6a;
-}
-.experiment-overview .exam-summary small {
-  color: #6c8581;
 }
 @media (max-width: 1100px) {
   .resource-filter-panel {
@@ -1545,16 +906,6 @@ watch(timetable, (result) => {
     align-items: flex-start;
     flex-direction: column;
     gap: 5px;
-  }
-  .exam-overview > header {
-    align-items: flex-start;
-    flex-direction: column;
-  }
-  .exam-overview-list {
-    grid-template-columns: 1fr;
-  }
-  .exam-overview-list article {
-    grid-template-columns: 78px minmax(0, 1fr);
   }
 }
 </style>
