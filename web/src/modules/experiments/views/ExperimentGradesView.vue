@@ -1,21 +1,20 @@
 <script setup lang="ts">
 import CustomExportDialog from "../../../components/CustomExportDialog.vue";
-import { getDisplayLocale } from "../../../i18n";
+import ExperimentRecordTable from "../components/ExperimentRecordTable.vue";
+import ExperimentReviewActions from "../components/ExperimentReviewActions.vue";
 import { useI18n } from "vue-i18n";
 const { t } = useI18n();
-import { computed, onMounted, ref, watch } from "vue";
+import { computed, onMounted, onBeforeUnmount, ref, watch } from "vue";
 import ExperimentSchemeDialog from "../components/ExperimentSchemeDialog.vue";
 import {
-  Check,
   Download,
   EditPen,
   Plus,
-  Promotion,
   Refresh,
   Setting,
   Upload,
 } from "@element-plus/icons-vue";
-import { ElMessage, ElMessageBox } from "element-plus";
+import { ElMessage } from "element-plus";
 import http, { apiErrorMessage } from "../../../api/http";
 import { downloadApiFile, importExcel } from "../../../api/excel";
 import { useAuthStore } from "../../../stores/auth";
@@ -25,13 +24,10 @@ import {
   academicTermOptionClass,
   defaultAcademicTermId,
 } from "../../../utils/academicTerms";
-import { useScoreGridNavigation } from "../../../utils/scoreGridNavigation";
+import { previewTotal, experimentRecordPayload, type GradeRecord } from "../gradeRecords";
 
 const auth = useAuthStore();
 const route = useRoute();
-const { handleScoreGridKeydown } = useScoreGridNavigation(
-  "experiment-grade-entry",
-);
 const isStudent = computed(() => auth.user?.roles.includes("Student") ?? false);
 const canViewAllColleges = computed(
   () =>
@@ -45,7 +41,13 @@ const saving = ref(false);
 const autoSaveState = ref<"idle" | "saving" | "saved" | "error">("idle");
 let autoSaveTimer: ReturnType<typeof setTimeout> | undefined;
 let savedRecordSnapshot = "";
-let autoSaving = false;
+let disposed = false;
+const reviewing = ref(false);
+const autoSaving = ref(false);
+onBeforeUnmount(() => {
+  disposed = true;
+  clearTimeout(autoSaveTimer);
+});
 const openedTargetSheetId = ref<string | undefined>();
 const terms = ref<any[]>([]);
 const colleges = ref<any[]>([]);
@@ -137,7 +139,7 @@ function projectScheduleLabel(project: any) {
 
 const detailAverage = computed(() => {
   const values = (detail.value?.records ?? [])
-    .map((record: any) => previewTotal(record))
+    .map((record: GradeRecord) => previewTotal(record, detail.value.items))
     .filter((score: number | null) => score != null) as number[];
   if (!values.length) return "—";
   return (
@@ -146,8 +148,8 @@ const detailAverage = computed(() => {
 });
 const detailPassed = computed(
   () =>
-    (detail.value?.records ?? []).filter((record: any) => {
-      const score = previewTotal(record);
+    (detail.value?.records ?? []).filter((record: GradeRecord) => {
+      const score = previewTotal(record, detail.value.items);
       return (
         score != null &&
         score >= Number(detail.value.passScore) &&
@@ -231,6 +233,8 @@ async function loadDetail() {
     detail.value.canEdit = response.canEdit;
     detail.value.canReview = response.canReview;
     detail.value.canPublish = response.canPublish;
+    clearTimeout(autoSaveTimer);
+    autoSaveState.value = "idle";
     savedRecordSnapshot = experimentRecordSnapshot();
   } catch (error) {
     ElMessage.error(apiErrorMessage(error));
@@ -239,90 +243,65 @@ async function loadDetail() {
   }
 }
 
-function itemScore(record: any, itemId: string) {
-  return record.itemScores?.find(
-    (score: any) => score.experimentGradeItemId === itemId,
-  );
-}
-
-function previewTotal(record: any): number | null {
-  if (record.safetyViolation || record.participationStatus === "Absent")
-    return 0;
-  if (!["Completed", "Makeup"].includes(record.participationStatus))
-    return null;
-  let total = 0;
-  for (const item of detail.value?.items ?? []) {
-    const score = itemScore(record, item.id)?.score;
-    if (score == null || score === "") return null;
-    total += (Number(score) * Number(item.weight)) / 100;
-  }
-  return Math.round(total * 10) / 10;
-}
-
-function experimentRecordPayload() {
-  return detail.value.records.map((record: any) => ({
-    id: record.id,
-    participationStatus: record.participationStatus,
-    safetyViolation: record.safetyViolation,
-    attemptNumber: record.attemptNumber,
-    submissionReference: record.submissionReference,
-    submittedAt: record.submittedAt,
-    isLate: record.isLate,
-    teacherComment: record.teacherComment,
-    itemScores: record.itemScores.map((score: any) => ({
-      experimentGradeItemId: score.experimentGradeItemId,
-      score: score.score,
-      comment: score.comment,
-    })),
-  }));
-}
-
 function experimentRecordSnapshot() {
-  return detail.value ? JSON.stringify(experimentRecordPayload()) : "";
+  return detail.value ? JSON.stringify(experimentRecordPayload(detail.value.records)) : "";
 }
 
 function scheduleAutoSave() {
   if (
-    !detail.value?.canEdit ||
+    disposed || !detail.value?.canEdit ||
     experimentRecordSnapshot() === savedRecordSnapshot
   )
     return;
-  autoSaveState.value = "idle";
+  if (autoSaveState.value !== "error") autoSaveState.value = "idle";
   clearTimeout(autoSaveTimer);
   autoSaveTimer = setTimeout(() => {
     void saveRecords(true);
   }, 60_000);
 }
 
-async function saveRecords(automatic = false) {
-  if (!detail.value) return;
-  if (automatic && autoSaving) return;
-  const records = experimentRecordPayload();
+async function saveRecords(automatic = false, submitting = false) {
+  const sheet = detail.value;
+  if (!sheet?.canEdit || saving.value || autoSaving.value) return false;
+  clearTimeout(autoSaveTimer);
+  const records = experimentRecordPayload(sheet.records);
   const snapshot = JSON.stringify(records);
   if (automatic) {
-    autoSaving = true;
+    autoSaving.value = true;
     autoSaveState.value = "saving";
   } else saving.value = true;
   try {
-    await http.put(`/experiment-grades/sheets/${detail.value.id}/records`, {
-      records,
-    });
+    await http.put(`/experiment-grades/sheets/${sheet.id}/records`, { records });
+    if (detail.value !== sheet) return false;
     savedRecordSnapshot = snapshot;
     if (automatic) autoSaveState.value = "saved";
-    else {
+    else if (!submitting) {
       ElMessage.success(t("experimentGradesScript.labGradesOnThisPageSaved"));
-      await loadDetail();
+      if (experimentRecordSnapshot() === snapshot) await loadDetail();
     }
+    return experimentRecordSnapshot() === snapshot;
   } catch (error) {
-    if (automatic) autoSaveState.value = "error";
-    else ElMessage.error(apiErrorMessage(error));
-  } finally {
     if (automatic) {
-      autoSaving = false;
-      if (experimentRecordSnapshot() !== savedRecordSnapshot)
-        scheduleAutoSave();
-    } else saving.value = false;
+      if (detail.value === sheet) autoSaveState.value = "error";
+    } else ElMessage.error(apiErrorMessage(error));
+    return false;
+  } finally {
+    if (automatic) autoSaving.value = false;
+    else saving.value = false;
+    if (detail.value === sheet && experimentRecordSnapshot() !== savedRecordSnapshot)
+      scheduleAutoSave();
   }
+}
+
+async function beforeSubmit() {
+  if (!detail.value?.canEdit || autoSaving.value || saving.value) return false;
+  clearTimeout(autoSaveTimer);
+  return experimentRecordSnapshot() === savedRecordSnapshot || saveRecords(false, true);
+}
+
+async function refreshSheet() {
+  await loadDetail();
+  await load();
 }
 
 watch(() => detail.value?.records, scheduleAutoSave, { deep: true });
@@ -407,90 +386,6 @@ async function syncParticipants() {
     await loadDetail();
     await load();
   } catch (error) {
-    ElMessage.error(apiErrorMessage(error));
-  }
-}
-
-async function submitSheet() {
-  try {
-    await ElMessageBox.confirm(
-      t(
-        "experimentGradesScript.afterSubmissionInstructorsCannotEditGradesUnlessTheCollegeReturnsThem",
-      ),
-      t("experimentGradesScript.submitLabGradesForReview"),
-      {
-        confirmButtonText: t("experimentGradesScript.confirmSubmission"),
-        cancelButtonText: t("experimentGradesScript.continueChecking"),
-        type: "warning",
-      },
-    );
-    await http.post(`/experiment-grades/sheets/${detail.value.id}/submit`);
-    ElMessage.success(t("experimentGradesScript.labGradesSubmittedForReview"));
-    await loadDetail();
-    await load();
-  } catch (error: any) {
-    if (error === "cancel" || error === "close") return;
-    ElMessage.error(apiErrorMessage(error));
-  }
-}
-
-async function approveSheet() {
-  try {
-    await http.post(`/experiment-grades/sheets/${detail.value.id}/approve`);
-    ElMessage.success(t("experimentGradesScript.labGradesApproved"));
-    await loadDetail();
-    await load();
-  } catch (error) {
-    ElMessage.error(apiErrorMessage(error));
-  }
-}
-
-async function returnSheet() {
-  try {
-    const { value } = await ElMessageBox.prompt(
-      t("experimentGradesScript.describeWhatTheInstructorNeedsToCorrect"),
-      t("experimentGradesScript.returnLabGrades"),
-      {
-        confirmButtonText: t("experimentGradesScript.confirmReturn"),
-        cancelButtonText: t("experimentGradesScript.cancel"),
-        inputType: "textarea",
-        inputValidator: (value) =>
-          value.trim()
-            ? true
-            : t("experimentGradesScript.enterAReasonForReturning"),
-      },
-    );
-    await http.post(`/experiment-grades/sheets/${detail.value.id}/return`, {
-      comment: value,
-    });
-    ElMessage.success(t("experimentGradesScript.labGradesReturned"));
-    await loadDetail();
-    await load();
-  } catch (error: any) {
-    if (error === "cancel" || error === "close") return;
-    ElMessage.error(apiErrorMessage(error));
-  }
-}
-
-async function publishSheet() {
-  try {
-    await ElMessageBox.confirm(
-      t(
-        "experimentGradesScript.afterPublicationStudentsCanSeeIndividualAndFinalLabGradesAndCourseGradesCanImportTheseResults",
-      ),
-      t("experimentGradesScript.publishLabGrades"),
-      {
-        confirmButtonText: t("experimentGradesScript.confirmPublication"),
-        cancelButtonText: t("experimentGradesScript.notNow"),
-        type: "warning",
-      },
-    );
-    await http.post(`/experiment-grades/sheets/${detail.value.id}/publish`);
-    ElMessage.success(t("experimentGradesScript.labGradesPublishedToStudents"));
-    await loadDetail();
-    await load();
-  } catch (error: any) {
-    if (error === "cancel" || error === "close") return;
     ElMessage.error(apiErrorMessage(error));
   }
 }
@@ -971,7 +866,7 @@ onMounted(async () => {
       size="94%"
       class="experiment-grade-drawer"
     >
-      <div v-if="detail" v-loading="detailLoading" class="grade-workbench">
+      <div v-if="detail" v-loading="detailLoading || reviewing || saving" class="grade-workbench">
         <header class="workbench-head">
           <div>
             <span
@@ -1053,211 +948,13 @@ onMounted(async () => {
           >
         </div>
 
-        <el-table
-          :data="detail.records"
-          row-key="id"
-          border
-          class="grade-record-table"
-        >
-          <el-table-column type="expand" width="48">
-            <template #default="{ row }">
-              <div class="record-evidence">
-                <label>
-                  <span>{{ t("workflowBatch.submissionOrReportURL") }}</span>
-                  <el-input
-                    v-if="detail.canEdit"
-                    v-model="row.submissionReference"
-                    maxlength="500"
-                  />
-                  <b v-else>{{
-                    row.submissionReference ||
-                    t("experimentGradeTemplate.notRecorded")
-                  }}</b>
-                </label>
-                <label>
-                  <span>{{ t("workflowBatch.submittedAt") }}</span>
-                  <el-date-picker
-                    v-if="detail.canEdit"
-                    v-model="row.submittedAt"
-                    type="datetime"
-                    value-format="YYYY-MM-DDTHH:mm:ss"
-                    :placeholder="t('workflowBatch.notRecorded')"
-                  />
-                  <b v-else>{{
-                    row.submittedAt
-                      ? new Date(row.submittedAt).toLocaleString(
-                          getDisplayLocale(),
-                        )
-                      : t("experimentGradeTemplate.notRecorded")
-                  }}</b>
-                </label>
-                <label>
-                  <span>{{ t("workflowBatch.lateSubmission") }}</span>
-                  <el-switch v-if="detail.canEdit" v-model="row.isLate" />
-                  <b v-else>{{
-                    row.isLate
-                      ? t("experimentGradeTemplate.yes")
-                      : t("experimentGradeTemplate.no")
-                  }}</b>
-                </label>
-                <label class="comment-field">
-                  <span>{{ t("workflowBatch.instructorComments") }}</span>
-                  <el-input
-                    v-if="detail.canEdit"
-                    v-model="row.teacherComment"
-                    type="textarea"
-                    maxlength="500"
-                    show-word-limit
-                  />
-                  <b v-else>{{
-                    row.teacherComment || t("experimentGradeTemplate.none")
-                  }}</b>
-                </label>
-                <label
-                  v-for="item in detail.items"
-                  :key="item.id"
-                  class="comment-field"
-                >
-                  <span>{{
-                    t("experimentGradeTemplate.nameComment", {
-                      name: item.name,
-                    })
-                  }}</span>
-                  <el-input
-                    v-if="detail.canEdit"
-                    :model-value="itemScore(row, item.id)?.comment"
-                    maxlength="300"
-                    @update:model-value="
-                      (value: string) => {
-                        const target = itemScore(row, item.id);
-                        if (target) target.comment = value;
-                      }
-                    "
-                  />
-                  <b v-else>{{
-                    itemScore(row, item.id)?.comment ||
-                    t("experimentGradeTemplate.none")
-                  }}</b>
-                </label>
-              </div>
-            </template>
-          </el-table-column>
-          <el-table-column
-            :label="t('batchBusiness.student')"
-            fixed
-            min-width="180"
-          >
-            <template #default="{ row }">
-              <b>{{ row.name }}</b>
-              <small class="student-line"
-                >{{ row.studentNumber }} · {{ row.className }}</small
-              >
-            </template>
-          </el-table-column>
-          <el-table-column
-            :label="t('workflowBatch.participationStatus')"
-            width="125"
-          >
-            <template #default="{ row }">
-              <el-select
-                v-if="detail.canEdit"
-                v-model="row.participationStatus"
-                size="small"
-              >
-                <el-option
-                  v-for="(label, value) in participationLabels"
-                  :key="value"
-                  :label="label"
-                  :value="value"
-                />
-              </el-select>
-              <span v-else>{{
-                participationLabels[row.participationStatus]
-              }}</span>
-            </template>
-          </el-table-column>
-          <el-table-column
-            v-for="item in detail.items"
-            :key="item.id"
-            :label="`${item.name} ${item.weight}%`"
-            width="125"
-          >
-            <template #default="{ row }">
-              <div
-                data-score-grid="experiment-grade-entry"
-                :data-score-row="detail.records.indexOf(row)"
-                :data-score-column="detail.items.indexOf(item)"
-                @keydown="handleScoreGridKeydown"
-              >
-                <el-input-number
-                  v-if="
-                    detail.canEdit &&
-                    ['Completed', 'Makeup'].includes(row.participationStatus)
-                  "
-                  :model-value="itemScore(row, item.id)?.score"
-                  :min="0"
-                  :max="100"
-                  :step="0.5"
-                  :controls="false"
-                  size="small"
-                  @update:model-value="
-                    (value: number | undefined) => {
-                      const target = itemScore(row, item.id);
-                      if (target) target.score = value;
-                    }
-                  "
-                />
-                <span v-else>{{ itemScore(row, item.id)?.score ?? "—" }}</span>
-              </div>
-            </template>
-          </el-table-column>
-          <el-table-column
-            :label="t('workflowBatch.safetyViolation')"
-            width="105"
-          >
-            <template #default="{ row }">
-              <el-switch v-if="detail.canEdit" v-model="row.safetyViolation" />
-              <el-tag
-                v-else-if="row.safetyViolation"
-                type="danger"
-                size="small"
-                >{{ t("businessLabels.yes") }}</el-tag
-              >
-              <span v-else>{{ t("businessLabels.no") }}</span>
-            </template>
-          </el-table-column>
-          <el-table-column :label="t('workflowBatch.attempts')" width="90">
-            <template #default="{ row }">
-              <el-input-number
-                v-if="detail.canEdit"
-                v-model="row.attemptNumber"
-                :min="1"
-                :max="20"
-                :controls="false"
-                size="small"
-              />
-              <span v-else>{{ row.attemptNumber }}</span>
-            </template>
-          </el-table-column>
-          <el-table-column
-            :label="t('workflowBatch.labTotal')"
-            fixed="right"
-            width="105"
-          >
-            <template #default="{ row }">
-              <b
-                class="record-total"
-                :class="{
-                  failed:
-                    previewTotal(row) != null &&
-                    previewTotal(row)! < detail.passScore,
-                }"
-              >
-                {{ previewTotal(row) ?? "—" }}
-              </b>
-            </template>
-          </el-table-column>
-        </el-table>
+        <ExperimentRecordTable
+          v-model="detail.records"
+          :items="detail.items"
+          :pass-score="detail.passScore"
+          :can-edit="!!detail.canEdit"
+          :participation-labels="participationLabels"
+        />
 
         <el-pagination
           v-model:current-page="recordPage"
@@ -1337,38 +1034,20 @@ onMounted(async () => {
             <el-button
               v-if="detail.canEdit"
               :icon="EditPen"
-              :loading="saving"
+              :loading="saving || autoSaving"
               @click="saveRecords()"
               >{{ t("workflowBatch.saveThisPage") }}</el-button
             >
-            <el-button
-              v-if="detail.canEdit"
-              type="primary"
-              :icon="Promotion"
-              @click="submitSheet"
-              >{{ t("workflowBatch.submitForReview") }}</el-button
-            >
-            <el-button
-              v-if="detail.canReview"
-              type="danger"
-              plain
-              @click="returnSheet"
-              >{{ t("workflowBatch.returnForRevision") }}</el-button
-            >
-            <el-button
-              v-if="detail.canReview"
-              type="success"
-              :icon="Check"
-              @click="approveSheet"
-              >{{ t("workflowBatch.approve") }}</el-button
-            >
-            <el-button
-              v-if="detail.canPublish"
-              type="primary"
-              :icon="Promotion"
-              @click="publishSheet"
-              >{{ t("workflowBatch.publishGrades") }}</el-button
-            >
+            <ExperimentReviewActions
+              v-model:busy="reviewing"
+              :sheet-id="detail.id"
+              :can-edit="detail.canEdit"
+              :can-review="detail.canReview"
+              :can-publish="detail.canPublish"
+              :disabled="saving || autoSaving || detailLoading"
+              :before-submit="beforeSubmit"
+              :refresh="refreshSheet"
+            />
           </div>
         </footer>
       </div>
@@ -1805,49 +1484,6 @@ onMounted(async () => {
 .record-toolbar .el-input {
   max-width: 320px;
 }
-.grade-record-table {
-  width: calc(100% - 36px);
-  margin: 0 18px;
-}
-.student-line {
-  display: block;
-  margin-top: 3px;
-  color: var(--muted);
-}
-.record-total {
-  color: var(--grade-teal);
-  font:
-    750 16px/1 Consolas,
-    monospace;
-}
-.record-total.failed {
-  color: #b5543d;
-}
-.record-evidence {
-  padding: 14px 18px;
-  display: grid;
-  grid-template-columns: repeat(3, minmax(180px, 1fr));
-  gap: 12px;
-  background: #f7faf9;
-}
-.record-evidence label {
-  display: grid;
-  align-content: start;
-  gap: 6px;
-}
-.record-evidence label > span {
-  color: #536f78;
-  font-size: 11px;
-  font-weight: 700;
-}
-.record-evidence label > b {
-  color: #304e58;
-  font-size: 12px;
-  font-weight: 500;
-}
-.record-evidence .comment-field {
-  grid-column: span 2;
-}
 .grade-workbench > .el-pagination {
   margin: 0 18px;
   justify-content: flex-end;
@@ -1940,12 +1576,6 @@ onMounted(async () => {
   .record-toolbar .el-input {
     max-width: none;
     flex: 1 1 100%;
-  }
-  .record-evidence {
-    grid-template-columns: 1fr;
-  }
-  .record-evidence .comment-field {
-    grid-column: 1;
   }
 }
 </style>

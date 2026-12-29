@@ -232,3 +232,76 @@ test('teacher checks rubric weights before creating an experiment grade sheet', 
   expect(writes).toEqual([expect.objectContaining({ experimentProjectId: 'project', passScore: 60,
     items: [35, 20, 35, 10].map(weight => expect.objectContaining({ weight })) })])
 })
+
+for (const edit of [true, false]) {
+  test(edit ? 'lab submission waits for a successful save and preserves failed edits'
+    : 'lab review supports return, approval and confirmed publication', async ({ page }) => {
+    if (!edit) await moduleSession(page, 'CollegeAdmin', 'mingxu.experiments')
+    let status = edit ? 'Draft' : 'Submitted'
+    let failSave = true
+    const actions: string[] = []
+    const payloads: unknown[] = []
+    const sheet = { id: 'sheet', projectName: 'Lab', passScore: 60, recordTotal: 1,
+      items: [{ id: 'item', name: 'Test', weight: 100 }],
+      records: [{ id: 'record', name: 'Test', participationStatus: 'Completed', attemptNumber: 1,
+        itemScores: [{ experimentGradeItemId: 'item', score: 70 }] }],
+    }
+    await page.route('**/api/experiment-grades/management*', route => route.fulfill({ json: {
+      total: 1, page: 1, pageSize: 20, items: [{ teachingTaskId: 'task', teacherNames: [],
+        projects: [{ id: 'project', name: 'Lab', sheet: { id: 'sheet', status } }] }],
+    } }))
+    await page.route('**/api/experiment-grades/sheets/sheet**', route => {
+      const request = route.request()
+      if (request.method() === 'GET') return route.fulfill({ json: {
+        sheet: { ...sheet, status }, canEdit: edit && status === 'Draft',
+        canReview: !edit && status === 'Submitted', canPublish: status === 'Approved',
+      } })
+      const action = new URL(request.url()).pathname.split('/').pop() ?? ''
+      actions.push(action)
+      if (request.postData()) payloads.push(request.postDataJSON())
+      if (action === 'records' && failSave) {
+        failSave = false
+        return route.fulfill({ status: 422, json: { title: 'Check score' } })
+      }
+      if (action === 'submit') status = 'Submitted'
+      if (action === 'approve') status = 'Approved'
+      if (action === 'publish') status = 'Published'
+      return route.fulfill({ status: 204 })
+    })
+    await page.goto('/experiment-grades')
+    await page.getByRole('button', { name: '打开成绩单' }).first().click()
+    const work = page.locator('.grade-workbench')
+    const button = (name: string) => work.getByRole('button', { name, exact: true })
+    const confirm = (name: string) => page.locator('.el-message-box').getByRole('button', { name }).click()
+    const score = work.locator('[data-score-grid] input')
+    await expect(work.locator('.record-total')).toHaveText('70')
+    if (edit) {
+      await score.fill('86')
+      await score.blur()
+      await expect(work.locator('.record-total')).toHaveText('86')
+      await button('提交审核').click()
+      await confirm('确认提交')
+      await expect.poll(() => actions).toEqual(['records'])
+      await expect(score).toHaveValue('86')
+      await button('提交审核').click()
+      await confirm('确认提交')
+      await expect(button('提交审核')).toHaveCount(0)
+      expect(actions).toEqual(['records', 'records', 'submit'])
+      expect(payloads[0]).toEqual(payloads[1])
+      expect(payloads[0]).toMatchObject({ records: [{ id: 'record', itemScores: [{ score: 86 }] }] })
+    } else {
+      await expect(score).toHaveCount(0)
+      await button('退回修改').click()
+      await page.locator('.el-message-box textarea').fill('Check evidence')
+      await confirm('确认退回')
+      await expect.poll(() => actions).toEqual(['return'])
+      expect(payloads[0]).toEqual({ comment: 'Check evidence' })
+      // The mock returns a resubmitted sheet for the next decision.
+      await button('审核通过').click()
+      await button('发布成绩').click()
+      await confirm('确认发布')
+      await expect(button('发布成绩')).toHaveCount(0)
+      expect(actions).toEqual(['return', 'approve', 'publish'])
+    }
+  })
+}
