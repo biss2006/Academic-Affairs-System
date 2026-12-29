@@ -9,11 +9,15 @@ import {
   Refresh,
   WarningFilled,
 } from "@element-plus/icons-vue";
-import { ElMessage, ElMessageBox } from "element-plus";
+import { ElMessage } from "element-plus";
 import http, { apiErrorMessage } from "../../../api/http";
 import AppUpdateManagementPanel from "../../../components/AppUpdateManagementPanel.vue";
 import PerformanceReportPanel from "../../../components/PerformanceReportPanel.vue";
 import { useAuthStore } from "../../../stores/auth";
+import OperationsBackupPanel from "../components/OperationsBackupPanel.vue";
+import OperationsQueuePanel from "../components/OperationsQueuePanel.vue";
+import type { BackupArtifact, JobBacklog } from "../types/operations";
+
 
 type HealthStatus = "healthy" | "warning" | "unhealthy";
 
@@ -35,36 +39,13 @@ interface OperationalAlert {
   occurredAt: string;
 }
 
-interface BackupArtifact {
-  id: string;
-  fileName: string;
-  provider: string;
-  createdAt: string;
-  sizeBytes: number;
-  sha256: string;
-  note?: string;
-  lastDrillAt?: string;
-  lastDrillSucceeded?: boolean;
-  lastDrillDetail?: string;
-  lastDrillDurationMilliseconds?: number;
-}
-
 interface Summary {
   generatedAt: string;
   health: {
     checkedAt: string;
     overallStatus: HealthStatus;
     components: HealthComponent[];
-    backlog?: {
-      pending: number;
-      publishing: number;
-      published: number;
-      processing: number;
-      expiredLeases: number;
-      deferredPending?: number;
-      nextRetryAt?: string;
-      oldestUnfinishedAgeSeconds?: number;
-    };
+    backlog?: JobBacklog;
   };
   counters: {
     auditEvents24Hours: number;
@@ -88,8 +69,6 @@ const canManageOperations = computed(() =>
   auth.hasPermission("system.operations.manage"),
 );
 const refreshing = ref(false);
-const backupBusy = ref(false);
-const recoveryBusy = ref(false);
 const backlog = computed(() => summary.value?.health.backlog);
 const summary = ref<Summary>();
 const backups = ref<BackupArtifact[]>([]);
@@ -152,13 +131,6 @@ function formatTime(value?: string) {
   });
 }
 
-function formatBytes(value: number) {
-  if (value < 1024) return `${value} B`;
-  if (value < 1024 ** 2) return `${(value / 1024).toFixed(1)} KB`;
-  if (value < 1024 ** 3) return `${(value / 1024 ** 2).toFixed(1)} MB`;
-  return `${(value / 1024 ** 3).toFixed(2)} GB`;
-}
-
 function healthLabel(status: HealthStatus) {
   return status === "healthy"
     ? t("operationsBatch.healthy")
@@ -218,93 +190,6 @@ async function refreshAll() {
   } finally {
     refreshing.value = false;
     loading.value = false;
-  }
-}
-
-async function createBackup() {
-  try {
-    const { value } = await ElMessageBox.prompt(
-      t(
-        "operationsBatch.optionallyDescribeTheChangeWindowReleaseVersionOrShiftNotesForThisBackup",
-      ),
-      t("operationsBatch.createDatabaseBackup"),
-      {
-        confirmButtonText: t("operationsBatch.startBackup"),
-        cancelButtonText: t("businessLabels.cancel"),
-        inputPlaceholder: t("operationsBatch.optionalUpTo200Characters"),
-        inputValidator: (text) =>
-          text.length <= 200 ||
-          t("operationsBatch.theNoteCannotExceed200Characters"),
-      },
-    );
-    backupBusy.value = true;
-    await http.post(
-      "/operations/backups",
-      { note: value?.trim() || null },
-      { timeout: 30 * 60 * 1000 },
-    );
-    ElMessage.success(t("operationsBatch.databaseBackupCreated"));
-    await loadSummary();
-  } catch (error) {
-    if (error === "cancel" || error === "close") return;
-    ElMessage.error(apiErrorMessage(error));
-  } finally {
-    backupBusy.value = false;
-  }
-}
-
-async function recoverExpired() {
-  if (recoveryBusy.value || !canManageOperations.value || !backlog.value?.expiredLeases) return;
-  recoveryBusy.value = true;
-  try {
-    await ElMessageBox.confirm(
-      t("operationsBatch.recoverConfirm"),
-      t("operationsBatch.recoverExpired"),
-      {
-        type: "warning",
-        confirmButtonText: t("operationsBatch.confirmRecovery"),
-        cancelButtonText: t("businessLabels.cancel"),
-      },
-    );
-    const { data: count } = await http.post<number>("/operations/jobs/recover-expired");
-    ElMessage.success(t("operationsBatch.recovered", { count }));
-    await loadSummary();
-  } catch (error) {
-    if (error === "cancel" || error === "close") return;
-    ElMessage.error(apiErrorMessage(error));
-  } finally {
-    recoveryBusy.value = false;
-  }
-}
-
-async function runDrill(backup: BackupArtifact) {
-  try {
-    await ElMessageBox.confirm(
-      t(
-        "operationsBatch.nameWillBeRestoredToAnIsolatedDatabaseForIntegrityChecksTheOperationalDatabaseWillNotBeOverwritten",
-        { name: backup.fileName },
-      ),
-      t("operationsBatch.runRestoreDrill"),
-      {
-        type: "warning",
-        confirmButtonText: t("operationsBatch.startIsolatedDrill"),
-        cancelButtonText: t("businessLabels.cancel"),
-      },
-    );
-    backupBusy.value = true;
-    const { data } = await http.post(
-      `/operations/backups/${backup.id}/restore-drill`,
-      { confirmation: "RESTORE_DRILL" },
-      { timeout: 30 * 60 * 1000 },
-    );
-    if (data.succeeded) ElMessage.success(data.detail);
-    else ElMessage.error(data.detail);
-    await loadSummary();
-  } catch (error) {
-    if (error === "cancel" || error === "close") return;
-    ElMessage.error(apiErrorMessage(error));
-  } finally {
-    backupBusy.value = false;
   }
 }
 
@@ -409,29 +294,11 @@ onMounted(refreshAll);
       </div>
     </section>
 
-    <section v-if="backlog" class="queue-status">
-      <div>
-        <h3>{{ t("operationsBatch.queueTitle") }}</h3>
-        <p>{{ t("operationsBatch.queueCounts", {
-          pending: backlog.pending,
-          deferred: backlog.deferredPending ?? 0,
-          publishing: backlog.publishing,
-          published: backlog.published,
-          processing: backlog.processing,
-          expired: backlog.expiredLeases,
-        }) }}</p>
-        <p v-if="backlog.nextRetryAt">
-          {{ t("operationsBatch.nextRetry", { time: formatTime(backlog.nextRetryAt) }) }}
-        </p>
-      </div>
-      <el-button
-        v-if="canManageOperations && backlog.expiredLeases > 0"
-        type="warning"
-        plain
-        :loading="recoveryBusy"
-        @click="recoverExpired"
-      >{{ t("operationsBatch.recoverExpired") }}</el-button>
-    </section>
+    <OperationsQueuePanel
+      v-if="backlog" :backlog="backlog"
+      :can-manage-operations="canManageOperations"
+      :format-time="formatTime" :load-summary="loadSummary"
+    />
 
     <PerformanceReportPanel />
 
@@ -480,84 +347,10 @@ onMounted(refreshAll);
         </div>
       </article>
 
-      <article class="backup-panel">
-        <div class="panel-heading">
-          <div>
-            <span>{{ t('displayLabels.recoveryReadiness') }}</span>
-            <h3>{{ t("operationsBatch.backupsAndRestoreDrills") }}</h3>
-          </div>
-          <el-button
-            v-if="canManageOperations"
-            type="primary"
-            :loading="backupBusy"
-            @click="createBackup"
-          >
-            {{ t("operationsBatch.createBackup") }}
-          </el-button>
-        </div>
-        <p class="backup-rule">
-          {{
-            t(
-              "operationsBatch.restoreDrillsUseAnIsolatedDatabaseBackupsThatFailValidationAreNotAppliedToTheOperationalDatabase",
-            )
-          }}
-        </p>
-        <div v-if="backups.length" class="backup-list">
-          <div
-            v-for="backup in backups.slice(0, 5)"
-            :key="backup.id"
-            class="backup-row"
-          >
-            <div class="backup-stamp">
-              <span>{{ backup.provider }}</span>
-              <b>{{ formatBytes(backup.sizeBytes) }}</b>
-            </div>
-            <div class="backup-copy">
-              <strong>{{ backup.fileName }}</strong>
-              <p>{{ backup.note || t("operationsBatch.noBackupNote") }}</p>
-              <small>
-                {{ formatTime(backup.createdAt) }} {{ t('displayLabels.sha256WithSeparator') }}
-                {{ backup.sha256.slice(0, 10) }}…
-              </small>
-            </div>
-            <div class="drill-state">
-              <span
-                :class="
-                  backup.lastDrillSucceeded === true
-                    ? 'passed'
-                    : backup.lastDrillSucceeded === false
-                      ? 'failed'
-                      : 'pending'
-                "
-              >
-                {{
-                  backup.lastDrillSucceeded === true
-                    ? t("operationsBatch.drillPassed")
-                    : backup.lastDrillSucceeded === false
-                      ? t("operationsBatch.drillFailed")
-                      : t("operationsBatch.drillPending")
-                }}
-              </span>
-              <el-button
-                v-if="canManageOperations"
-                link
-                type="primary"
-                :disabled="backupBusy"
-                @click="runDrill(backup)"
-              >
-                {{ t("operationsBatch.runRestoreDrill") }}
-              </el-button>
-            </div>
-          </div>
-        </div>
-        <div v-else class="empty-backup">
-          {{
-            t(
-              "operationsBatch.noBackupsYetRunARestoreDrillAfterCreatingTheFirstBackup",
-            )
-          }}
-        </div>
-      </article>
+      <OperationsBackupPanel
+        :backups="backups" :can-manage-operations="canManageOperations"
+        :format-time="formatTime" :load-summary="loadSummary"
+      />
     </section>
 
     <AppUpdateManagementPanel v-if="canManageOperations" />
@@ -566,21 +359,8 @@ onMounted(refreshAll);
   </main>
 </template>
 
+<style scoped src="../operationsHeading.css"></style>
 <style scoped>
-.queue-status {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 16px 20px;
-  border: 1px solid var(--el-border-color-light);
-  border-radius: 12px;
-  background: var(--el-bg-color);
-}
-.queue-status h3 { margin: 0; font-size: 16px; }
-.queue-status p { margin: 6px 0 0; line-height: 1.6; color: var(--el-text-color-regular); }
-
 .operations-console {
   --paper: #f6f8f8;
   --panel: #ffffff;
@@ -601,10 +381,8 @@ onMounted(refreshAll);
   width: 100%;
 }
 
-.panel-heading,
 .signal-board,
-.console-split,
-.backup-row {
+.console-split {
   display: flex;
 }
 
@@ -641,11 +419,9 @@ onMounted(refreshAll);
 }
 
 .console-kicker,
-.panel-heading span,
 .signal-summary > span,
 .signal-node small,
-.alert-row small,
-.backup-row small {
+.alert-row small {
   color: #74818a;
   font-family: "Cascadia Mono", "SFMono-Regular", Consolas, monospace;
   font-size: 10px;
@@ -656,8 +432,6 @@ onMounted(refreshAll);
 .signal-summary p,
 .signal-node p,
 .alert-row p,
-.backup-rule,
-.backup-copy p,
 .clear-state p {
   color: var(--muted);
   margin: 0;
@@ -790,8 +564,7 @@ onMounted(refreshAll);
   gap: 18px;
 }
 
-.alerts-panel,
-.backup-panel {
+.alerts-panel {
   background: var(--panel);
   border: 1px solid var(--line);
 }
@@ -799,24 +572,6 @@ onMounted(refreshAll);
 .alerts-panel {
   flex: 0 0 min(38%, 460px);
 }
-.backup-panel {
-  flex: 1;
-  min-width: 0;
-}
-
-.panel-heading {
-  align-items: center;
-  border-bottom: 1px solid var(--line);
-  justify-content: space-between;
-  min-height: 72px;
-  padding: 14px 18px;
-}
-
-.panel-heading h3 {
-  font-size: 17px;
-  margin: 3px 0 0;
-}
-
 .panel-heading em {
   align-items: center;
   background: #f3e3e1;
@@ -883,92 +638,6 @@ onMounted(refreshAll);
   margin-top: 5px;
 }
 
-.backup-rule {
-  background: #f5f8f7;
-  border-bottom: 1px solid #e0e6e5;
-  font-size: 11px;
-  padding: 10px 18px;
-}
-
-.backup-list {
-  max-height: 324px;
-  overflow: auto;
-}
-
-.backup-row {
-  align-items: center;
-  border-bottom: 1px solid #e7ebed;
-  gap: 14px;
-  padding: 13px 18px;
-}
-
-.backup-row:last-child {
-  border-bottom: 0;
-}
-
-.backup-stamp {
-  border-right: 1px solid var(--line);
-  flex: 0 0 78px;
-  padding-right: 13px;
-}
-
-.backup-stamp span {
-  color: var(--signal);
-  display: block;
-  font-size: 10px;
-  font-weight: 700;
-  text-transform: uppercase;
-}
-
-.backup-stamp b {
-  display: block;
-  font-size: 12px;
-  margin-top: 5px;
-}
-.backup-copy {
-  flex: 1;
-  min-width: 0;
-}
-.backup-copy strong {
-  display: block;
-  font-family: "Cascadia Mono", Consolas, monospace;
-  font-size: 11px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.backup-copy p {
-  font-size: 11px;
-  margin: 5px 0;
-}
-.backup-copy small {
-  font-size: 9px;
-}
-.drill-state {
-  flex: 0 0 112px;
-  text-align: right;
-}
-.drill-state > span {
-  display: block;
-  font-size: 10px;
-  font-weight: 700;
-  margin-bottom: 3px;
-}
-.drill-state .passed {
-  color: var(--signal);
-}
-.drill-state .failed {
-  color: var(--danger);
-}
-.drill-state .pending {
-  color: var(--warning);
-}
-.empty-backup {
-  color: var(--muted);
-  font-size: 12px;
-  padding: 30px 18px;
-}
-
 @media (max-width: 1180px) {
   .signal-track {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1033,23 +702,6 @@ onMounted(refreshAll);
   }
   .signal-node p {
     min-height: 0;
-  }
-  .panel-heading {
-    align-items: flex-start;
-    gap: 12px;
-  }
-  .backup-row {
-    align-items: flex-start;
-    flex-wrap: wrap;
-  }
-  .backup-copy {
-    min-width: calc(100% - 100px);
-  }
-  .drill-state {
-    display: flex;
-    flex: 1 0 100%;
-    justify-content: space-between;
-    text-align: left;
   }
 }
 </style>

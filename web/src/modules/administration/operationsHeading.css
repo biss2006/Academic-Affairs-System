@@ -1,0 +1,27 @@
+.panel-heading {
+  display: flex;
+  align-items: center;
+  border-bottom: 1px solid var(--line);
+  justify-content: space-between;
+  min-height: 72px;
+  padding: 14px 18px;
+}
+
+.panel-heading h3 {
+  font-size: 17px;
+  margin: 3px 0 0;
+}
+
+.panel-heading span {
+  color: #74818a;
+  font-family: "Cascadia Mono", "SFMono-Regular", Consolas, monospace;
+  font-size: 10px;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+}
+@media (max-width: 560px) {
+  .panel-heading {
+    align-items: flex-start;
+    gap: 12px;
+  }
+}
