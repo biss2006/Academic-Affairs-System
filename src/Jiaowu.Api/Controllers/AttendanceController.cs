@@ -1,3 +1,4 @@
+using Jiaowu.Api.Modules.Attendance.Application.Commands;
 using Jiaowu.Api.Modules.Attendance.Application;
 using static Jiaowu.Api.Modules.Attendance.Domain.AttendanceCheckInRules;
 using Jiaowu.Api.Infrastructure.Notifications;
@@ -43,6 +44,18 @@ public sealed class AttendanceController(
         SystemRoles.Teacher;
 
     private AttendanceTaskAccess TaskAccess => new(db, currentUserDataScope);
+    private AttendanceSheetCommands Sheets => new(db, currentUserDataScope, TaskAccess);
+
+    private ActionResult SheetResponse(SheetCommandResult result) => result switch
+    {
+        SheetCommandResult.Created created => Created(string.Empty, created.Value),
+        SheetCommandResult.Saved => NoContent(),
+        SheetCommandResult.Missing => NotFound(),
+        SheetCommandResult.Denied => Forbid(),
+        SheetCommandResult.Conflict conflict => ConflictProblem(SharedResourceText.Get(conflict.ResourceKey)),
+        _ => throw new InvalidOperationException()
+    };
+
     private AttendanceListQueries Lists => new(db, currentUserDataScope);
     private AttendanceRecordQueries Records => new(db, currentUserDataScope);
 
@@ -76,90 +89,11 @@ public sealed class AttendanceController(
     [Authorize(Roles = AttendanceRoles)]
     public async Task<ActionResult> CreateSheet(
         AttendanceSheetRequest request,
-        CancellationToken cancellationToken)
-    {
-        var task = await AccessibleTasks().AsNoTracking()
-            .FirstOrDefaultAsync(x => x.Id == request.TeachingTaskId, cancellationToken);
-        if (task is null) return NotFound();
-        if (!await TaskAccess.CanManageTaskAsync(request.TeachingTaskId, cancellationToken))
-            return Forbid();
-        if (!IsTaskOperable(task))
-            return ConflictProblem(SharedResourceText.Get("Attendance.Task.ArchivedCannotCreate"));
-
-        var studentIds = await TeachingTaskRosterQuery
-            .ForTask(db, request.TeachingTaskId)
-            .AsNoTracking()
-            .Select(x => x.Id)
-            .ToListAsync(cancellationToken);
-        if (studentIds.Count == 0)
-            return ConflictProblem(SharedResourceText.Get("Attendance.Class.NoActiveStudents"));
-
-        var checkInMethod = request.CheckInMethod ?? AttendanceCheckInMethod.Manual;
-        if (!Enum.IsDefined(checkInMethod))
-            return ConflictProblem(SharedResourceText.Get("Attendance.CheckIn.MethodUnsupported"));
-
-        var now = DateTime.UtcNow;
-        DateTime? checkInEndsAt = null;
-        string? checkInToken = null;
-        if (checkInMethod != AttendanceCheckInMethod.Manual)
-        {
-            if (request.CheckInDurationMinutes is < 1 or > 180)
-                return ConflictProblem(SharedResourceText.Get("Attendance.CheckIn.DurationRange"));
-            checkInEndsAt = now.AddMinutes(request.CheckInDurationMinutes!.Value);
-        }
-        if (checkInMethod == AttendanceCheckInMethod.QrCode)
-            checkInToken = Convert.ToHexString(RandomNumberGenerator.GetBytes(24));
-        if (checkInMethod == AttendanceCheckInMethod.Location)
-        {
-            if (request.TargetLatitude is < -90 or > 90 ||
-                request.TargetLongitude is < -180 or > 180 ||
-                request.TargetLatitude is null ||
-                request.TargetLongitude is null)
-                return ConflictProblem(SharedResourceText.Get("Attendance.CheckIn.LocationRequired"));
-            if (request.LocationRadiusMeters is < 20 or > 1000)
-                return ConflictProblem(SharedResourceText.Get("Attendance.CheckIn.RadiusRange"));
-        }
-
-        var sheet = new AttendanceSheet
-        {
-            TeachingTaskId = request.TeachingTaskId,
-            Name = request.Name.Trim(),
-            AttendanceDate = request.AttendanceDate,
-            PeriodCount = request.PeriodCount,
-            CheckInMethod = checkInMethod,
-            CheckInToken = checkInToken,
-            CheckInStartsAt = checkInMethod == AttendanceCheckInMethod.Manual
-                ? null
-                : now,
-            CheckInEndsAt = checkInEndsAt,
-            TargetLatitude = checkInMethod == AttendanceCheckInMethod.Location
-                ? request.TargetLatitude
-                : null,
-            TargetLongitude = checkInMethod == AttendanceCheckInMethod.Location
-                ? request.TargetLongitude
-                : null,
-            LocationRadiusMeters = checkInMethod == AttendanceCheckInMethod.Location
-                ? request.LocationRadiusMeters
-                : null,
-            Notes = Normalize(request.Notes),
-            Records = studentIds.Select(studentId => new AttendanceRecord
-            {
-                StudentId = studentId,
-                Status = checkInMethod == AttendanceCheckInMethod.Manual
-                    ? AttendanceStatus.Present
-                    : AttendanceStatus.Absent
-            }).ToList()
-        };
-        db.AttendanceSheets.Add(sheet);
-        await db.SaveChangesAsync(cancellationToken);
-        return Created(string.Empty, new
-        {
-            sheet.Id,
-            sheet.CheckInMethod,
-            sheet.CheckInStartsAt,
-            sheet.CheckInEndsAt
-        });
-    }
+        CancellationToken cancellationToken) =>
+        SheetResponse(await Sheets.CreateSheet(new CreateAttendanceSheet(
+            request.TeachingTaskId, request.Name, request.AttendanceDate, request.Notes,
+            request.CheckInMethod, request.CheckInDurationMinutes, request.TargetLatitude,
+            request.TargetLongitude, request.LocationRadiusMeters, request.PeriodCount), cancellationToken));
 
     [HttpGet("sheets/{id:guid}")]
     [Authorize(Roles = AttendanceRoles)]
@@ -175,31 +109,9 @@ public sealed class AttendanceController(
     public async Task<ActionResult> UpdateRecords(
         Guid id,
         AttendanceRecordsRequest request,
-        CancellationToken cancellationToken)
-    {
-        var sheet = await db.AttendanceSheets
-            .Include(x => x.Records)
-            .Include(x => x.TeachingTask)
-            .ThenInclude(x => x!.Teachers)
-            .ThenInclude(x => x.Teacher)
-            .FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
-        if (sheet is null) return NotFound();
-        if (!CanManageSheet(sheet)) return Forbid();
-        if (sheet.Status != AttendanceSheetStatus.Draft)
-            return ConflictProblem(SharedResourceText.Get("Attendance.Sheet.SubmittedCannotEdit"));
-
-        var recordMap = sheet.Records.ToDictionary(r => r.StudentId);
-        foreach (var item in request.Records)
-        {
-            if (recordMap.TryGetValue(item.StudentId, out var record))
-            {
-                record.Status = item.Status;
-                record.Notes = Normalize(item.Notes);
-            }
-        }
-        await db.SaveChangesAsync(cancellationToken);
-        return NoContent();
-    }
+        CancellationToken cancellationToken) =>
+        SheetResponse(await Sheets.UpdateRecords(id, request.Records.Select(
+            item => new AttendanceEntry(item.StudentId, item.Status, item.Notes)), cancellationToken));
 
     [HttpPost("sheets/{id:guid}/import")]
     [Authorize(Roles = AttendanceRoles)]
@@ -217,7 +129,7 @@ public sealed class AttendanceController(
             .ThenInclude(x => x.Teacher)
             .FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
         if (sheet is null) return NotFound();
-        if (!CanManageSheet(sheet)) return Forbid();
+        if (!TaskAccess.CanManageSheet(sheet)) return Forbid();
         if (sheet.Status != AttendanceSheetStatus.Draft)
             return ConflictProblem(SharedResourceText.Get("Attendance.Sheet.SubmittedCannotImport"));
 
@@ -343,47 +255,15 @@ public sealed class AttendanceController(
 
     [HttpPost("sheets/{id:guid}/submit")]
     [Authorize(Roles = AttendanceRoles)]
-    public async Task<ActionResult> Submit(Guid id, CancellationToken cancellationToken)
-    {
-        var sheet = await db.AttendanceSheets
-            .Include(x => x.TeachingTask)
-            .ThenInclude(x => x!.Teachers)
-            .ThenInclude(x => x.Teacher)
-            .FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
-        if (sheet is null) return NotFound();
-        if (!CanManageSheet(sheet)) return Forbid();
-        if (sheet.Status != AttendanceSheetStatus.Draft)
-            return ConflictProblem(SharedResourceText.Get("Attendance.Sheet.AlreadySubmitted"));
-        sheet.Status = AttendanceSheetStatus.Submitted;
-        sheet.SubmittedAt = DateTime.UtcNow;
-        await db.SaveChangesAsync(cancellationToken);
-        return NoContent();
-    }
+    public async Task<ActionResult> Submit(Guid id, CancellationToken cancellationToken) =>
+        SheetResponse(await Sheets.Submit(id, cancellationToken));
 
     [HttpPost("sheets/{id:guid}/close-check-in")]
     [Authorize(Roles = AttendanceRoles)]
     public async Task<ActionResult> CloseCheckIn(
         Guid id,
-        CancellationToken cancellationToken)
-    {
-        var sheet = await db.AttendanceSheets
-            .Include(x => x.TeachingTask)
-            .ThenInclude(x => x!.Teachers)
-            .ThenInclude(x => x.Teacher)
-            .FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
-        if (sheet is null) return NotFound();
-        if (!CanManageSheet(sheet)) return Forbid();
-        if (sheet.Status != AttendanceSheetStatus.Draft)
-            return ConflictProblem(SharedResourceText.Get("Attendance.Sheet.SubmittedCheckInEnded"));
-        if (sheet.CheckInMethod == AttendanceCheckInMethod.Manual)
-            return ConflictProblem(SharedResourceText.Get("Attendance.Sheet.NoOnlineCheckIn"));
-
-        var now = DateTime.UtcNow;
-        if (sheet.CheckInEndsAt is null || sheet.CheckInEndsAt > now)
-            sheet.CheckInEndsAt = now;
-        await db.SaveChangesAsync(cancellationToken);
-        return NoContent();
-    }
+        CancellationToken cancellationToken) =>
+        SheetResponse(await Sheets.CloseCheckIn(id, cancellationToken));
 
     [HttpGet("sheets/{id:guid}/qr-challenge")]
     [Authorize(Roles = AttendanceRoles)]
@@ -397,7 +277,7 @@ public sealed class AttendanceController(
             .ThenInclude(x => x.Teacher)
             .FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
         if (sheet is null) return NotFound();
-        if (!CanManageSheet(sheet)) return Forbid();
+        if (!TaskAccess.CanManageSheet(sheet)) return Forbid();
         if (sheet.CheckInMethod != AttendanceCheckInMethod.QrCode ||
             string.IsNullOrWhiteSpace(sheet.CheckInToken))
             return ConflictProblem(SharedResourceText.Get("Attendance.Sheet.NotQrCheckIn"));
@@ -794,31 +674,13 @@ public sealed class AttendanceController(
 
     [HttpDelete("sheets/{id:guid}")]
     [Authorize(Roles = AttendanceRoles)]
-    public async Task<ActionResult> Delete(Guid id, CancellationToken cancellationToken)
-    {
-        var sheet = await db.AttendanceSheets
-            .Include(x => x.TeachingTask)
-            .ThenInclude(x => x!.Teachers)
-            .ThenInclude(x => x.Teacher)
-            .FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
-        if (sheet is null) return NotFound();
-        if (!CanManageSheet(sheet)) return Forbid();
-        db.AttendanceSheets.Remove(sheet);
-        await db.SaveChangesAsync(cancellationToken);
-        return NoContent();
-    }
+    public async Task<ActionResult> Delete(Guid id, CancellationToken cancellationToken) =>
+        SheetResponse(await Sheets.Delete(id, cancellationToken));
 
     [HttpPut("sheets/{id:guid}/period-count")]
     [Authorize(Roles = AttendanceRoles)]
-    public async Task<ActionResult> SetPeriodCount(Guid id, AttendancePeriodCountRequest request, CancellationToken ct)
-    {
-        var sheet = await db.AttendanceSheets.Include(x => x.TeachingTask).FirstOrDefaultAsync(x => x.Id == id, ct);
-        if (sheet is null || !await AccessibleTasks().AnyAsync(x => x.Id == sheet.TeachingTaskId, ct)) return NotFound();
-        if (!await TaskAccess.CanManageTaskAsync(sheet.TeachingTaskId, ct)) return Forbid();
-        sheet.PeriodCount = request.PeriodCount;
-        await db.SaveChangesAsync(ct);
-        return NoContent();
-    }
+    public async Task<ActionResult> SetPeriodCount(Guid id, AttendancePeriodCountRequest request, CancellationToken ct) =>
+        SheetResponse(await Sheets.SetPeriodCount(id, request.PeriodCount, ct));
 
     [HttpGet("tasks/{taskId:guid}/exam-eligibility")]
     [Authorize(Roles = AttendanceRoles)]
@@ -916,10 +778,6 @@ public sealed class AttendanceController(
 
     private IQueryable<TeachingTask> AccessibleTasks() =>
         AcademicDataScopeQueries.ForGradesAndAttendance(db, currentUserDataScope.Current);
-
-    private bool CanManageSheet(AttendanceSheet sheet) =>
-        AttendanceSheetAccess.CanManage(currentUserDataScope.Current, sheet.TeachingTask!.Status,
-            sheet.TeachingTask.Teachers.Any(x => x.Teacher?.UserId == currentUserDataScope.Current.UserId));
 
     private static bool IsTaskOperable(TeachingTask task) =>
         task.Status == TeachingTaskStatus.Published;

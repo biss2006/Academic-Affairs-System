@@ -1,3 +1,4 @@
+using Jiaowu.Api.Domain.Academic;
 using Jiaowu.Api.Domain.Identity;
 using Jiaowu.Api.Infrastructure.Auth;
 using Jiaowu.Api.Infrastructure.Persistence;
@@ -22,4 +23,8 @@ internal sealed class AttendanceTaskAccess(AppDbContext db, ICurrentUserDataScop
                      x.Teacher!.UserId == scope.UserId,
             cancellationToken);
     }
+
+    internal bool CanManageSheet(AttendanceSheet sheet) =>
+        AttendanceSheetAccess.CanManage(currentUserDataScope.Current, sheet.TeachingTask!.Status,
+            sheet.TeachingTask.Teachers.Any(x => x.Teacher?.UserId == currentUserDataScope.Current.UserId));
 }

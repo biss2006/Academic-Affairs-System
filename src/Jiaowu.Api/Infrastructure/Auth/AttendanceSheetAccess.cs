@@ -1,8 +1,7 @@
 using Jiaowu.Api.Domain.Academic;
 using Jiaowu.Api.Domain.Identity;
-using Jiaowu.Api.Infrastructure.Auth;
 
-namespace Jiaowu.Api.Modules.Approvals.Application;
+namespace Jiaowu.Api.Infrastructure.Auth;
 
 internal static class AttendanceSheetAccess
 {

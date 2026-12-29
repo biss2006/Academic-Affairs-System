@@ -215,6 +215,16 @@ public sealed class TeachingWorkflowRosterTests
 
         var scope = new TeacherDataScope(teacherUserId);
         var attendance = new AttendanceController(db, scope);
+        var online = new AttendanceSheetRequest(task.Id, "线上签到", new DateTime(2026, 9, 3),
+            null, AttendanceCheckInMethod.QrCode, null, null, null, null);
+        Assert.IsType<ConflictObjectResult>(await attendance.CreateSheet(online, CancellationToken.None));
+        Assert.IsType<ConflictObjectResult>(await attendance.CreateSheet(online with
+        {
+            CheckInMethod = AttendanceCheckInMethod.Location, CheckInDurationMinutes = 10,
+            TargetLatitude = 31m, TargetLongitude = 121m
+        }, CancellationToken.None));
+        Assert.False(await db.AttendanceSheets.AnyAsync());
+
         var attendanceResult = await attendance.CreateSheet(
             new AttendanceSheetRequest(
                 task.Id,
@@ -228,7 +238,16 @@ public sealed class TeachingWorkflowRosterTests
                 null),
             CancellationToken.None);
         Assert.IsType<CreatedResult>(attendanceResult);
-        Assert.Equal(1, await db.AttendanceRecords.CountAsync());
+        var rollCall = await db.AttendanceSheets.SingleAsync();
+        var entries = new AttendanceRecordsRequest([new AttendanceRecordRequest(student.Id, AttendanceStatus.Late, "  test  ")]);
+        Assert.IsType<NoContentResult>(await attendance.UpdateRecords(rollCall.Id, entries, CancellationToken.None));
+        var savedRecord = await db.AttendanceRecords.AsNoTracking().SingleAsync();
+        Assert.Equal(AttendanceStatus.Late, savedRecord.Status);
+        Assert.Equal("test", savedRecord.Notes);
+        Assert.IsType<ConflictObjectResult>(await attendance.CloseCheckIn(rollCall.Id, CancellationToken.None));
+        Assert.IsType<NoContentResult>(await attendance.Submit(rollCall.Id, CancellationToken.None));
+        Assert.IsType<ConflictObjectResult>(await attendance.Submit(rollCall.Id, CancellationToken.None));
+        Assert.IsType<ConflictObjectResult>(await attendance.UpdateRecords(rollCall.Id, entries, CancellationToken.None));
 
         db.ChangeTracker.Clear();
         db.ExamEligibilityDecisions.Add(new ExamEligibilityDecision { TeachingTaskId = task.Id, StudentId = student.Id,
