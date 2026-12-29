@@ -70,3 +70,58 @@ test('room and bed edits target the selected room in a building', async ({ page 
   await expect(dialog).toBeHidden()
   expect(writes).toEqual(['/api/dormitory-services/rooms/room-102', '/api/dormitory-services/rooms/room-102/beds'])
 })
+
+test('housing overview shows occupancy and renders both charts', async ({ page }) => {
+  await moduleSession(page, 'DormitoryAdmin', 'mingxu.campus-services')
+  await page.route('**/api/dormitory-services/overview', route => route.fulfill({ json: {
+    occupancyRate: 75, vacancyRate: 25, occupiedCount: 3, vacantCount: 1,
+    buildings: [{ name: 'North', occupiedCount: 3, bedCount: 4 }],
+  } }))
+  await page.goto('/dormitory-overview')
+  await expect(page.locator('.stats')).toContainText('75%')
+  await expect(page.locator('.charts canvas')).toHaveCount(2)
+  await page.setViewportSize({ width: 390, height: 844 })
+  await expect(page.locator('.charts canvas').last()).toBeVisible()
+})
+
+test('fitness record cancels stale student lookups and saves missing status', async ({ page }) => {
+  await moduleSession(page, 'PhysicalEducationAdmin', 'mingxu.physical-fitness')
+  const batch = { id: 'spring', name: 'Spring', status: 'Draft', testDate: '2026-03-01' }
+  const writes: unknown[] = []
+  await page.route('**/api/physical-fitness/batches?*', route => route.fulfill({ json: { items: [batch] } }))
+  await page.route('**/api/physical-fitness/batches/spring/record-filter-options', route =>
+    route.fulfill({ json: { grades: [], colleges: [], majors: [], classes: [] } }))
+  await page.route('**/api/physical-fitness/batches/spring/records*', route => {
+    if (route.request().method() === 'PUT') writes.push(route.request().postDataJSON())
+    return route.fulfill({ json: { batch, page: { items: [] } } })
+  })
+  const { promise: pending, resolve: release } = Promise.withResolvers<void>()
+  await page.route('**/api/physical-fitness/students/lookup*', async route => {
+    const studentNumber = new URL(route.request().url()).searchParams.get('studentNumber')
+    if (studentNumber === '001') await pending
+    await route.fulfill({ json: { studentNumber, name: 'Student ' + studentNumber } })
+  })
+  await page.goto('/physical-fitness')
+  await page.locator('.batch-name').first().click()
+  await page.getByRole('button', { name: '新增记录' }).click()
+  const dialog = page.getByRole('dialog')
+  const input = dialog.getByRole('textbox').first()
+  await input.fill('001')
+  const first = page.waitForRequest('**/students/lookup?studentNumber=001')
+  await input.blur()
+  await first
+  const cancelled = page.waitForEvent('requestfailed', request => request.url().endsWith('studentNumber=001'))
+  try {
+    await input.fill('002')
+    await input.blur()
+    await cancelled
+    await expect(dialog.locator('.student-info')).toContainText('Student 002')
+  } finally {
+    release()
+  }
+  await dialog.locator('.el-select').first().click()
+  await page.getByRole('option', { name: '缺测', exact: true }).click()
+  await dialog.getByRole('button', { name: '保存特殊状态' }).click()
+  await expect(dialog).toBeHidden()
+  expect(writes).toEqual([{ records: [expect.objectContaining({ studentNumber: '002', status: 2 })] }])
+})

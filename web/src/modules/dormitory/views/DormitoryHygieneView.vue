@@ -6,21 +6,13 @@ import { useI18n } from "vue-i18n";
 const { t, locale } = useI18n();
 import {
   computed,
-  nextTick,
-  onBeforeUnmount,
   onMounted,
   reactive,
   ref,
   watch,
 } from "vue";
-import * as echarts from "echarts/core";
-import { BarChart, PieChart } from "echarts/charts";
-import {
-  GridComponent,
-  LegendComponent,
-  TooltipComponent,
-} from "echarts/components";
-import { CanvasRenderer } from "echarts/renderers";
+import HousingOverviewPanel from "../components/HousingOverviewPanel.vue";
+import type { HousingOverview } from "../types/housing";
 import {
   Download,
   HomeFilled,
@@ -37,14 +29,6 @@ import HousingDialogs from "../components/HousingDialogs.vue";
 import type { Building } from "../types/housing";
 import { enumCode } from "../enumCode";
 
-echarts.use([
-  BarChart,
-  PieChart,
-  GridComponent,
-  LegendComponent,
-  TooltipComponent,
-  CanvasRenderer,
-]);
 const props = defineProps<{ section?: string }>();
 const route = useRoute();
 const router = useRouter();
@@ -84,7 +68,7 @@ const canCounselor = computed(() =>
 const loading = ref(false),
   saving = ref(false),
   activeTab = ref(props.section ?? "overview");
-const overview = ref<any>(),
+const overview = ref<HousingOverview>(),
   buildings = ref<Building[]>([]),
   applications = ref<any[]>([]),
   myApplications = ref<any[]>([]);
@@ -92,9 +76,6 @@ const applicationPage = ref(1),
   applicationPageSize = ref(20),
   applicationTotal = ref(0);
 const mine = reactive<{ room?: any; scores: any[] }>({ scores: [] });
-const pieEl = ref<HTMLElement>(),
-  barEl = ref<HTMLElement>();
-let charts: echarts.ECharts[] = [];
 const transferDialog = ref(false),
   checkInDateDialog = ref(false),
   applicationDialog = ref(false),
@@ -370,8 +351,7 @@ function resetStudentCalculator() {
   );
 }
 async function loadOverview() {
-  overview.value = (await http.get("/dormitory-services/overview")).data;
-  if (activeTab.value === "overview") await nextTick(renderCharts);
+  overview.value = (await http.get<HousingOverview>("/dormitory-services/overview")).data;
 }
 async function loadBuildings() {
   buildings.value =
@@ -387,57 +367,6 @@ async function loadApps(page = applicationPage.value) {
 }
 async function refreshHousing() {
   await Promise.all([loadBuildings(), loadOverview()]);
-}
-function renderCharts() {
-  charts.forEach((x) => x.dispose());
-  charts = [];
-  if (!overview.value || !pieEl.value || !barEl.value) return;
-  const p = echarts.init(pieEl.value),
-    b = echarts.init(barEl.value);
-  p.setOption({
-    tooltip: { trigger: "item" },
-    legend: { bottom: 0 },
-    series: [
-      {
-        type: "pie",
-        radius: ["50%", "75%"],
-        data: [
-          {
-            name: t("dormScript.occupied"),
-            value: overview.value.occupiedCount,
-          },
-          { name: t("dormScript.vacant"), value: overview.value.vacantCount },
-        ],
-      },
-    ],
-  });
-  b.setOption({
-    tooltip: { trigger: "axis" },
-    legend: { bottom: 0 },
-    grid: { left: 40, right: 10, bottom: 45 },
-    xAxis: {
-      type: "category",
-      data: overview.value.buildings.map((x: any) => x.name),
-    },
-    yAxis: { type: "value" },
-    series: [
-      {
-        name: t("dormScript.occupied"),
-        type: "bar",
-        stack: "beds",
-        data: overview.value.buildings.map((x: any) => x.occupiedCount),
-      },
-      {
-        name: t("dormScript.vacant"),
-        type: "bar",
-        stack: "beds",
-        data: overview.value.buildings.map(
-          (x: any) => x.bedCount - x.occupiedCount,
-        ),
-      },
-    ],
-  });
-  charts = [p, b];
 }
 async function downloadHousingTemplate() {
   await safe(async () =>
@@ -1059,17 +988,7 @@ async function importScores(event: Event) {
   });
   saving.value = false;
 }
-watch(locale, async () => {
-  if (activeTab.value === "overview") {
-    await nextTick();
-    renderCharts();
-  }
-});
 watch(activeTab, async (x) => {
-  if (x === "overview") {
-    await nextTick();
-    renderCharts();
-  }
   if (x === "allocation")
     await Promise.all([
       students.value.length ? Promise.resolve() : loadStudents(),
@@ -1088,14 +1007,7 @@ watch(calculationTermId, () => {
   if (canManage.value) safe(loadCalculationOptions);
 });
 watch(studentTermId, resetStudentCalculator);
-onMounted(() => {
-  window.addEventListener("resize", renderCharts);
-  load();
-});
-onBeforeUnmount(() => {
-  window.removeEventListener("resize", renderCharts);
-  charts.forEach((x) => x.dispose());
-});
+onMounted(load);
 </script>
 
 <template>
@@ -1289,66 +1201,7 @@ onBeforeUnmount(() => {
           :label="t('batchBusiness.hygieneScores')"
           name="scores"
       /></el-tabs>
-      <template v-if="activeTab === 'overview'"
-        ><section class="stats">
-          <article>
-            <small>{{ t("shared.bed.building") }}</small
-            ><b>{{
-              t("dormTemplateCounts.countBuildings", {
-                count: overview?.buildingCount ?? 0,
-              })
-            }}</b>
-          </article>
-          <article>
-            <small>{{ t("dormTemplate.roomsBeds") }}</small
-            ><b>{{
-              t("dormTemplateCounts.roomsRoomsBedsBeds", {
-                rooms: overview?.roomCount ?? 0,
-                beds: overview?.bedCount ?? 0,
-              })
-            }}</b>
-          </article>
-          <article>
-            <small>{{ t("dormTemplate.occupancyRate") }}</small
-            ><b>{{ overview?.occupancyRate ?? 0 }}%</b
-            ><span
-              >{{ overview?.occupiedCount ?? 0 }}
-              {{ t("graduationAudits.people") }}</span
-            >
-          </article>
-          <article>
-            <small>{{ t("dormTemplate.vacancyRate") }}</small
-            ><b>{{ overview?.vacancyRate ?? 0 }}%</b
-            ><span>{{
-              t("dormTemplateCounts.countBeds", {
-                count: overview?.vacantCount ?? 0,
-              })
-            }}</span>
-          </article>
-          <article>
-            <small>{{ t("dormTemplate.unassignedStudents") }}</small
-            ><b>{{ overview?.unassignedStudentCount ?? 0 }}</b
-            ><span>{{ t("graduationAudits.people") }}</span>
-          </article>
-          <article>
-            <small>{{ t("dormTemplate.pendingRequests") }}</small
-            ><b>{{
-              t("dormTemplateCounts.countRequests", {
-                count: overview?.pendingApplicationCount ?? 0,
-              })
-            }}</b>
-          </article>
-        </section>
-        <section class="charts">
-          <article class="panel">
-            <h2>{{ t("dormTemplate.bedOccupancyBreakdown") }}</h2>
-            <div ref="pieEl" class="chart" />
-          </article>
-          <article class="panel">
-            <h2>{{ t("dormTemplate.occupancyByBuilding") }}</h2>
-            <div ref="barEl" class="chart" />
-          </article></section
-      ></template>
+      <HousingOverviewPanel v-if="activeTab === 'overview'" :overview="overview" />
       <section v-else-if="activeTab === 'buildings'" class="panel">
         <div class="title">
           <div>
@@ -2333,6 +2186,7 @@ onBeforeUnmount(() => {
   <CustomExportDialog ref="exportDialog" @export="exportSelected" />
 </template>
 <style scoped src="../formGrid.css"></style>
+<style scoped src="../panel.css"></style>
 <style scoped>
 .page {
   display: flex;
@@ -2340,53 +2194,16 @@ onBeforeUnmount(() => {
   gap: 18px;
   color: #263630;
 }
-.panel {
-  padding: 20px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-card);
-  background: var(--surface);
-  box-shadow: var(--shadow-card);
-}
 .title {
   display: flex;
   justify-content: space-between;
   align-items: center;
   margin-bottom: 16px;
 }
-.title h2,
-.panel > h2 {
-  margin: 0 0 5px;
-}
+.title h2 { margin: 0 0 5px; }
 .title p {
   margin: 0;
   color:var(--muted);
-}
-.stats {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 12px;
-}
-.stats article {
-  padding: 18px;
-  border-radius: var(--radius-2xl);
-  background: #edf6f1;
-}
-.stats small {
-  display: block;
-  color: #718078;
-}
-.stats b {
-  font-size: 28px;
-  color: #24624f;
-  margin-right: 5px;
-}
-.charts {
-  display: grid;
-  grid-template-columns: 1fr 1.5fr;
-  gap: 16px;
-}
-.chart {
-  height: 290px;
 }
 .building {
   display: flex;
@@ -2499,10 +2316,6 @@ onBeforeUnmount(() => {
   color:var(--muted);
 }
 @media (max-width: 850px) {
-  .stats {
-    grid-template-columns: repeat(2, 1fr);
-  }
-  .charts,
   .cards {
     grid-template-columns: 1fr;
   }
@@ -2513,9 +2326,6 @@ onBeforeUnmount(() => {
   }
 }
 @media (max-width: 550px) {
-  .stats {
-    grid-template-columns: 1fr;
-  }
   .filters > * {
     width: 100% !important;
     max-width: none !important;

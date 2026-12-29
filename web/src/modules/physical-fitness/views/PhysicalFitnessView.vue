@@ -4,7 +4,9 @@ import FitnessBatchDialog from "../components/FitnessBatchDialog.vue";
 import { getDisplayLocale } from "../../../i18n";
 import { useI18n } from "vue-i18n";
 const { t } = useI18n();
-import { computed, onMounted, reactive, ref } from "vue";
+import { computed, onMounted, ref } from "vue";
+import FitnessRecordDialog from "../components/FitnessRecordDialog.vue";
+import { batchCode, genderCode, gradeCode, itemCode, statusCode, type EnumValue, type Item, type RecordRow } from "../records";
 import { ElMessage, ElMessageBox } from "element-plus";
 import {
   CircleCheck,
@@ -23,33 +25,6 @@ import http, { apiErrorMessage } from "../../../api/http";
 import { downloadApiFile } from "../../../api/excel";
 import { useAuthStore } from "../../../stores/auth";
 
-type EnumValue = number | string | null | undefined;
-type Item = {
-  itemCode: EnumValue;
-  value: number;
-  unit: string;
-  score?: number;
-  bonusScore: number;
-  weight: number;
-  weightedScore?: number;
-};
-type RecordRow = {
-  id: string;
-  studentNumber: string;
-  name: string;
-  gender: EnumValue;
-  collegeName: string;
-  className: string;
-  gradeLevel: number;
-  status: EnumValue;
-  specialReason?: string;
-  standardScore?: number;
-  bonusScore?: number;
-  totalScore?: number;
-  grade?: EnumValue;
-  notes?: string;
-  items: Item[];
-};
 type Distribution = { status?: EnumValue; grade?: EnumValue; count: number };
 type BatchSummary = {
   totalCount: number;
@@ -102,11 +77,9 @@ const nextRecordCursor = ref<string>();
 const recordHasMore = ref(false);
 const mine = ref<any[]>([]);
 const batchDialog = ref(false);
-const recordDialog = ref(false);
+const recordEditor = ref<InstanceType<typeof FitnessRecordDialog>>();
 const publishDialog = ref(false);
 const saving = ref(false);
-const studentInfo = ref<any>();
-const recordForm = reactive(emptyRecord());
 
 const statusLabels = computed<Record<number, string>>(() => ({
   1: t("physicalFitnessScript.normal"),
@@ -129,24 +102,6 @@ const itemLabels = computed<Record<number, string>>(() => ({
   8: t("physicalFitnessScript.strengthTest"),
   9: t("physicalFitnessScript.enduranceRun"),
 }));
-const enumMaps = {
-  batch: { Draft: 1, Published: 2 },
-  status: { Normal: 1, Missing: 2, Deferred: 3, Exempt: 4 },
-  grade: { Fail: 1, Pass: 2, Good: 3, Excellent: 4 },
-  item: {
-    Height: 1,
-    Weight: 2,
-    Bmi: 3,
-    VitalCapacity: 4,
-    Sprint50M: 5,
-    SitAndReach: 6,
-    StandingLongJump: 7,
-    Strength: 8,
-    EnduranceRun: 9,
-  },
-  gender: { Unknown: 0, Male: 1, Female: 2 },
-} as const;
-
 const latestRecord = computed(() => mine.value[0]);
 const latestNormal = computed(() =>
   mine.value.find((record) => statusCode(record.status) === 1),
@@ -200,51 +155,6 @@ const recordClasses = computed(() =>
   ),
 );
 
-function enumCode(value: EnumValue, map: Record<string, number>) {
-  if (typeof value === "number") return Number.isFinite(value) ? value : 0;
-  if (typeof value !== "string") return 0;
-  const normalized = value.trim();
-  const mapped = map[normalized];
-  if (mapped != null) return mapped;
-  const numeric = Number(normalized);
-  return Number.isFinite(numeric) ? numeric : 0;
-}
-function batchCode(value: EnumValue) {
-  return enumCode(value, enumMaps.batch);
-}
-function statusCode(value: EnumValue) {
-  return enumCode(value, enumMaps.status);
-}
-function gradeCode(value: EnumValue) {
-  return enumCode(value, enumMaps.grade);
-}
-function itemCode(value: EnumValue) {
-  return enumCode(value, enumMaps.item);
-}
-function genderCode(value: EnumValue) {
-  return enumCode(value, enumMaps.gender);
-}
-function emptyRecord() {
-  return {
-    id: "",
-    studentNumber: "",
-    status: 1,
-    gradeLevel: undefined as number | undefined,
-    heightCm: undefined as number | undefined,
-    weightKg: undefined as number | undefined,
-    vitalCapacityMl: undefined as number | undefined,
-    sprint50MSeconds: undefined as number | undefined,
-    sitAndReachCm: undefined as number | undefined,
-    standingLongJumpCm: undefined as number | undefined,
-    strengthCount: undefined as number | undefined,
-    enduranceRunSeconds: undefined as number | undefined,
-    specialReason: "",
-    notes: "",
-  };
-}
-function itemValue(row: { items?: Item[] }, code: number) {
-  return row.items?.find((item) => itemCode(item.itemCode) === code)?.value;
-}
 function scoreText(value: number | undefined) {
   return value == null ? "—" : Number(value).toFixed(1);
 }
@@ -456,91 +366,13 @@ async function previousRecords() {
   recordPage.value--;
   await openBatch(selected.value, false);
 }
-function editRecord(row?: any) {
-  Object.assign(recordForm, emptyRecord());
-  studentInfo.value = undefined;
-  if (row) {
-    Object.assign(recordForm, {
-      id: row.id,
-      studentNumber: row.studentNumber,
-      status: statusCode(row.status),
-      gradeLevel: row.gradeLevel,
-      heightCm: itemValue(row, 1),
-      weightKg: itemValue(row, 2),
-      vitalCapacityMl: itemValue(row, 4),
-      sprint50MSeconds: itemValue(row, 5),
-      sitAndReachCm: itemValue(row, 6),
-      standingLongJumpCm: itemValue(row, 7),
-      strengthCount: itemValue(row, 8),
-      enduranceRunSeconds: itemValue(row, 9),
-      specialReason: row.specialReason ?? "",
-      notes: row.notes ?? "",
-    });
-    studentInfo.value = row;
-  }
-  recordDialog.value = true;
+async function refreshRecords(batchId: string) {
+  if (selected.value?.id === batchId) await openBatch(selected.value);
+  await load();
 }
-async function lookupStudent() {
-  studentInfo.value = undefined;
-  if (!recordForm.studentNumber.trim()) return;
-  try {
-    studentInfo.value = (
-      await http.get("/physical-fitness/students/lookup", {
-        params: { studentNumber: recordForm.studentNumber.trim() },
-      })
-    ).data;
-  } catch {
-    ElMessage.warning(
-      t("physicalFitnessScript.studentNotFoundOrOutsideYourDataScope"),
-    );
-  }
-}
-function validateRecord() {
-  if (!recordForm.studentNumber.trim())
-    return t("physicalFitnessScript.enterTheStudentNumber");
-  if (
-    recordForm.status === 1 &&
-    [
-      recordForm.heightCm,
-      recordForm.weightKg,
-      recordForm.vitalCapacityMl,
-      recordForm.sprint50MSeconds,
-      recordForm.sitAndReachCm,
-      recordForm.standingLongJumpCm,
-      recordForm.strengthCount,
-      recordForm.enduranceRunSeconds,
-    ].some((value) => value == null)
-  )
-    return t(
-      "physicalFitnessScript.allEightTestResultsAreRequiredForANormalRecord",
-    );
-  if ([3, 4].includes(recordForm.status) && !recordForm.specialReason.trim())
-    return t("physicalFitnessScript.aReasonIsRequiredForDeferredOrExemptTests");
-}
-async function saveRecord() {
-  const validation = validateRecord();
-  if (validation) {
-    ElMessage.warning(validation);
-    return;
-  }
-  saving.value = true;
-  try {
-    await http.put(`/physical-fitness/batches/${selected.value.id}/records`, {
-      records: [{ ...recordForm, id: undefined }],
-    });
-    recordDialog.value = false;
-    ElMessage.success(
-      recordForm.status === 1
-        ? t("physicalFitnessScript.recordSavedAndRescored")
-        : t("physicalFitnessScript.specialStatusSaved"),
-    );
-    await openBatch(selected.value);
-    await load();
-  } catch (error) {
-    ElMessage.error(apiErrorMessage(error));
-  } finally {
-    saving.value = false;
-  }
+function editRecord(id: string) {
+  const record = records.value.find(row => row.id === id);
+  if (record) recordEditor.value?.editRecord(record);
 }
 async function removeRecord(row: any) {
   try {
@@ -989,7 +821,7 @@ onMounted(() => load());
                 type="file"
                 accept=".xlsx"
                 @change="importExcel" /></label
-            ><el-button :icon="Plus" @click="editRecord()">{{
+            ><el-button :icon="Plus" @click="recordEditor?.editRecord()">{{
               t("fitnessTemplate.addRecord")
             }}</el-button
             ><el-button
@@ -1335,7 +1167,7 @@ onMounted(() => load());
               width="130"
               fixed="right"
               ><template #default="{ row }"
-                ><el-button link type="primary" @click="editRecord(row)">{{
+                ><el-button link type="primary" @click="editRecord(row.id)">{{
                   t("businessLabels.edit")
                 }}</el-button
                 ><el-button link type="danger" @click="removeRecord(row)">{{
@@ -1371,166 +1203,16 @@ onMounted(() => load());
     </template>
 
     <FitnessBatchDialog v-model="batchDialog" v-model:saving="saving" :load="load" />
-    <el-dialog
-      v-model="recordDialog"
-      :title="
-        recordForm.id
-          ? t('fitnessTemplate.editFitnessRecord')
-          : t('fitnessTemplate.addFitnessRecord')
-      "
-      width="min(820px, 96vw)"
-      ><el-form label-position="top"
-        ><div class="form-grid three">
-          <el-form-item :label="t('businessLabels.studentNumber')" required
-            ><el-input
-              v-model="recordForm.studentNumber"
-              :disabled="!!recordForm.id"
-              :placeholder="
-                t('batchBusiness.studentIsIdentifiedWhenTheFieldLosesFocus')
-              "
-              @blur="lookupStudent" /></el-form-item
-          ><el-form-item :label="t('batchBusiness.fitnessTestStatus')" required
-            ><el-select v-model="recordForm.status"
-              ><el-option
-                v-for="(label, value) in statusLabels"
-                :key="value"
-                :label="label"
-                :value="Number(value)" /></el-select></el-form-item
-          ><el-form-item :label="t('businessLabels.grade')"
-            ><el-input-number
-              v-model="recordForm.gradeLevel"
-              :min="1"
-              :max="4"
-              :placeholder="
-                t('batchBusiness.leaveBlankToCalculateAutomatically')
-              "
-          /></el-form-item>
-        </div>
-        <div v-if="studentInfo" class="student-info">
-          <UserFilled />
-          <div>
-            <b>{{ studentInfo.name }}</b
-            ><span
-              >{{ studentInfo.studentNumber }} · {{ studentInfo.collegeName }} ·
-              {{ studentInfo.className }} ·
-              {{ genderLabel(studentInfo.gender) }}</span
-            >
-          </div>
-        </div>
-        <template v-if="recordForm.status === 1"
-          ><div class="form-section-title">
-            <span>{{ t("batchBusiness.bodyMeasurementsAndFunction") }}</span
-            ><small>{{
-              t(
-                "fitnessTemplate.bmiAndAllComponentScoresAreCalculatedAutomatically",
-              )
-            }}</small>
-          </div>
-          <div class="form-grid three">
-            <el-form-item :label="t('fitnessTemplate.heightCm')" required
-              ><el-input-number
-                v-model="recordForm.heightCm"
-                :min="80"
-                :max="250"
-                :precision="1" /></el-form-item
-            ><el-form-item :label="t('fitnessTemplate.weightKg')" required
-              ><el-input-number
-                v-model="recordForm.weightKg"
-                :min="20"
-                :max="300"
-                :precision="1" /></el-form-item
-            ><el-form-item
-              :label="t('fitnessTemplate.vitalCapacityMl')"
-              required
-              ><el-input-number
-                v-model="recordForm.vitalCapacityMl"
-                :min="100"
-                :max="10000"
-            /></el-form-item>
-          </div>
-          <div class="form-section-title">
-            <span>{{ t("batchBusiness.physicalPerformance") }}</span
-            ><small>{{
-              t(
-                "fitnessTemplate.enterEnduranceTimeInTotalSecondsForExample342Is222",
-              )
-            }}</small>
-          </div>
-          <div class="form-grid">
-            <el-form-item
-              :label="t('fitnessTemplate.message50MSprintSeconds')"
-              required
-              ><el-input-number
-                v-model="recordForm.sprint50MSeconds"
-                :min="4"
-                :max="30"
-                :precision="1" /></el-form-item
-            ><el-form-item :label="t('fitnessTemplate.sitAndReachCm')" required
-              ><el-input-number
-                v-model="recordForm.sitAndReachCm"
-                :min="-40"
-                :max="60"
-                :precision="1" /></el-form-item
-            ><el-form-item
-              :label="t('fitnessTemplate.standingLongJumpCm')"
-              required
-              ><el-input-number
-                v-model="recordForm.standingLongJumpCm"
-                :min="50"
-                :max="400" /></el-form-item
-            ><el-form-item
-              :label="
-                genderCode(studentInfo?.gender) === 2
-                  ? t('fitnessTemplate.oneMinuteSitUpsRepetitions')
-                  : t('fitnessTemplate.pullUpsRepetitions')
-              "
-              required
-              ><el-input-number
-                v-model="recordForm.strengthCount"
-                :min="0"
-                :max="200" /></el-form-item
-            ><el-form-item
-              :label="
-                genderCode(studentInfo?.gender) === 2
-                  ? t('fitnessTemplate.message800MRunTotalSeconds')
-                  : t('fitnessTemplate.message1000MRunTotalSeconds')
-              "
-              required
-              ><el-input-number
-                v-model="recordForm.enduranceRunSeconds"
-                :min="120"
-                :max="1200"
-            /></el-form-item></div></template
-        ><el-form-item
-          v-else
-          :label="t('batchBusiness.reasonForSpecialStatus')"
-          :required="[3, 4].includes(recordForm.status)"
-          ><el-input
-            v-model="recordForm.specialReason"
-            type="textarea"
-            :rows="3"
-            :placeholder="
-              t('batchBusiness.explainTheAbsenceDeferralOrExemption')
-            "
-            maxlength="500"
-            show-word-limit /></el-form-item
-        ><el-form-item :label="t('batchBusiness.internalNotes')"
-          ><el-input
-            v-model="recordForm.notes"
-            :placeholder="t('batchBusiness.optionallyEnterReviewDetails')"
-            maxlength="500"
-            show-word-limit /></el-form-item></el-form
-      ><template #footer
-        ><el-button @click="recordDialog = false">{{
-          t("businessLabels.cancel")
-        }}</el-button
-        ><el-button type="primary" :loading="saving" @click="saveRecord">{{
-          recordForm.status === 1
-            ? t("fitnessTemplate.saveAndScore")
-            : t("fitnessTemplate.saveSpecialStatus")
-        }}</el-button></template
-      ></el-dialog
-    >
+    <FitnessRecordDialog
+      v-if="selected && canManage"
+      :key="selected.id"
+      ref="recordEditor"
+      v-model:saving="saving"
+      :batch-id="selected.id"
+      :status-labels="statusLabels"
+      :gender-label="genderLabel"
+      :refresh="refreshRecords"
+    />
     <el-dialog
       v-model="publishDialog"
       :title="t('batchBusiness.publishFitnessTestResults')"
@@ -2178,34 +1860,6 @@ onMounted(() => load());
 }
 .special-note svg {
   width: 16px;
-}
-.student-info {
-  display: flex;
-  gap: 11px;
-  margin-bottom: 19px;
-  padding: 12px 14px;
-  border-radius: var(--radius-card);
-  background: #eef8f6;
-}
-.student-info svg {
-  width: 22px;
-}
-.student-info b,
-.student-info span {
-  display: block;
-}
-.student-info span {
-  font-size: 12px;
-}
-.form-section-title {
-  display: flex;
-  justify-content: space-between;
-  margin: 4px 0 12px;
-  padding-bottom: 7px;
-  border-bottom: 1px solid var(--line);
-}
-.form-section-title small {
-  color: var(--muted);
 }
 .publish-confirm {
   display: flex;

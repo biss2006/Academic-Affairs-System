@@ -25,3 +25,16 @@ export type Building = {
   notes?: string;
   rooms: Room[];
 };
+
+export interface HousingOverview {
+  buildingCount: number;
+  roomCount: number;
+  bedCount: number;
+  occupiedCount: number;
+  vacantCount: number;
+  occupancyRate: number;
+  vacancyRate: number;
+  unassignedStudentCount: number;
+  pendingApplicationCount: number;
+  buildings: { name: string; occupiedCount: number; bedCount: number }[];
+}
