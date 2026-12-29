@@ -1,111 +1,19 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { ArrowRight, Bell, Calendar, Clock, Location, Reading } from '@element-plus/icons-vue'
 import { useRouter } from 'vue-router'
-import http from '../../../api/http'
+import { useStudentOverview } from '../composables/useStudentOverview'
+import type { TimetableEntry, NotificationItem, ExamItem, GradeItem } from '../types/student'
 import { useAuthStore } from '../../../stores/auth'
 import AcademicCalendarReminder from '../../../components/AcademicCalendarReminder.vue'
-
-interface TimetableSlot {
-  periodNumber: number
-  startsAt: string
-  endsAt: string
-}
-
-interface TimetableEntry {
-  id: string
-  courseCode: string
-  courseName: string
-  teacherNames: string[]
-  classroomName: string
-  buildingName?: string
-  campusName?: string
-  dayOfWeek: number
-  startPeriod: number
-  periodCount: number
-  startWeek: number
-  endWeek: number
-  weekPattern: 'All' | 'Odd' | 'Even'
-}
-
-interface TimetableData {
-  term: {
-    name: string
-    startDate: string
-    endDate: string
-  }
-  slots: TimetableSlot[]
-  entries: TimetableEntry[]
-}
-
-interface NotificationItem {
-  id: string
-  title: string
-  content: string
-  category: string
-  isRead: boolean
-  linkUrl?: string
-  senderName: string
-  createdAt: string
-}
-
-interface ExamItem {
-  id: string
-  examDate: string
-  startsAt: string
-  endsAt: string
-  courseCode: string
-  courseName: string
-  buildingName?: string
-  classroomName?: string
-}
-
-interface GradeItem {
-  id: string
-  termName: string
-  courseCode: string
-  courseName: string
-  totalScore?: number
-  gradePoint?: number
-  examStatus: string
-  publishedAt?: string
-}
-
-interface DashboardGreeting {
-  title: string
-  subtitle: string
-  label: string
-  narrative: string
-  insights: Array<{
-    label: string
-    value: string
-    hint: string
-    tone: 'calm' | 'positive' | 'attention'
-  }>
-}
-
-interface WarningItem {
-  id: string
-  type: number
-  status: number
-  detail: string
-  createdAt: string
-}
 
 const router = useRouter()
 const { locale, t, te } = useI18n()
 const auth = useAuthStore()
-const loading = ref(true)
-const failedSections = ref<string[]>([])
-const timetable = ref<TimetableData | null>(null)
-const notifications = ref<NotificationItem[]>([])
-const unreadCount = ref(0)
-const exams = ref<ExamItem[]>([])
-const grades = ref<GradeItem[]>([])
-const dashboardGreeting = ref<DashboardGreeting | null>(null)
-const warnings = ref<WarningItem[]>([])
-const graduation = ref<any>(null)
+const {
+  loading, failedSections, timetable, notifications, unreadCount, exams, grades, dashboardGreeting, warnings, graduation,
+} = useStudentOverview()
 const now = ref(new Date())
 
 const categoryLabel = (category: string) => {
@@ -296,55 +204,6 @@ async function openNotification(notification: NotificationItem) {
   }
   await router.push('/notifications')
 }
-
-async function loadOverview() {
-  loading.value = true
-  failedSections.value = []
-  const results = await Promise.allSettled([
-    http.get('/timetables/mine'),
-    http.get('/notifications', { params: { page: 1, pageSize: 5 } }),
-    http.get('/exams/my-schedule'),
-    http.get('/grades/student/transcript'),
-    http.get<DashboardGreeting>('/dashboard/greeting'),
-    http.get<WarningItem[]>('/warnings/my-warnings'),
-    http.get('/student/academic-planning'),
-  ])
-
-  if (results[0].status === 'fulfilled') {
-    timetable.value = results[0].value.data
-  } else {
-    failedSections.value.push('timetable')
-  }
-  if (results[1].status === 'fulfilled') {
-    notifications.value = results[1].value.data.items
-    unreadCount.value = results[1].value.data.unreadCount
-  } else {
-    failedSections.value.push('notifications')
-  }
-  if (results[2].status === 'fulfilled') {
-    exams.value = results[2].value.data
-  } else {
-    failedSections.value.push('exams')
-  }
-  if (results[3].status === 'fulfilled') {
-    grades.value = results[3].value.data.records
-  } else {
-    failedSections.value.push('grades')
-  }
-  if (results[4].status === 'fulfilled') {
-    dashboardGreeting.value = results[4].value.data
-  }
-  if (results[5].status === 'fulfilled') {
-    warnings.value = results[5].value.data
-  } else {
-    failedSections.value.push('warnings')
-  }
-  if (results[6].status === 'fulfilled') graduation.value = results[6].value.data
-  loading.value = false
-}
-
-onMounted(loadOverview)
-watch(locale, loadOverview)
 </script>
 
 <template>

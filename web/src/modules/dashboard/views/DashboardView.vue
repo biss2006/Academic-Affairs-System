@@ -1,99 +1,15 @@
 <script setup lang="ts">
-import type { Component } from 'vue'
+import DashboardWorkPanels from '../components/DashboardWorkPanels.vue'
+import { useAdminDashboard } from '../composables/useAdminDashboard'
+import type { DashboardData, WarningRecord } from '../types/dashboard'
 import { computed, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
-import {
-  Calendar,
-  Checked,
-  DataAnalysis,
-  DocumentChecked,
-  EditPen,
-  List,
-  Management,
-  OfficeBuilding,
-  Operation,
-  Reading,
-  School,
-  Tickets,
-  UserFilled,
-  Warning,
-} from '@element-plus/icons-vue'
 import http from '../../../api/http'
 import { useAuthStore } from '../../../stores/auth'
 import StudentDashboardView from '../components/StudentDashboardView.vue'
 import TeacherDashboardView from '../components/TeacherDashboardView.vue'
 import AcademicCalendarReminder from '../../../components/AcademicCalendarReminder.vue'
-
-interface DashboardData {
-  audience: {
-    level: 'System' | 'School' | 'College' | 'Leadership' | 'Counselor' | 'Teaching'
-    title: string
-    scopeName: string
-    description: string
-  }
-  currentTerm?: {
-    id: string
-    name: string
-    startDate: string
-    endDate: string
-  }
-  counts: {
-    students: number
-    teachers: number
-    courses: number
-    teachingTasks: number
-    publishedTeachingTasks: number
-    scheduledTeachingTasks: number
-    courseEnrollments: number
-    gradeSheets: number
-    publishedGradeSheets: number
-    submittedGradeSheets: number
-    openCourseSelectionRounds: number
-  }
-  pending: {
-    teacherApplications: number
-    gradeSheets: number
-    courseAdjustments: number
-    studentStatusChanges: number
-    gradeModifications: number
-    classroomReservations: number
-    generalApprovals: number
-  }
-  greeting: DashboardGreeting
-  generatedAt: string
-}
-
-interface DashboardGreeting {
-  role: string
-  title: string
-  subtitle: string
-  label: string
-  narrative: string
-  insights: Array<{
-    label: string
-    value: string
-    hint: string
-    tone: 'calm' | 'positive' | 'attention'
-  }>
-}
-
-interface DashboardLink {
-  key: string
-  label: string
-  description: string
-  route: string
-  icon: Component
-}
-
-interface WarningRecord {
-  id: string
-  studentName: string
-  studentNumber: string
-  className: string
-  status: number
-  detail: string
-}
 
 const router = useRouter()
 const { locale, t } = useI18n()
@@ -147,15 +63,6 @@ function formatDate(value?: string) {
   }).format(date)
 }
 
-function formatNumber(value: number) {
-  return new Intl.NumberFormat(locale.value).format(value)
-}
-
-function ratio(value: number, total: number) {
-  if (total <= 0) return 0
-  return Math.min(100, Math.round(value / total * 100))
-}
-
 const termProgress = computed(() => {
   const start = parseDateOnly(data.value?.currentTerm?.startDate)
   const end = parseDateOnly(data.value?.currentTerm?.endDate)
@@ -180,240 +87,30 @@ const termContext = computed(() => {
   return t('dashboard.admin.term.weekProgress', { current: currentWeek, total: totalWeeks })
 })
 
-const pendingTotal = computed(() =>
-  Object.values(data.value?.pending ?? {}).reduce((sum, value) => sum + value, 0),
-)
+const {
+  pendingTotal, todoItems, adminMetrics, quickActions, readiness, operationAlerts, primaryActionRoute, formatNumber,
+} = useAdminDashboard(data, hasRole)
 
-const todoItems = computed(() => {
-  const pending = data.value?.pending
-  if (!pending) return []
-  const items = [
-    {
-      key: 'teacher-applications',
-      label: t('dashboard.admin.todo.qualifications.label'),
-      description: t('dashboard.admin.todo.qualifications.description'),
-      route: '/teaching-preferences',
-      count: pending.teacherApplications,
-    },
-    {
-      key: 'grade-sheets',
-      label: t('dashboard.admin.todo.gradeSheets.label'),
-      description: t('dashboard.admin.todo.gradeSheets.description'),
-      route: '/grades',
-      count: pending.gradeSheets,
-    },
-    {
-      key: 'course-adjustments',
-      label: t('dashboard.admin.todo.adjustments.label'),
-      description: t('dashboard.admin.todo.adjustments.description'),
-      route: '/approvals?tab=pending',
-      count: pending.courseAdjustments,
-    },
-    {
-      key: 'student-status',
-      label: t('dashboard.admin.todo.statusChanges.label'),
-      description: data.value?.audience.level === 'College'
-        ? t('dashboard.admin.todo.statusChanges.college')
-        : t('dashboard.admin.todo.statusChanges.school'),
-      route: '/student-status-changes',
-      count: pending.studentStatusChanges,
-    },
-    {
-      key: 'grade-modifications',
-      label: t('dashboard.admin.todo.gradeChanges.label'),
-      description: data.value?.audience.level === 'College'
-        ? t('dashboard.admin.todo.gradeChanges.college')
-        : t('dashboard.admin.todo.gradeChanges.school'),
-      route: '/approvals',
-      count: pending.gradeModifications,
-    },
-    {
-      key: 'classroom-reservations',
-      label: t('dashboard.admin.todo.rooms.label'),
-      description: t('dashboard.admin.todo.rooms.description'),
-      route: '/classroom-reservations',
-      count: pending.classroomReservations,
-    },
-    {
-      key: 'general-approvals',
-      label: t('dashboard.admin.todo.other.label'),
-      description: t('dashboard.admin.todo.other.description'),
-      route: '/approvals',
-      count: pending.generalApprovals,
-    },
-  ]
-  return items.filter((item) => item.count > 0)
-})
-
-const adminMetrics = computed(() => {
-  const counts = data.value?.counts
-  if (!counts) return []
-  return [
-    {
-      key: 'students',
-      label: t('dashboard.admin.metrics.students'),
-      value: formatNumber(counts.students),
-      hint: t('dashboard.admin.metrics.studentsHint', { scope: data.value?.audience.scopeName }),
-      route: '/students',
-    },
-    {
-      key: 'tasks',
-      label: t('dashboard.admin.metrics.classes'),
-      value: formatNumber(counts.teachingTasks),
-      hint: t('dashboard.admin.metrics.published', { count: counts.publishedTeachingTasks }),
-      route: '/teaching-tasks',
-    },
-    {
-      key: 'schedules',
-      label: t('dashboard.admin.metrics.scheduled'),
-      value: formatNumber(counts.scheduledTeachingTasks),
-      hint: t('dashboard.admin.metrics.coverage', { percent: ratio(counts.scheduledTeachingTasks, counts.publishedTeachingTasks) }),
-      route: hasRole('SuperAdmin', 'AcademicAdmin') ? '/schedules' : '/class-timetable',
-    },
-    {
-      key: 'enrollments',
-      label: t('dashboard.admin.metrics.enrollments'),
-      value: formatNumber(counts.courseEnrollments),
-      hint: counts.openCourseSelectionRounds > 0
-        ? t('dashboard.admin.metrics.roundsOpen', { count: counts.openCourseSelectionRounds })
-        : t('dashboard.admin.metrics.noRounds'),
-      route: '/course-selections',
-    },
-  ]
-})
-
-const quickActions = computed<DashboardLink[]>(() => {
-  if (hasRole('SuperAdmin')) {
-    return [
-      { key: 'organization', label: t('dashboard.admin.actions.organization.label'), description: t('dashboard.admin.actions.organization.description'), route: '/base-data/organization', icon: School },
-      { key: 'personnel', label: t('dashboard.admin.actions.personnel.label'), description: t('dashboard.admin.actions.personnel.description'), route: '/teachers', icon: UserFilled },
-      { key: 'tasks', label: t('dashboard.admin.actions.tasks.label'), description: t('dashboard.admin.actions.tasks.system'), route: '/teaching-tasks', icon: List },
-      { key: 'schedules', label: t('dashboard.admin.actions.schedules.label'), description: t('dashboard.admin.actions.schedules.description'), route: '/schedules', icon: Calendar },
-      { key: 'approvals', label: t('dashboard.admin.actions.approvals.label'), description: t('dashboard.admin.actions.approvals.system'), route: '/approvals', icon: DocumentChecked },
-      { key: 'statistics', label: t('dashboard.admin.actions.statistics.label'), description: t('dashboard.admin.actions.statistics.system'), route: '/statistics', icon: DataAnalysis },
-      { key: 'operations', label: t('dashboard.admin.actions.operations.label'), description: t('dashboard.admin.actions.operations.description'), route: '/operations', icon: Operation },
-    ]
-  }
-  if (hasRole('AcademicAdmin')) {
-    return [
-      { key: 'terms', label: t('dashboard.admin.actions.terms.label'), description: t('dashboard.admin.actions.terms.description'), route: '/base-data/terms', icon: Calendar },
-      { key: 'tasks', label: t('dashboard.admin.actions.tasks.label'), description: t('dashboard.admin.actions.tasks.school'), route: '/teaching-tasks', icon: List },
-      { key: 'schedules', label: t('dashboard.admin.actions.schedules.label'), description: t('dashboard.admin.actions.schedules.description'), route: '/schedules', icon: Management },
-      { key: 'selections', label: t('dashboard.admin.actions.selections.label'), description: t('dashboard.admin.actions.selections.school'), route: '/course-selections', icon: Tickets },
-      { key: 'grades', label: t('dashboard.admin.actions.grades.label'), description: t('dashboard.admin.actions.grades.school'), route: '/grades', icon: Checked },
-      { key: 'exams', label: t('dashboard.admin.actions.exams.label'), description: t('dashboard.admin.actions.exams.description'), route: '/exams', icon: EditPen },
-      { key: 'approvals', label: t('dashboard.admin.actions.approvals.label'), description: t('dashboard.admin.actions.approvals.school'), route: '/approvals', icon: DocumentChecked },
-      { key: 'statistics', label: t('dashboard.admin.actions.statistics.label'), description: t('dashboard.admin.actions.statistics.school'), route: '/statistics', icon: DataAnalysis },
-    ]
-  }
-  if (hasRole('CollegeAdmin')) {
-    return [
-      { key: 'personnel', label: t('dashboard.admin.actions.personnel.collegeLabel'), description: t('dashboard.admin.actions.personnel.college'), route: '/teachers', icon: UserFilled },
-      { key: 'qualifications', label: t('dashboard.admin.actions.qualifications.label'), description: t('dashboard.admin.actions.qualifications.description'), route: '/teaching-preferences', icon: Checked },
-      { key: 'curriculum', label: t('dashboard.admin.actions.curriculum.label'), description: t('dashboard.admin.actions.curriculum.description'), route: '/curriculum', icon: Reading },
-      { key: 'tasks', label: t('dashboard.admin.actions.tasks.label'), description: t('dashboard.admin.actions.tasks.college'), route: '/teaching-tasks', icon: List },
-      { key: 'selections', label: t('dashboard.admin.actions.selections.label'), description: t('dashboard.admin.actions.selections.college'), route: '/course-selections', icon: Tickets },
-      { key: 'grades', label: t('dashboard.admin.actions.grades.label'), description: t('dashboard.admin.actions.grades.college'), route: '/grades', icon: EditPen },
-      { key: 'rooms', label: t('dashboard.admin.actions.rooms.label'), description: t('dashboard.admin.actions.rooms.description'), route: '/classroom-reservations', icon: OfficeBuilding },
-      { key: 'approvals', label: t('dashboard.admin.actions.approvals.label'), description: t('dashboard.admin.actions.approvals.college'), route: '/approvals', icon: DocumentChecked },
-    ]
-  }
-  if (hasRole('Leader')) {
-    return [
-      { key: 'statistics', label: t('dashboard.admin.actions.statistics.label'), description: t('dashboard.admin.actions.statistics.leader'), route: '/statistics', icon: DataAnalysis },
-      { key: 'timetable', label: t('dashboard.admin.actions.timetable.queryLabel'), description: t('dashboard.admin.actions.timetable.school'), route: '/class-timetable', icon: Calendar },
-      { key: 'evaluations', label: t('dashboard.admin.actions.evaluations.label'), description: t('dashboard.admin.actions.evaluations.description'), route: '/evaluations', icon: Checked },
-    ]
-  }
-  if (hasRole('Counselor')) {
-    return [
-      { key: 'students', label: t('dashboard.admin.actions.students.label'), description: t('dashboard.admin.actions.students.description'), route: '/students', icon: UserFilled },
-      { key: 'attendance', label: t('dashboard.admin.actions.attendance.label'), description: t('dashboard.admin.actions.attendance.description'), route: '/teacher-attendance', icon: Checked },
-      { key: 'approvals', label: t('dashboard.admin.actions.approvals.label'), description: t('dashboard.admin.actions.approvals.counselor'), route: '/approvals', icon: DocumentChecked },
-      { key: 'warnings', label: t('dashboard.admin.actions.warnings.label'), description: t('dashboard.admin.actions.warnings.description'), route: '/warnings', icon: Warning },
-    ]
-  }
-  return [
-    { key: 'timetable', label: t('dashboard.admin.actions.timetable.myLabel'), description: t('dashboard.admin.actions.timetable.teacher'), route: '/my-timetable', icon: Calendar },
-    { key: 'roster', label: t('dashboard.admin.actions.roster.label'), description: t('dashboard.admin.actions.roster.description'), route: '/teacher-roster', icon: UserFilled },
-    { key: 'grades', label: t('dashboard.admin.actions.grades.entryLabel'), description: t('dashboard.admin.actions.grades.teacher'), route: '/grades', icon: EditPen },
-    { key: 'approvals', label: t('dashboard.admin.actions.approvals.label'), description: t('dashboard.admin.actions.approvals.teacher'), route: '/approvals', icon: DocumentChecked },
-  ]
-})
-
-const readiness = computed(() => {
-  const counts = data.value?.counts
-  if (!counts) return []
-  return [
-    {
-      key: 'tasks',
-      label: t('dashboard.admin.readiness.tasks'),
-      value: counts.publishedTeachingTasks,
-      total: counts.teachingTasks,
-      percent: ratio(counts.publishedTeachingTasks, counts.teachingTasks),
-      route: '/teaching-tasks',
-      note: counts.teachingTasks === 0
-        ? t('dashboard.admin.readiness.noTasks')
-        : t('dashboard.admin.readiness.unpublishedTasks', { count: counts.teachingTasks - counts.publishedTeachingTasks }),
-    },
-    {
-      key: 'schedules',
-      label: t('dashboard.admin.readiness.schedules'),
-      value: counts.scheduledTeachingTasks,
-      total: counts.publishedTeachingTasks,
-      percent: ratio(counts.scheduledTeachingTasks, counts.publishedTeachingTasks),
-      route: hasRole('SuperAdmin', 'AcademicAdmin') ? '/schedules' : '/class-timetable',
-      note: counts.publishedTeachingTasks === 0
-        ? t('dashboard.admin.readiness.scheduleAfterPublish')
-        : t('dashboard.admin.readiness.unscheduledClasses', { count: Math.max(0, counts.publishedTeachingTasks - counts.scheduledTeachingTasks) }),
-    },
-    {
-      key: 'grades',
-      label: t('dashboard.admin.readiness.grades'),
-      value: counts.publishedGradeSheets,
-      total: counts.gradeSheets,
-      percent: ratio(counts.publishedGradeSheets, counts.gradeSheets),
-      route: '/grades',
-      note: counts.submittedGradeSheets > 0
-        ? t('dashboard.admin.readiness.sheetsWaiting', { count: counts.submittedGradeSheets })
-        : counts.gradeSheets === 0
-          ? t('dashboard.admin.readiness.noSheets')
-          : t('dashboard.admin.readiness.noGradeReviews'),
-    },
-  ]
-})
-
-const operationAlerts = computed(() => {
-  const counts = data.value?.counts
-  if (!counts) return []
-  const alerts = [] as Array<{ level: 'critical' | 'warning'; title: string; detail: string; route: string }>
-  const unpublished = counts.teachingTasks - counts.publishedTeachingTasks
-  const unscheduled = counts.publishedTeachingTasks - counts.scheduledTeachingTasks
-  if (unpublished > 0) alerts.push({ level: 'warning', title: t('dashboard.admin.alerts.tasksTitle'), detail: t('dashboard.admin.alerts.tasksDetail', { count: unpublished }), route: '/teaching-tasks' })
-  if (unscheduled > 0) alerts.push({ level: 'critical', title: t('dashboard.admin.alerts.scheduleTitle'), detail: t('dashboard.admin.alerts.scheduleDetail', { count: unscheduled }), route: hasRole('SuperAdmin', 'AcademicAdmin') ? '/schedules' : '/class-timetable' })
-  if (counts.submittedGradeSheets > 0) alerts.push({ level: 'warning', title: t('dashboard.admin.alerts.gradesTitle'), detail: t('dashboard.admin.alerts.gradesDetail', { count: counts.submittedGradeSheets }), route: '/grades' })
-  if (counts.openCourseSelectionRounds > 0 && counts.courseEnrollments === 0) alerts.push({ level: 'warning', title: t('dashboard.admin.alerts.selectionTitle'), detail: t('dashboard.admin.alerts.selectionDetail', { count: counts.openCourseSelectionRounds }), route: '/course-selections' })
-  return alerts
-})
-
-const primaryActionRoute = computed(() =>
-  todoItems.value[0]?.route ?? quickActions.value[0]?.route ?? '/notifications',
-)
-
+let loadVersion = 0
 async function loadDashboard() {
+  const version = ++loadVersion
   loading.value = true
   loadError.value = ''
   try {
-    data.value = (await http.get<DashboardData>('/dashboard')).data
-    if (isCounselorDashboard.value) {
-      counselorWarnings.value = (await http.get<WarningRecord[]>('/warnings/records', {
-        params: { academicTermId: data.value.currentTerm?.id },
-      })).data
-    }
+    const dashboard = (await http.get<DashboardData>('/dashboard')).data
+    if (version !== loadVersion) return
+    const warnings = isCounselorDashboard.value
+      ? (await http.get<WarningRecord[]>('/warnings/records', {
+          params: { academicTermId: dashboard.currentTerm?.id },
+        })).data
+      : []
+    if (version !== loadVersion) return
+    data.value = dashboard
+    counselorWarnings.value = warnings
   } catch {
-    loadError.value = t('dashboard.admin.loadFailedHint')
+    if (version === loadVersion) loadError.value = t('dashboard.admin.loadFailedHint')
   } finally {
-    loading.value = false
+    if (version === loadVersion) loading.value = false
   }
 }
 
@@ -540,128 +237,16 @@ watch(locale, async () => {
         <p v-else>{{ t('dashboard.admin.alerts.normal') }}</p>
       </section>
 
-      <section class="dashboard-work-grid">
-        <article v-if="isCounselorDashboard" class="dashboard-panel counselor-radar">
-          <header class="panel-heading">
-            <div>
-              <span class="panel-index">{{ t('dashboard.admin.counselor.label') }}</span>
-              <h2>{{ t('dashboard.admin.counselor.title') }}</h2>
-              <p>{{ activeCounselorWarnings.length ? t('dashboard.admin.counselor.count', { count: activeCounselorWarnings.length }) : t('dashboard.admin.counselor.clear') }}</p>
-            </div>
-            <button type="button" class="radar-link" @click="router.push('/warnings')">{{ t('dashboard.admin.counselor.all') }} →</button>
-          </header>
-          <div v-if="activeCounselorWarnings.length" class="counselor-risk-list">
-            <button v-for="warning in activeCounselorWarnings.slice(0, 4)" :key="warning.id" type="button" @click="router.push('/warnings')">
-              <span>{{ warning.className }}</span>
-              <b>{{ warning.studentName }}</b>
-              <small>{{ warning.detail }}</small>
-              <i>{{ t('dashboard.admin.view') }} →</i>
-            </button>
-          </div>
-          <div v-else class="todo-empty">
-            <el-icon><Checked /></el-icon>
-            <div><b>{{ t('dashboard.admin.counselor.empty') }}</b><span>{{ t('dashboard.admin.counselor.emptyHint') }}</span></div>
-          </div>
-        </article>
-
-        <article class="dashboard-panel todo-panel">
-          <header class="panel-heading">
-            <div>
-              <span class="panel-index">{{ t('dashboard.admin.todo.label') }}</span>
-              <h2>{{ t('dashboard.admin.todo.title') }}</h2>
-              <p>{{ t('dashboard.admin.todo.hint') }}</p>
-            </div>
-            <span v-if="pendingTotal > 0" class="pending-badge">{{ t('dashboard.admin.pending.items', { count: pendingTotal }) }}</span>
-          </header>
-
-          <div v-if="todoItems.length" class="todo-list">
-            <button
-              v-for="(item, index) in todoItems"
-              :key="item.key"
-              type="button"
-              @click="router.push(item.route)"
-            >
-              <span class="todo-order">{{ String(index + 1).padStart(2, '0') }}</span>
-              <span class="todo-copy">
-                <b>{{ item.label }}</b>
-                <small>{{ item.description }}</small>
-              </span>
-              <strong>{{ item.count }}</strong>
-              <i>→</i>
-            </button>
-          </div>
-
-          <div v-else class="todo-empty">
-            <el-icon><Checked /></el-icon>
-            <div>
-              <b>{{ t('dashboard.admin.todo.empty') }}</b>
-              <span>{{ t('dashboard.admin.todo.emptyHint') }}</span>
-            </div>
-          </div>
-        </article>
-
-        <article class="dashboard-panel quick-panel">
-          <header class="panel-heading">
-            <div>
-              <span class="panel-index">{{ t('dashboard.admin.quick.label') }}</span>
-              <h2>{{ t('dashboard.admin.quick.title') }}</h2>
-              <p>{{ t('dashboard.admin.quick.hint') }}</p>
-            </div>
-          </header>
-
-          <div class="quick-grid">
-            <button
-              v-for="action in quickActions"
-              :key="action.key"
-              type="button"
-              @click="router.push(action.route)"
-            >
-              <el-icon><component :is="action.icon" /></el-icon>
-              <span>
-                <b>{{ action.label }}</b>
-                <small>{{ action.description }}</small>
-              </span>
-              <i>↗</i>
-            </button>
-          </div>
-        </article>
-      </section>
-
-      <section class="dashboard-panel readiness-panel">
-        <header class="panel-heading">
-          <div>
-            <span class="panel-index">{{ t('dashboard.admin.readiness.label') }}</span>
-            <h2>{{ t('dashboard.admin.readiness.title') }}</h2>
-            <p>{{ t('dashboard.admin.readiness.hint') }}</p>
-          </div>
-          <span class="refresh-time">{{ t('dashboard.admin.updatedAt', { time: new Date(data.generatedAt).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' }) }) }}</span>
-        </header>
-
-        <div class="readiness-list">
-          <button
-            v-for="item in readiness"
-            :key="item.key"
-            type="button"
-            @click="router.push(item.route)"
-          >
-            <span class="readiness-label">{{ item.label }}</span>
-            <span class="readiness-bar">
-              <i :style="{ width: `${item.percent}%` }" />
-            </span>
-            <strong>{{ item.percent }}%</strong>
-            <small>{{ item.value }} / {{ item.total }}</small>
-            <em>{{ item.note }}</em>
-            <b>{{ t('dashboard.admin.view') }} →</b>
-          </button>
-        </div>
-
-        <footer class="scope-summary">
-          <span><b>{{ formatNumber(data.counts.teachers) }}</b> {{ t('dashboard.admin.summary.teachers') }}</span>
-          <span><b>{{ formatNumber(data.counts.courses) }}</b> {{ t('dashboard.admin.summary.courses') }}</span>
-          <span><b>{{ formatNumber(data.counts.courseEnrollments) }}</b> {{ t('dashboard.admin.summary.enrollments') }}</span>
-          <span><b>{{ data.counts.openCourseSelectionRounds }}</b> {{ t('dashboard.admin.summary.rounds') }}</span>
-        </footer>
-      </section>
+      <DashboardWorkPanels
+        :data="data"
+        :is-counselor-dashboard="isCounselorDashboard"
+        :active-counselor-warnings="activeCounselorWarnings"
+        :pending-total="pendingTotal"
+        :todo-items="todoItems"
+        :quick-actions="quickActions"
+        :readiness="readiness"
+        :format-number="formatNumber"
+      />
     </template>
   </div>
 </template>
@@ -1015,322 +600,6 @@ watch(locale, async () => {
   transform: none;
 }
 
-.dashboard-work-grid {
-  display: grid;
-  grid-template-columns: minmax(0, 1.16fr) minmax(400px, .84fr);
-  gap: 18px;
-}
-
-.dashboard-panel {
-  border: 1px solid #dce2ea;
-  background: var(--dashboard-paper);
-}
-
-.counselor-radar { border-top: 3px solid var(--dashboard-amber); }
-.radar-link { padding: 5px 0; border: 0; color: #806136; background: transparent; font-size: 12px; white-space: nowrap; }
-.radar-link:hover { color: var(--dashboard-blue); }
-.counselor-risk-list { display: grid; }
-.counselor-risk-list button {
-  padding: 13px 0;
-  display: grid;
-  grid-template-columns: 76px 68px minmax(0, 1fr) auto;
-  gap: 10px;
-  align-items: center;
-  text-align: left;
-  border: 0;
-  border-bottom: 1px solid #eee8dc;
-  background: transparent;
-}
-.counselor-risk-list button:last-child { border-bottom: 0; }
-.counselor-risk-list button:hover b { color: var(--dashboard-blue); }
-.counselor-risk-list span { color: #987337; font: 700 9px/1.3 Consolas, monospace; letter-spacing: .04em; }
-.counselor-risk-list b { color: #3a4758; font-size: 13px; }
-.counselor-risk-list small { overflow: hidden; color: #6c7788; font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
-.counselor-risk-list i { color: #8d7042; font-size: 11px; font-style: normal; white-space: nowrap; }
-
-.todo-panel,
-.quick-panel,
-.readiness-panel {
-  padding: 26px 28px;
-}
-
-.panel-heading {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 18px;
-}
-
-.panel-index {
-  display: block;
-  margin: 0;
-  color: var(--dashboard-teal);
-}
-
-.panel-heading h2 {
-  margin: 7px 0 5px;
-  font-family: "STZhongsong", "Songti SC", serif;
-  font-size: 20px;
-  letter-spacing: .04em;
-}
-
-.panel-heading p {
-  margin: 0;
-  color: #7a8394;
-  font-size: 11px;
-}
-
-.pending-badge {
-  padding: 5px 9px;
-  border-radius: var(--radius-feature);
-  color: #9b5c06;
-  background: #fff2dc;
-  font-size: 10px;
-  font-weight: 700;
-}
-
-.todo-list {
-  margin-top: 20px;
-  border-top: 1px solid var(--line);
-}
-
-.todo-list button {
-  width: 100%;
-  min-height: 68px;
-  padding: 12px 4px;
-  display: grid;
-  grid-template-columns: 30px minmax(0, 1fr) auto 18px;
-  gap: 12px;
-  align-items: center;
-  text-align: left;
-  border: none;
-  border-bottom: 1px solid var(--line);
-  color: #1d2638;
-  background: transparent;
-}
-
-.todo-list button:hover .todo-copy b { color: var(--dashboard-blue); }
-.todo-list button:hover > i { transform: translateX(3px); }
-
-.todo-order {
-  color: #a2a9b5;
-  font: 500 10px/1 Consolas, monospace;
-}
-
-.todo-copy {
-  min-width: 0;
-  display: grid;
-  gap: 4px;
-}
-
-.todo-copy b { font-size: 13px; }
-
-.todo-copy small {
-  overflow: hidden;
-  color: #7a8394;
-  font-size: 10px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.todo-list button > strong {
-  min-width: 28px;
-  text-align: right;
-  color: #a46408;
-  font: 700 20px/1 Consolas, monospace;
-}
-
-.todo-list button > i {
-  color: var(--dashboard-teal);
-  font-style: normal;
-  transition: transform .16s ease;
-}
-
-.todo-empty {
-  min-height: 228px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 14px;
-  color: #617083;
-}
-
-.todo-empty .el-icon {
-  width: 42px;
-  height: 42px;
-  border-radius: 50%;
-  color: var(--dashboard-teal);
-  background: #eaf6f3;
-  font-size: 20px;
-}
-
-.todo-empty b,
-.todo-empty span {
-  display: block;
-}
-
-.todo-empty b { font-size: 13px; }
-
-.todo-empty span {
-  margin-top: 5px;
-  color: #8991a0;
-  font-size: 10px;
-}
-
-.quick-grid {
-  margin-top: 20px;
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  border-top: 1px solid var(--line);
-  border-left: 1px solid var(--line);
-}
-
-.quick-grid button {
-  min-height: 78px;
-  padding: 13px;
-  display: grid;
-  grid-template-columns: 31px minmax(0, 1fr) auto;
-  gap: 10px;
-  align-items: center;
-  text-align: left;
-  border: none;
-  border-right: 1px solid var(--line);
-  border-bottom: 1px solid var(--line);
-  color: #1d2638;
-  background: var(--surface-muted);
-}
-
-.quick-grid button:hover { background: #f2f8f7; }
-
-.quick-grid .el-icon {
-  width: 31px;
-  height: 31px;
-  color: var(--dashboard-blue);
-  background: #edf1f8;
-  font-size: 15px;
-}
-
-.quick-grid span {
-  min-width: 0;
-  display: grid;
-  gap: 4px;
-}
-
-.quick-grid b { font-size: 12px; }
-
-.quick-grid small {
-  overflow: hidden;
-  color: #7c8594;
-  font-size: 9px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.quick-grid i {
-  align-self: start;
-  color: #a8aeba;
-  font-size: 10px;
-  font-style: normal;
-}
-
-.readiness-panel {
-  padding-bottom: 0;
-}
-
-.refresh-time {
-  color: #939aa7;
-  font-size: 9px;
-}
-
-.readiness-list {
-  margin-top: 23px;
-  border-top: 1px solid var(--line);
-}
-
-.readiness-list button {
-  width: 100%;
-  min-height: 68px;
-  padding: 14px 0;
-  display: grid;
-  grid-template-columns: 112px minmax(140px, 1fr) 46px 58px minmax(180px, .8fr) 54px;
-  gap: 14px;
-  align-items: center;
-  text-align: left;
-  border: none;
-  border-bottom: 1px solid var(--line);
-  color: #20293a;
-  background: transparent;
-}
-
-.readiness-list button:hover {
-  background: linear-gradient(90deg, transparent, #f7fafb 9%, #f7fafb 91%, transparent);
-}
-
-.readiness-label { font-size: 12px; font-weight: 700; }
-
-.readiness-bar {
-  height: 6px;
-  overflow: hidden;
-  background: #e8edf1;
-}
-
-.readiness-bar i {
-  display: block;
-  height: 100%;
-  background: linear-gradient(90deg, var(--dashboard-blue), var(--dashboard-teal));
-}
-
-.readiness-list strong {
-  text-align: right;
-  font: 700 14px/1 Consolas, monospace;
-}
-
-.readiness-list small {
-  color: #7d8593;
-  font: 500 10px/1 Consolas, monospace;
-}
-
-.readiness-list em {
-  overflow: hidden;
-  color: #6f7888;
-  font-size: 10px;
-  font-style: normal;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.readiness-list button > b {
-  text-align: right;
-  color: var(--dashboard-teal);
-  font-size: 10px;
-}
-
-.scope-summary {
-  margin: 0 -28px;
-  min-height: 59px;
-  padding: 14px 28px;
-  display: flex;
-  align-items: center;
-  gap: 0;
-  color: #778090;
-  background: var(--surface-muted);
-  font-size: 10px;
-}
-
-.scope-summary span {
-  padding: 0 20px;
-  border-right: 1px solid #dfe4ea;
-}
-
-.scope-summary span:first-child { padding-left: 0; }
-.scope-summary span:last-child { border-right: none; }
-
-.scope-summary b {
-  margin-right: 4px;
-  color: #28344b;
-  font: 700 13px/1 Consolas, monospace;
-}
-
 button:focus-visible {
   outline: 2px solid #2d8f85;
   outline-offset: 2px;
@@ -1338,18 +607,6 @@ button:focus-visible {
 
 @media (max-width: 1100px) {
   .greeting-insights { grid-template-columns: 1fr; gap: 12px; }
-  .dashboard-work-grid {
-    grid-template-columns: 1fr;
-  }
-
-  .quick-grid {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
-
-  .readiness-list button {
-    grid-template-columns: 105px minmax(120px, 1fr) 44px 54px minmax(130px, .7fr) 48px;
-    gap: 10px;
-  }
 }
 
 @media (max-width: 760px) {
@@ -1417,47 +674,10 @@ button:focus-visible {
   .overview-metrics button:nth-child(2) { border-right: none; }
   .overview-metrics button:nth-child(-n + 2) { border-bottom: 1px solid #e4e8ee; }
 
-  .todo-panel,
-  .quick-panel,
-  .readiness-panel {
-    padding: 21px 18px;
-  }
-
-  .quick-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .readiness-list button {
-    grid-template-columns: 1fr auto auto;
-    gap: 8px 12px;
-  }
-
-  .readiness-label { grid-column: 1; }
-  .readiness-list strong { grid-column: 2; }
-  .readiness-list small { grid-column: 3; }
-  .readiness-bar { grid-column: 1 / -1; grid-row: 2; }
-  .readiness-list em { grid-column: 1 / 3; grid-row: 3; }
-  .readiness-list button > b { grid-column: 3; grid-row: 3; }
-
-  .scope-summary {
-    margin: 0 -18px;
-    padding: 13px 18px;
-    display: grid;
-    grid-template-columns: repeat(2, 1fr);
-    gap: 9px;
-  }
-
-  .scope-summary span {
-    padding: 0;
-    border-right: none;
-  }
-
-  .refresh-time { display: none; }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .pending-brief,
-  .todo-list button > i,
   .overview-metrics i {
     transition: none;
   }
