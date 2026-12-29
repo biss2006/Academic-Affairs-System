@@ -1,3 +1,4 @@
+using Jiaowu.Api.Modules.StudentStatusChanges.Contracts;
 using System.Text.Json;
 using Jiaowu.Api.Modules.Approvals.Contracts;
 using Jiaowu.Api.Modules.Approvals.Application.Queries;
@@ -1494,6 +1495,28 @@ public sealed class ApprovalsControllerTests
         var progress = Assert.IsType<ApprovalProgressResponse>(Assert.IsType<OkObjectResult>(response.Result).Value);
         Assert.False(progress.HistoryIncomplete);
         Assert.Equal(new[] { "submitted", "cancelled" }, progress.Steps.Select(x => x.Kind));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Student_status_cancel_denies_other_accounts_and_reviewed_applications(bool otherAccount)
+    {
+        await using var fixture = await ApprovalFixture.CreateAsync();
+        var state = otherAccount ? StudentStatusChangeState.Submitted : StudentStatusChangeState.CounselorApproved;
+        var change = new StudentStatusChange { StudentId = fixture.Student.Id, Reason = "撤回权限", State = state };
+        fixture.Db.StudentStatusChanges.Add(change);
+        await fixture.Db.SaveChangesAsync();
+        var actor = otherAccount ? Guid.NewGuid() : fixture.Student.UserId!.Value;
+        var controller = new StudentStatusChangesController(fixture.Db, new StudentDataScope(actor));
+
+        var result = await controller.Cancel(change.Id, CancellationToken.None);
+
+        if (otherAccount) Assert.IsType<NotFoundResult>(result);
+        else Assert.IsType<ConflictObjectResult>(result);
+        fixture.Db.ChangeTracker.Clear();
+        Assert.Equal(state, (await fixture.Db.StudentStatusChanges.FindAsync(change.Id))!.State);
+        Assert.False(await fixture.Db.StudentStatusChangeEvents.AnyAsync(x => x.StudentStatusChangeId == change.Id));
     }
 
     [Fact]
