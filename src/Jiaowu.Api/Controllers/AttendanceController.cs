@@ -1,27 +1,21 @@
 using Jiaowu.Api.Modules.Attendance.Application.Commands;
 using Jiaowu.Api.Modules.Attendance.Application;
-using Jiaowu.Api.Infrastructure.Notifications;
 using System.ComponentModel.DataAnnotations;
-using System.Security.Claims;
-using ClosedXML.Excel;
 using Jiaowu.Api.Contracts;
 using Jiaowu.Api.Domain.Academic;
 using Jiaowu.Api.Domain.Identity;
 using Jiaowu.Api.Infrastructure.Auth;
 using Jiaowu.Api.Infrastructure.Excel;
 using Jiaowu.Api.Infrastructure.Files;
-using Jiaowu.Api.Infrastructure.Grades;
 using Jiaowu.Api.Infrastructure.Persistence;
 using Jiaowu.Api.Infrastructure.Localization;
-using Jiaowu.Api.Infrastructure.Teaching;
 using Jiaowu.Api.Modules.Approvals.Application;
 using Jiaowu.Api.Modules.Approvals.Application.Commands;
 using Jiaowu.Api.Modules.Attendance.Application.Queries;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Localization;
-using Jiaowu.Api.Modules.Grades.Domain;
+using Jiaowu.Api.Modules.Grades.Application.Commands;
 
 namespace Jiaowu.Api.Controllers;
 
@@ -46,6 +40,7 @@ public sealed class AttendanceController(
     private ActionResult SheetResponse(SheetCommandResult result) => result switch
     {
         SheetCommandResult.Created created => Created(string.Empty, created.Value),
+        SheetCommandResult.Imported imported => Ok(new { imported.Updated }),
         SheetCommandResult.Saved => NoContent(),
         SheetCommandResult.Missing => NotFound(),
         SheetCommandResult.Denied => Forbid(),
@@ -116,107 +111,18 @@ public sealed class AttendanceController(
     public async Task<ActionResult> Import(
         Guid id,
         IFormFile file,
-        CancellationToken cancellationToken)
-    {
-        var sheet = await db.AttendanceSheets
-            .Include(x => x.Records)
-            .ThenInclude(x => x.Student)
-            .Include(x => x.TeachingTask)
-            .ThenInclude(x => x!.Teachers)
-            .ThenInclude(x => x.Teacher)
-            .FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
-        if (sheet is null) return NotFound();
-        if (!TaskAccess.CanManageSheet(sheet)) return Forbid();
-        if (sheet.Status != AttendanceSheetStatus.Draft)
-            return ConflictProblem(SharedResourceText.Get("Attendance.Sheet.SubmittedCannotImport"));
-
-        var rows = await ExcelWorkbookHelper.ReadAsync(
-            file,
-            new HashSet<string> { "学号", "考勤状态" },
-            cancellationToken);
-        var studentNumberMap = sheet.Records
-            .ToDictionary(r => r.Student!.StudentNumber, r => r);
-        var statusMap = new Dictionary<string, AttendanceStatus>(StringComparer.OrdinalIgnoreCase)
-        {
-            [SharedResourceText.Get("Attendance.Status.Present")] = AttendanceStatus.Present,
-            [SharedResourceText.Get("Attendance.Status.Absent")] = AttendanceStatus.Absent,
-            [SharedResourceText.Get("Attendance.Status.Late")] = AttendanceStatus.Late,
-            [SharedResourceText.Get("Attendance.Status.Leave")] = AttendanceStatus.Leave,
-            [SharedResourceText.Get("Attendance.Status.Excused")] = AttendanceStatus.Excused
-        };
-
-        var updated = 0;
-        foreach (var row in rows)
-        {
-            var studentNumber = row["学号"];
-            var statusText = row["考勤状态"];
-            if (string.IsNullOrEmpty(studentNumber)) continue;
-            if (!studentNumberMap.TryGetValue(studentNumber, out var record)) continue;
-            if (statusMap.TryGetValue(statusText, out var status))
-            {
-                record.Status = status;
-                updated++;
-            }
-        }
-        await db.SaveChangesAsync(cancellationToken);
-        return Ok(new { Updated = updated });
-    }
+        CancellationToken cancellationToken) =>
+        SheetResponse(await new AttendanceImportCommand(db, TaskAccess).Import(id,
+            ct => ExcelWorkbookHelper.ReadAsync(file, new HashSet<string> { "学号", "考勤状态" }, ct),
+            cancellationToken));
 
     [HttpGet("sheets/{id:guid}/export.xlsx")]
     [Authorize(Roles = AttendanceRoles)]
     [ProducesResponseType<FileContentResult>(StatusCodes.Status200OK, ExcelWorkbookHelper.ContentType)]
     public async Task<ActionResult> Export(Guid id, CancellationToken cancellationToken)
     {
-        var scope = currentUserDataScope.Current;
-        var counselorOnly = scope.Scope == DataScope.Class &&
-                            scope.IsInRole(SystemRoles.Counselor);
-        var sheetData = await db.AttendanceSheets.AsNoTracking()
-            .Where(x => x.Id == id)
-            .Select(x => new
-            {
-                x.TeachingTaskId,
-                x.Name,
-                x.AttendanceDate,
-                TaskNumber = x.TeachingTask!.TaskNumber,
-                CourseName = x.TeachingTask.Course!.Name,
-                Records = x.Records
-                    .Where(r => !counselorOnly ||
-                        r.Student!.AdministrativeClass!.CounselorUserId == scope.UserId)
-                    .OrderBy(r => r.Student!.StudentNumber)
-                    .Select(r => new
-                    {
-                        r.Student!.StudentNumber,
-                        r.Student.Name,
-                        ClassName = r.Student.AdministrativeClass!.Name,
-                        r.Status,
-                        r.Notes
-                    })
-                    .ToList()
-            })
-            .FirstOrDefaultAsync(cancellationToken);
-        if (sheetData is null) return NotFound();
-        if (!await AccessibleTasks().AsNoTracking()
-                .AnyAsync(x => x.Id == sheetData.TeachingTaskId, cancellationToken))
-            return NotFound();
-
-        var statusLabels = new Dictionary<AttendanceStatus, string>
-        {
-            [AttendanceStatus.Present] = SharedResourceText.Get("Attendance.Status.Present"),
-            [AttendanceStatus.Absent] = SharedResourceText.Get("Attendance.Status.Absent"),
-            [AttendanceStatus.Late] = SharedResourceText.Get("Attendance.Status.Late"),
-            [AttendanceStatus.Leave] = SharedResourceText.Get("Attendance.Status.Leave"),
-            [AttendanceStatus.Excused] = SharedResourceText.Get("Attendance.Status.Excused")
-        };
-        var bytes = ExcelWorkbookHelper.Create(
-            SharedResourceText.Get("Exports.FileNames.AttendanceSheet"),
-            TabularExport.LocalizeHeaders("StudentNumber", "Name", "Class", "AttendanceStatus", "Notes"),
-            sheetData.Records.Select(r => new List<object?>
-            {
-                r.StudentNumber, r.Name, r.ClassName,
-                statusLabels.GetValueOrDefault(r.Status, SharedResourceText.Get("Attendance.Status.Present")), r.Notes
-            }).ToList<IReadOnlyList<object?>>(), validateTemplate: true);
-        return File(bytes, ExcelWorkbookHelper.ContentType,
-            DownloadFileName.Export(SharedResourceText.Get("Exports.FileNames.AttendanceSheet"), ".xlsx", sheetData.TaskNumber, sheetData.AttendanceDate.ToString("yyyyMMdd")));
+        var result = await new AttendanceExportQuery(db, currentUserDataScope).Export(id, cancellationToken);
+        return result is { } file ? File(file.Bytes, ExcelWorkbookHelper.ContentType, file.Name) : NotFound();
     }
 
     [HttpGet("tasks/{teachingTaskId:guid}/statistics")]
@@ -225,7 +131,7 @@ public sealed class AttendanceController(
         Guid teachingTaskId,
         CancellationToken cancellationToken)
     {
-        var statistics = await LoadTaskStatisticsAsync(
+        var statistics = await new AttendanceStatisticsQuery(db, currentUserDataScope).LoadTaskStatisticsAsync(
             teachingTaskId,
             cancellationToken);
         return statistics is null ? NotFound() : Ok(statistics);
@@ -238,12 +144,12 @@ public sealed class AttendanceController(
         Guid teachingTaskId,
         CancellationToken cancellationToken)
     {
-        var statistics = await LoadTaskStatisticsAsync(
+        var statistics = await new AttendanceStatisticsQuery(db, currentUserDataScope).LoadTaskStatisticsAsync(
             teachingTaskId,
             cancellationToken);
         if (statistics is null) return NotFound();
 
-        var bytes = CreateStatisticsWorkbook(statistics);
+        var bytes = AttendanceStatisticsWorkbook.CreateStatisticsWorkbook(statistics);
         return File(
             bytes,
             ExcelWorkbookHelper.ContentType,
@@ -322,62 +228,9 @@ public sealed class AttendanceController(
     [ApprovalWindow("AttendanceAppeal")]
     public async Task<ActionResult> SubmitAppeal(
         AttendanceAppealRequest request,
-        CancellationToken cancellationToken)
-    {
-        var userId = currentUserDataScope.Current.UserId;
-        var studentId = await db.Students
-            .Where(s => s.UserId == userId)
-            .Select(s => (Guid?)s.Id)
-            .FirstOrDefaultAsync(cancellationToken);
-        if (!studentId.HasValue)
-            return ConflictProblem(SharedResourceText.Get("Attendance.StudentProfile.NotLinked"));
-
-        var record = await db.AttendanceRecords
-            .Include(r => r.AttendanceSheet)
-            .ThenInclude(s => s!.TeachingTask)
-            .FirstOrDefaultAsync(r =>
-                r.AttendanceSheetId == request.AttendanceSheetId &&
-                r.StudentId == studentId.Value,
-                cancellationToken);
-        if (record is null) return NotFound();
-        if (!IsTaskOperable(record.AttendanceSheet!.TeachingTask!))
-            return ConflictProblem(SharedResourceText.Get("Attendance.Appeal.TaskArchived"));
-        if (record.AppealStatus == AttendanceAppealStatus.Pending)
-            return ConflictProblem(SharedResourceText.Get("Attendance.Appeal.AlreadyPending"));
-        if (record.AppealStatus == AttendanceAppealStatus.Approved)
-            return ConflictProblem(SharedResourceText.Get("Attendance.Appeal.AlreadyApproved"));
-
-        record.AppealStatus = AttendanceAppealStatus.Pending;
-        record.AppealReason = request.Reason.Trim();
-        record.AppealSubmittedAt = DateTime.UtcNow;
-        record.AppealReviewComment = null;
-        record.AppealReviewedAt = null;
-        record.AppealReviewedByUserId = null;
-        await db.SaveChangesAsync(cancellationToken);
-
-        // Notify the course teacher
-        var teacherUserIds = await db.TeachingTaskTeachers
-            .Where(x => x.TeachingTaskId == record.AttendanceSheet!.TeachingTaskId)
-            .Select(x => x.Teacher!.UserId)
-            .Where(id => id != null)
-            .Select(id => id!.Value)
-            .ToListAsync(cancellationToken);
-        if (teacherUserIds.Count > 0)
-        {
-            var studentName = await db.Students
-                .Where(s => s.Id == studentId.Value)
-                .Select(s => s.Name)
-                .FirstOrDefaultAsync(cancellationToken);
-            var courseName = record.AttendanceSheet!.TeachingTask?.Course?.Name ?? "";
-            await NotificationService.SendToUserIdsAsync(db, teacherUserIds,
-                NotificationText.Resource("Notifications.Templates.Attendance.AppealPending"),
-                NotificationText.Resource("Notifications.Templates.Attendance.AppealPendingDetail", studentName, courseName),
-                $"/approvals?tab=pending&type=AttendanceAppeal&id={record.StudentId}&secondaryId={record.AttendanceSheetId}", cancellationToken,
-                NotificationCategory.Attendance);
-        }
-
-        return NoContent();
-    }
+        CancellationToken cancellationToken) =>
+        SheetResponse(await new SubmitAttendanceAppeal(db, TaskAccess)
+            .Submit(request.AttendanceSheetId, request.Reason, cancellationToken));
 
     // ═══════════════ Counselor endpoints ═══════════════
 
@@ -392,6 +245,8 @@ public sealed class AttendanceController(
 
     private ActionResult RecordResponse(AttendanceRecordResult result) => result switch
     {
+        AttendanceRecordResult.Missing => NotFound(),
+        AttendanceRecordResult.Denied => Forbid(),
         AttendanceRecordResult.Records records => Ok(records.Items),
         AttendanceRecordResult.Conflict conflict => ConflictProblem(SharedResourceText.Get(conflict.ResourceKey)),
         _ => throw new InvalidOperationException()
@@ -419,428 +274,14 @@ public sealed class AttendanceController(
 
     [HttpGet("tasks/{taskId:guid}/exam-eligibility")]
     [Authorize(Roles = AttendanceRoles)]
-    public async Task<ActionResult> GetExamEligibility(Guid taskId, CancellationToken ct)
-    {
-        var task = await AccessibleTasks().AsNoTracking().Where(x => x.Id == taskId)
-            .Select(x => new { x.Id, x.Course!.TotalHours }).FirstOrDefaultAsync(ct);
-        if (task is null) return NotFound();
-        if (!await TaskAccess.CanManageTaskAsync(taskId, ct)) return Forbid();
-        var roster = await TeachingTaskRosterQuery.LoadForTasksAsync(db, [taskId], ct);
-        var records = await db.AttendanceRecords.AsNoTracking()
-            .Where(x => x.AttendanceSheet!.TeachingTaskId == taskId && x.AttendanceSheet.Status == AttendanceSheetStatus.Submitted)
-            .Select(x => new { x.StudentId, x.Status, x.AttendanceSheet!.PeriodCount }).ToListAsync(ct);
-        var totals = records.GroupBy(x => x.StudentId).ToDictionary(group => group.Key, group => new
-        {
-            Absent = group.Where(x => x.Status == AttendanceStatus.Absent).Sum(x => x.PeriodCount),
-            Leave = group.Where(x => x.Status == AttendanceStatus.Leave).Sum(x => x.PeriodCount)
-        });
-        var decisions = await db.ExamEligibilityDecisions.AsNoTracking().Where(x => x.TeachingTaskId == taskId)
-            .ToDictionaryAsync(x => x.StudentId, ct);
-        return Ok(roster.Select(student => {
-            totals.TryGetValue(student.StudentId, out var total);
-            var absent = total?.Absent ?? 0;
-            var leave = total?.Leave ?? 0;
-            decisions.TryGetValue(student.StudentId, out var decision);
-            return new { student.StudentId, student.StudentNumber, student.Name, student.ClassName, AbsentPeriods = absent,
-                LeavePeriods = leave, TotalHours = task.TotalHours, EligibleForReview = absent > 3 || (task.TotalHours > 0 && leave * 3 > task.TotalHours * 2),
-                Cancelled = (bool?)decision?.Cancelled, decision?.Comment, decision?.ReviewedAt };
-        }));
-    }
+    public async Task<ActionResult> GetExamEligibility(Guid taskId, CancellationToken ct) =>
+        RecordResponse(await new ExamEligibilityQuery(db, currentUserDataScope, TaskAccess).Get(taskId, ct));
 
     [HttpPut("tasks/{taskId:guid}/exam-eligibility/{studentId:guid}")]
     [Authorize(Roles = AttendanceRoles)]
-    public async Task<ActionResult> ReviewExamEligibility(Guid taskId, Guid studentId, ExamEligibilityReviewRequest request, CancellationToken ct)
-    {
-        var task = await AccessibleTasks().AsNoTracking().Where(x => x.Id == taskId)
-            .Select(x => new { x.Id, x.Course!.TotalHours }).FirstOrDefaultAsync(ct);
-        if (task is null) return NotFound();
-        if (!await TaskAccess.CanManageTaskAsync(taskId, ct)) return Forbid();
-        if (!await TeachingTaskRosterQuery.ForTask(db, taskId).AnyAsync(x => x.Id == studentId, ct)) return NotFound();
-        var records = await db.AttendanceRecords.AsNoTracking().Where(x => x.StudentId == studentId &&
-            x.AttendanceSheet!.TeachingTaskId == taskId && x.AttendanceSheet.Status == AttendanceSheetStatus.Submitted)
-            .Select(x => new { x.Status, x.AttendanceSheet!.PeriodCount }).ToListAsync(ct);
-        var absent = records.Where(x => x.Status == AttendanceStatus.Absent).Sum(x => x.PeriodCount);
-        var leave = records.Where(x => x.Status == AttendanceStatus.Leave).Sum(x => x.PeriodCount);
-        if (request.Cancelled && !(absent > 3 || (task.TotalHours > 0 && leave * 3 > task.TotalHours * 2)))
-            return ConflictProblem(SharedResourceText.Get("Attendance.Messages.DisqualificationCriteriaNotMet"));
-        if (request.Cancelled && await db.MakeupExamEnrollments.AnyAsync(x => x.StudentId == studentId && x.MakeupExamSession!.TeachingTaskId == taskId && x.MakeupExamSession.MakeupExamPlan!.Status != MakeupExamPlanStatus.Archived, ct))
-            return ConflictProblem(SharedResourceText.Get("Attendance.Messages.MakeupExamAlreadyScheduled"));
-        if (request.Cancelled && await db.GradeRecords.AnyAsync(x => x.StudentId == studentId &&
-            x.GradeSheet!.TeachingTaskId == taskId && (x.PublishedAt != null || x.GradeSheet.Status != GradeSheetStatus.Draft && x.GradeSheet.Status != GradeSheetStatus.Returned || x.ScoreSubmissions.Any()), ct))
-            return ConflictProblem(SharedResourceText.Get("Attendance.Messages.SubmittedGradeBlocksDisqualification"));
-        var decision = await db.ExamEligibilityDecisions.FindAsync([taskId, studentId], ct);
-        if (decision is null) { decision = new ExamEligibilityDecision { TeachingTaskId = taskId, StudentId = studentId }; db.ExamEligibilityDecisions.Add(decision); }
-        var grade = await db.GradeRecords.Include(x => x.ItemScores).Include(x => x.GradeSheet).ThenInclude(x => x!.Items)
-            .FirstOrDefaultAsync(x => x.StudentId == studentId && x.GradeSheet!.TeachingTaskId == taskId, ct);
-        if (grade is not null)
-        {
-            if (grade.GradeSheet!.Status is not (GradeSheetStatus.Draft or GradeSheetStatus.Returned) ||
-                await db.Set<GradeScoreSubmission>().AnyAsync(x => x.GradeRecordId == grade.Id, ct))
-                return ConflictProblem(SharedResourceText.Get("Attendance.Messages.SubmittedGradeBlocksEligibilityChange"));
-            if (request.Cancelled)
-            {
-                if (grade.ExamStatus != GradeExamStatus.Disqualified)
-                {
-                    decision.PreviousExamStatus = grade.ExamStatus;
-                    decision.PreviousGradeResult = grade.Result;
-                }
-                grade.ExamStatus = GradeExamStatus.Disqualified;
-                grade.TotalScore = null; grade.GradePoint = null; grade.IsPassed = null; grade.Result = null;
-            }
-            else if (grade.ExamStatus == GradeExamStatus.Disqualified)
-            {
-                var previous = decision.PreviousExamStatus;
-                if (previous is null)
-                {
-                    var exemption = await db.CourseExemptions.AsNoTracking().Where(x => x.StudentId == studentId && x.TeachingTaskId == taskId && x.Status == ApprovalStatus.Approved).OrderByDescending(x => x.ReviewedAt).Select(x => x.ReviewedAt).FirstOrDefaultAsync(ct);
-                    var deferred = await db.DeferredExams.AsNoTracking().Where(x => x.StudentId == studentId && x.TeachingTaskId == taskId && x.Status == ApprovalStatus.Approved).OrderByDescending(x => x.ReviewedAt).Select(x => x.ReviewedAt).FirstOrDefaultAsync(ct);
-                    previous = exemption.HasValue && (!deferred.HasValue || exemption >= deferred) ? GradeExamStatus.Exempt : deferred.HasValue ? GradeExamStatus.Deferred : GradeExamStatus.Normal;
-                }
-                grade.ExamStatus = previous.Value;
-                grade.Result = decision.PreviousGradeResult;
-                grade.TotalScore = GradeCalculator.CalculateTotal(grade.RegularScore, grade.FinalScore, grade.ItemScores.ToList(), grade.GradeSheet.RegularWeight, grade.GradeSheet.FinalWeight, grade.GradeSheet.Items.ToList(), grade.ExamStatus);
-                grade.IsPassed = GradeCalculator.CalculatePassed(grade.GradeSheet.EvaluationMethod, grade.TotalScore, grade.Result);
-                grade.GradePoint = GradeCalculator.CalculateGradePoint(grade.GradeSheet.EvaluationMethod, grade.TotalScore, grade.Result);
-            }
-        }
-        decision.Cancelled = request.Cancelled;
-        decision.Comment = Normalize(request.Comment);
-        decision.ReviewedByUserId = currentUserDataScope.Current.UserId;
-        decision.ReviewedAt = DateTime.UtcNow;
-        await db.SaveChangesAsync(ct);
-        return NoContent();
-    }
-
-    private IQueryable<TeachingTask> AccessibleTasks() =>
-        AcademicDataScopeQueries.ForGradesAndAttendance(db, currentUserDataScope.Current);
-
-    private static bool IsTaskOperable(TeachingTask task) =>
-        task.Status == TeachingTaskStatus.Published;
-
-    private async Task<AttendanceCourseStatistics?> LoadTaskStatisticsAsync(
-        Guid teachingTaskId,
-        CancellationToken cancellationToken)
-    {
-        var course = await AccessibleTasks().AsNoTracking()
-            .Where(x => x.Id == teachingTaskId)
-            .Select(x => new AttendanceStatisticsCourse(
-                x.Id,
-                x.TaskNumber,
-                x.Name,
-                x.Course!.Code,
-                x.Course.Name,
-                x.AcademicTerm!.Name))
-            .FirstOrDefaultAsync(cancellationToken);
-        if (course is null) return null;
-
-        var scope = currentUserDataScope.Current;
-        var counselorOnly = scope.Scope == DataScope.Class &&
-                            scope.IsInRole(SystemRoles.Counselor);
-        var roster = TeachingTaskRosterQuery.ForTask(db, teachingTaskId).AsNoTracking();
-        if (counselorOnly)
-            roster = roster.Where(x =>
-                x.AdministrativeClass!.CounselorUserId == scope.UserId);
-        var enrolledStudents = await roster
-            .Select(x => new AttendanceStatisticsStudentIdentity(
-                x.Id,
-                x.StudentNumber,
-                x.Name,
-                x.AdministrativeClass!.Name))
-            .ToListAsync(cancellationToken);
-
-        var submittedSheets = await db.AttendanceSheets.AsNoTracking()
-            .Where(x =>
-                x.TeachingTaskId == teachingTaskId &&
-                x.Status == AttendanceSheetStatus.Submitted)
-            .OrderBy(x => x.AttendanceDate)
-            .ThenBy(x => x.Name)
-            .Select(x => new AttendanceStatisticsSheet(
-                x.Id,
-                x.Name,
-                x.AttendanceDate))
-            .ToListAsync(cancellationToken);
-
-        var records = await db.AttendanceRecords.AsNoTracking()
-            .Where(x =>
-                x.AttendanceSheet!.TeachingTaskId == teachingTaskId &&
-                x.AttendanceSheet.Status == AttendanceSheetStatus.Submitted &&
-                (!counselorOnly ||
-                 x.Student!.AdministrativeClass!.CounselorUserId == scope.UserId))
-            .Select(x => new AttendanceStatisticsRecord(
-                x.AttendanceSheetId,
-                x.StudentId,
-                x.Student!.StudentNumber,
-                x.Student.Name,
-                x.Student.AdministrativeClass!.Name,
-                x.Status))
-            .ToListAsync(cancellationToken);
-
-        var identities = enrolledStudents
-            .Concat(records.Select(x => new AttendanceStatisticsStudentIdentity(
-                x.StudentId,
-                x.StudentNumber,
-                x.StudentName,
-                x.ClassName)))
-            .GroupBy(x => x.StudentId)
-            .Select(x => x.First())
-            .ToList();
-
-        var recordsByStudent = records
-            .GroupBy(x => x.StudentId)
-            .ToDictionary(x => x.Key, x => x.ToList());
-        var students = identities.Select(identity =>
-        {
-            var studentRecords = recordsByStudent.GetValueOrDefault(identity.StudentId) ?? [];
-            var present = studentRecords.Count(x => x.Status == AttendanceStatus.Present);
-            var absent = studentRecords.Count(x => x.Status == AttendanceStatus.Absent);
-            var late = studentRecords.Count(x => x.Status == AttendanceStatus.Late);
-            var leave = studentRecords.Count(x => x.Status == AttendanceStatus.Leave);
-            var excused = studentRecords.Count(x => x.Status == AttendanceStatus.Excused);
-            var required = studentRecords.Count - excused;
-            return new AttendanceStudentStatistics(
-                identity.StudentId,
-                identity.StudentNumber,
-                identity.StudentName,
-                identity.ClassName,
-                studentRecords.Count,
-                required,
-                present,
-                absent,
-                late,
-                leave,
-                excused,
-                CalculateAttendanceRate(present, late, required));
-        })
-        .OrderBy(x => x.AttendanceRate ?? decimal.MaxValue)
-        .ThenBy(x => x.StudentNumber)
-        .ToList();
-
-        var recordsBySheet = records
-            .GroupBy(x => x.AttendanceSheetId)
-            .ToDictionary(x => x.Key, x => x.ToList());
-        var sessions = submittedSheets.Select(sheet =>
-        {
-            var sheetRecords = recordsBySheet.GetValueOrDefault(sheet.Id) ?? [];
-            var present = sheetRecords.Count(x => x.Status == AttendanceStatus.Present);
-            var absent = sheetRecords.Count(x => x.Status == AttendanceStatus.Absent);
-            var late = sheetRecords.Count(x => x.Status == AttendanceStatus.Late);
-            var leave = sheetRecords.Count(x => x.Status == AttendanceStatus.Leave);
-            var excused = sheetRecords.Count(x => x.Status == AttendanceStatus.Excused);
-            var required = sheetRecords.Count - excused;
-            return new AttendanceSessionStatistics(
-                sheet.Id,
-                sheet.Name,
-                sheet.AttendanceDate,
-                sheetRecords.Count,
-                required,
-                present,
-                absent,
-                late,
-                leave,
-                excused,
-                CalculateAttendanceRate(present, late, required));
-        }).ToList();
-
-        var totalPresent = records.Count(x => x.Status == AttendanceStatus.Present);
-        var totalAbsent = records.Count(x => x.Status == AttendanceStatus.Absent);
-        var totalLate = records.Count(x => x.Status == AttendanceStatus.Late);
-        var totalLeave = records.Count(x => x.Status == AttendanceStatus.Leave);
-        var totalExcused = records.Count(x => x.Status == AttendanceStatus.Excused);
-        var totalRequired = records.Count - totalExcused;
-        var summary = new AttendanceStatisticsSummary(
-            students.Count,
-            sessions.Count,
-            records.Count,
-            totalRequired,
-            CalculateAttendanceRate(totalPresent, totalLate, totalRequired),
-            students.Count(x =>
-                x.RequiredCount > 0 &&
-                x.PresentCount == x.RequiredCount),
-            students.Count(x => x.AbsentCount > 0 || x.LateCount > 0));
-        var distribution = new[]
-        {
-            new AttendanceStatusStatistics(
-                AttendanceStatus.Present,
-                SharedResourceText.Get("Attendance.Status.Present"),
-                totalPresent),
-            new AttendanceStatusStatistics(
-                AttendanceStatus.Absent,
-                SharedResourceText.Get("Attendance.Status.Absent"),
-                totalAbsent),
-            new AttendanceStatusStatistics(
-                AttendanceStatus.Late,
-                SharedResourceText.Get("Attendance.Status.Late"),
-                totalLate),
-            new AttendanceStatusStatistics(
-                AttendanceStatus.Leave,
-                SharedResourceText.Get("Attendance.Status.Leave"),
-                totalLeave),
-            new AttendanceStatusStatistics(
-                AttendanceStatus.Excused,
-                SharedResourceText.Get("Attendance.Status.Excused"),
-                totalExcused)
-        };
-
-        return new AttendanceCourseStatistics(
-            course,
-            summary,
-            distribution,
-            sessions,
-            students);
-    }
-
-    private static decimal? CalculateAttendanceRate(
-        int present,
-        int late,
-        int required)
-    {
-        if (required <= 0) return null;
-        return Math.Round(
-            (present + late) * 100m / required,
-            1,
-            MidpointRounding.AwayFromZero);
-    }
-
-    private static byte[] CreateStatisticsWorkbook(
-        AttendanceCourseStatistics statistics)
-    {
-        using var workbook = new XLWorkbook();
-        var overview = workbook.Worksheets.Add(SharedResourceText.Get("Exports.AttendanceStatistics.OverviewSheet"));
-        overview.Cell("A1").Value = SharedResourceText.Get("Exports.FileNames.CourseAttendanceStatistics");
-        overview.Cell("A1").Style.Font.Bold = true;
-        overview.Cell("A1").Style.Font.FontSize = 16;
-        overview.Cell("A1").Style.Font.FontColor = XLColor.FromHtml("#1F3A6D");
-        var overviewRows = new (string Label, object? Value)[]
-        {
-            (SharedResourceText.Get("Exports.Columns.Course"), $"{statistics.Course.CourseCode} {statistics.Course.CourseName}"),
-            (SharedResourceText.Get("Exports.AttendanceStatistics.TeachingTask"), statistics.Course.TaskNumber),
-            (SharedResourceText.Get("Exports.Columns.Term"), statistics.Course.TermName),
-            (SharedResourceText.Get("Exports.AttendanceStatistics.StudentCount"), statistics.Summary.StudentCount),
-            (SharedResourceText.Get("Exports.AttendanceStatistics.SubmittedSessions"), statistics.Summary.SubmittedSheetCount),
-            (SharedResourceText.Get("Exports.AttendanceStatistics.RecordCount"), statistics.Summary.RecordCount),
-            (SharedResourceText.Get("Exports.AttendanceStatistics.OverallRate"), statistics.Summary.OverallAttendanceRate),
-            (SharedResourceText.Get("Exports.AttendanceStatistics.PerfectCount"), statistics.Summary.PerfectAttendanceCount),
-            (SharedResourceText.Get("Exports.AttendanceStatistics.AbnormalCount"), statistics.Summary.AbnormalStudentCount),
-            (SharedResourceText.Get("Exports.AttendanceStatistics.Method"), SharedResourceText.Get("Exports.AttendanceStatistics.MethodText"))
-        };
-        for (var index = 0; index < overviewRows.Length; index++)
-        {
-            var row = index + 3;
-            overview.Cell(row, 1).Value = overviewRows[index].Label;
-            overview.Cell(row, 1).Style.Font.Bold = true;
-            if (overviewRows[index].Value is decimal rate)
-            {
-                overview.Cell(row, 2).Value = rate / 100m;
-                overview.Cell(row, 2).Style.NumberFormat.Format = "0.0%";
-            }
-            else
-            {
-                overview.Cell(row, 2).Value =
-                    overviewRows[index].Value?.ToString() ?? SharedResourceText.Get("Exports.AttendanceStatistics.Unavailable");
-            }
-        }
-        overview.Column(1).Width = 22;
-        overview.Column(2).Width = 58;
-        overview.Style.Alignment.Vertical = XLAlignmentVerticalValues.Center;
-
-        var studentSheet = workbook.Worksheets.Add(SharedResourceText.Get("Exports.AttendanceStatistics.StudentSheet"));
-        var studentHeaders = new[]
-        {
-            SharedResourceText.Get("Exports.Columns.StudentNumber"), SharedResourceText.Get("Exports.Columns.Name"), SharedResourceText.Get("Exports.Columns.AdministrativeClass"), SharedResourceText.Get("Exports.AttendanceStatistics.CountedSessions"), SharedResourceText.Get("Exports.AttendanceStatistics.ExpectedSessions"),
-            SharedResourceText.Get("Attendance.Status.Present"), SharedResourceText.Get("Attendance.Status.Absent"), SharedResourceText.Get("Attendance.Status.Late"), SharedResourceText.Get("Attendance.Status.Leave"), SharedResourceText.Get("Attendance.Status.Excused"), SharedResourceText.Get("Exports.AttendanceStatistics.AttendanceRate")
-        };
-        WriteHeader(studentSheet, studentHeaders);
-        for (var index = 0; index < statistics.Students.Count; index++)
-        {
-            var student = statistics.Students[index];
-            var row = index + 2;
-            studentSheet.Cell(row, 1).Value = student.StudentNumber;
-            studentSheet.Cell(row, 2).Value = student.StudentName;
-            studentSheet.Cell(row, 3).Value = student.ClassName;
-            studentSheet.Cell(row, 4).Value = student.TotalCount;
-            studentSheet.Cell(row, 5).Value = student.RequiredCount;
-            studentSheet.Cell(row, 6).Value = student.PresentCount;
-            studentSheet.Cell(row, 7).Value = student.AbsentCount;
-            studentSheet.Cell(row, 8).Value = student.LateCount;
-            studentSheet.Cell(row, 9).Value = student.LeaveCount;
-            studentSheet.Cell(row, 10).Value = student.ExcusedCount;
-            if (student.AttendanceRate.HasValue)
-            {
-                studentSheet.Cell(row, 11).Value =
-                    student.AttendanceRate.Value / 100m;
-                studentSheet.Cell(row, 11).Style.NumberFormat.Format = "0.0%";
-            }
-            else
-            {
-                studentSheet.Cell(row, 11).Value = SharedResourceText.Get("Exports.AttendanceStatistics.Unavailable");
-            }
-        }
-        FinishDataSheet(studentSheet, studentHeaders.Length);
-
-        var sessionSheet = workbook.Worksheets.Add(SharedResourceText.Get("Exports.AttendanceStatistics.SessionSheet"));
-        var sessionHeaders = new[]
-        {
-            SharedResourceText.Get("Exports.Columns.Date"), SharedResourceText.Get("Exports.AttendanceStatistics.SessionName"), SharedResourceText.Get("Exports.AttendanceStatistics.SessionRecords"), SharedResourceText.Get("Exports.AttendanceStatistics.ExpectedStudents"),
-            SharedResourceText.Get("Attendance.Status.Present"), SharedResourceText.Get("Attendance.Status.Absent"), SharedResourceText.Get("Attendance.Status.Late"), SharedResourceText.Get("Attendance.Status.Leave"), SharedResourceText.Get("Attendance.Status.Excused"), SharedResourceText.Get("Exports.AttendanceStatistics.AttendanceRate")
-        };
-        WriteHeader(sessionSheet, sessionHeaders);
-        for (var index = 0; index < statistics.Sessions.Count; index++)
-        {
-            var session = statistics.Sessions[index];
-            var row = index + 2;
-            sessionSheet.Cell(row, 1).Value = session.AttendanceDate;
-            sessionSheet.Cell(row, 1).Style.DateFormat.Format = "yyyy-mm-dd";
-            sessionSheet.Cell(row, 2).Value = session.Name;
-            sessionSheet.Cell(row, 3).Value = session.TotalCount;
-            sessionSheet.Cell(row, 4).Value = session.RequiredCount;
-            sessionSheet.Cell(row, 5).Value = session.PresentCount;
-            sessionSheet.Cell(row, 6).Value = session.AbsentCount;
-            sessionSheet.Cell(row, 7).Value = session.LateCount;
-            sessionSheet.Cell(row, 8).Value = session.LeaveCount;
-            sessionSheet.Cell(row, 9).Value = session.ExcusedCount;
-            if (session.AttendanceRate.HasValue)
-            {
-                sessionSheet.Cell(row, 10).Value =
-                    session.AttendanceRate.Value / 100m;
-                sessionSheet.Cell(row, 10).Style.NumberFormat.Format = "0.0%";
-            }
-            else
-            {
-                sessionSheet.Cell(row, 10).Value = SharedResourceText.Get("Exports.AttendanceStatistics.Unavailable");
-            }
-        }
-        FinishDataSheet(sessionSheet, sessionHeaders.Length);
-
-        using var stream = new MemoryStream();
-        workbook.SaveAs(stream);
-        return stream.ToArray();
-    }
-
-    private static void WriteHeader(
-        IXLWorksheet sheet,
-        IReadOnlyList<string> headers)
-    {
-        for (var index = 0; index < headers.Count; index++)
-        {
-            var cell = sheet.Cell(1, index + 1);
-            cell.Value = headers[index];
-            cell.Style.Font.Bold = true;
-            cell.Style.Font.FontColor = XLColor.White;
-            cell.Style.Fill.BackgroundColor = XLColor.FromHtml("#1F3A6D");
-            cell.Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
-        }
-    }
-
-    private static void FinishDataSheet(IXLWorksheet sheet, int columnCount)
-    {
-        sheet.SheetView.FreezeRows(1);
-        sheet.RangeUsed()?.SetAutoFilter();
-        sheet.Columns(1, columnCount).AdjustToContents(10, 28);
-        sheet.Style.Alignment.Vertical = XLAlignmentVerticalValues.Center;
-    }
-
-    private static string? Normalize(string? value) =>
-        string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+    public async Task<ActionResult> ReviewExamEligibility(Guid taskId, Guid studentId, ExamEligibilityReviewRequest request, CancellationToken ct) =>
+        SheetResponse(await new ExamEligibilityCommand(db, currentUserDataScope, TaskAccess, new EligibilityGradeChange(db))
+            .Review(taskId, studentId, request.Cancelled, request.Comment, ct));
 
     private ActionResult ConflictProblem(string detail) =>
         Conflict(new ProblemDetails
@@ -891,78 +332,3 @@ public sealed record AttendanceCheckInRequest(
     [Range(0, 5000)] double? AccuracyMeters,
     [MaxLength(128)] string? DeviceId = null,
     [MaxLength(32)] string? DevicePlatform = null);
-
-public sealed record AttendanceCourseStatistics(
-    AttendanceStatisticsCourse Course,
-    AttendanceStatisticsSummary Summary,
-    IReadOnlyList<AttendanceStatusStatistics> StatusDistribution,
-    IReadOnlyList<AttendanceSessionStatistics> Sessions,
-    IReadOnlyList<AttendanceStudentStatistics> Students);
-
-public sealed record AttendanceStatisticsCourse(
-    Guid Id,
-    string TaskNumber,
-    string TaskName,
-    string CourseCode,
-    string CourseName,
-    string TermName);
-
-public sealed record AttendanceStatisticsSummary(
-    int StudentCount,
-    int SubmittedSheetCount,
-    int RecordCount,
-    int RequiredCount,
-    decimal? OverallAttendanceRate,
-    int PerfectAttendanceCount,
-    int AbnormalStudentCount);
-
-public sealed record AttendanceStatusStatistics(
-    AttendanceStatus Status,
-    string Label,
-    int Count);
-
-public sealed record AttendanceSessionStatistics(
-    Guid Id,
-    string Name,
-    DateTime AttendanceDate,
-    int TotalCount,
-    int RequiredCount,
-    int PresentCount,
-    int AbsentCount,
-    int LateCount,
-    int LeaveCount,
-    int ExcusedCount,
-    decimal? AttendanceRate);
-
-public sealed record AttendanceStudentStatistics(
-    Guid StudentId,
-    string StudentNumber,
-    string StudentName,
-    string ClassName,
-    int TotalCount,
-    int RequiredCount,
-    int PresentCount,
-    int AbsentCount,
-    int LateCount,
-    int LeaveCount,
-    int ExcusedCount,
-    decimal? AttendanceRate);
-
-internal sealed record AttendanceStatisticsStudentIdentity(
-    Guid StudentId,
-    string StudentNumber,
-    string StudentName,
-    string ClassName);
-
-internal sealed record AttendanceStatisticsSheet(
-    Guid Id,
-    string Name,
-    DateTime AttendanceDate);
-
-internal sealed record AttendanceStatisticsRecord(
-    Guid AttendanceSheetId,
-    Guid StudentId,
-    string StudentNumber,
-    string StudentName,
-    string ClassName,
-    AttendanceStatus Status);

@@ -1,3 +1,4 @@
+using Jiaowu.Api.Modules.Attendance.Contracts;
 using ClosedXML.Excel;
 using Jiaowu.Api.Controllers;
 using Jiaowu.Api.Domain.Academic;
