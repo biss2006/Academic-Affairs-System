@@ -1,9 +1,10 @@
 <script setup lang="ts">
+import { wait } from "../wait";
 import CustomExportDialog from "../../../components/CustomExportDialog.vue";
 import { useRoute, useRouter } from "vue-router";
 import { getDisplayLocale } from "../../../i18n";
 import { useI18n } from "vue-i18n";
-const { t, locale } = useI18n();
+const { t } = useI18n();
 import {
   computed,
   onMounted,
@@ -17,7 +18,6 @@ import {
   Download,
   HomeFilled,
   Plus,
-  Search,
   Upload,
 } from "@element-plus/icons-vue";
 import { ElMessage, ElMessageBox } from "element-plus";
@@ -28,18 +28,15 @@ import VacantBedPicker from "../../../components/VacantBedPicker.vue";
 import HousingDialogs from "../components/HousingDialogs.vue";
 import type { Building } from "../types/housing";
 import { enumCode } from "../enumCode";
+import { localDateValue } from "../localDateValue";
+import HousingAllocationPanel from "../components/HousingAllocationPanel.vue";
+import HygieneScoresPanel from "../components/HygieneScoresPanel.vue";
 
 const props = defineProps<{ section?: string }>();
 const route = useRoute();
 const router = useRouter();
 const targetApplicationId = computed(() => typeof route.query.id === 'string' ? route.query.id : undefined);
 const housing = ref<InstanceType<typeof HousingDialogs>>();
-function localDateValue(date = new Date()) {
-  const year = date.getFullYear(),
-    month = String(date.getMonth() + 1).padStart(2, "0"),
-    day = String(date.getDate()).padStart(2, "0");
-  return `${year}-${month}-${day}`;
-}
 const auth = useAuthStore(),
   roles = computed(() => auth.user?.roles ?? []);
 const isStudent = computed(
@@ -80,8 +77,7 @@ const transferDialog = ref(false),
   checkInDateDialog = ref(false),
   applicationDialog = ref(false),
   finalDialog = ref(false);
-const editingBatch = ref<any>(),
-  transferStudent = ref<any>(),
+const transferStudent = ref<any>(),
   editingOccupant = ref<any>(),
   finalApplication = ref<any>();
 const transferForm = reactive({
@@ -89,42 +85,9 @@ const transferForm = reactive({
   transferDate: localDateValue(),
   reason: "",
 });
-const checkInDateForm = reactive({ checkInDate: localDateValue() }),
-  allocationCheckInDate = ref(localDateValue());
+const checkInDateForm = reactive({ checkInDate: localDateValue() });
 const applicationForm = reactive({ type: 1, reason: "" }),
   finalForm = reactive({ approved: true, targetBedId: "", comment: "" });
-const allocationTable = ref<any>(),
-  students = ref<any[]>([]),
-  selectedStudents = ref<any[]>([]),
-  studentKeyword = ref(""),
-  studentGradeFilter = ref<number[]>([]),
-  studentMajorFilter = ref<string[]>([]),
-  studentClassFilter = ref<string[]>([]),
-  buildingFilter = ref<string[]>([]),
-  assignments = ref<any[]>([]),
-  allocationMode = ref(2),
-  allocationJobId = ref<string>(),
-  allocationJobStatus = ref(""),
-  studentTotal = ref(0),
-  studentPage = ref(1),
-  studentPageSize = ref(50);
-const studentFilterOptions = reactive<{
-  grades: number[];
-  majors: any[];
-  classes: any[];
-}>({ grades: [], majors: [], classes: [] });
-const batches = ref<any[]>([]),
-  selectedBatch = ref<any>(),
-  scores = ref<any[]>([]),
-  scoreSummary = ref<any>(),
-  batchDialog = ref(false),
-  scoreDialog = ref(false);
-const batchPage = ref(1),
-  batchPageSize = ref(20),
-  batchTotal = ref(0),
-  scorePage = ref(1),
-  scorePageSize = ref(50),
-  scoreTotal = ref(0);
 const terms = ref<any[]>([]),
   calculationTermId = ref(""),
   calculationBatchIds = ref<string[]>([]),
@@ -139,29 +102,7 @@ const calculationPage = ref(1),
   calculationTotal = ref(0);
 const studentTermId = ref(""),
   studentBatchIds = ref<string[]>([]);
-const hygieneBuilding = ref<string>(),
-  hygieneFloor = ref<number>();
-const batchForm = reactive({
-  name: "",
-  inspectionDate: new Date().toISOString().slice(0, 10),
-  inspector: "",
-});
-const scoreRooms = ref<any[]>([]),
-  scoreForm = reactive({
-    dormitoryRoomId: "",
-    floorScore: 20,
-    beddingScore: 20,
-    belongingsScore: 20,
-    facilitiesScore: 20,
-    safetyScore: 20,
-    isViolation: false,
-    issues: "",
-    notes: "",
-  });
-const scoreRoomsLoading = ref(false);
-let scoreRoomsRequestId = 0;
-const housingFile = ref<HTMLInputElement>(),
-  scoreFile = ref<HTMLInputElement>();
+const housingFile = ref<HTMLInputElement>();
 const pageTitle = computed(() =>
   isStudent.value
     ? t("dormScript.myHousingServices")
@@ -199,33 +140,6 @@ const pageDescription = computed(() =>
           ),
         } as Record<string, string>
       )[activeTab.value] ?? t("dormScript.housingServices")),
-);
-const assignmentPage = ref(1),
-  assignmentPageSize = ref(100),
-  bedEditDialog = ref(false),
-  editingAssignment = ref<any>(),
-  editingBedId = ref(""),
-  editingBedLabel = ref("");
-const pagedAssignments = computed(() =>
-  assignments.value.slice(
-    (assignmentPage.value - 1) * assignmentPageSize.value,
-    assignmentPage.value * assignmentPageSize.value,
-  ),
-);
-const editingExcludeIds = computed(() =>
-  assignments.value
-    .filter((x) => x !== editingAssignment.value)
-    .map((x) => x.bedId)
-    .filter(Boolean),
-);
-const hygieneFloors = computed(() =>
-  [
-    ...new Set(
-      buildings.value
-        .filter((b) => !hygieneBuilding.value || b.id === hygieneBuilding.value)
-        .flatMap((b) => b.rooms.map((r) => r.floor)),
-    ),
-  ].sort((a, b) => a - b),
 );
 const studentTermScores = computed(() => {
   const term = terms.value.find((x) => x.id === studentTermId.value);
@@ -323,12 +237,9 @@ async function load() {
         loadOverview(),
         loadBuildings(),
         loadApps(),
-        loadBatches(),
         loadTerms(),
       ];
       if (canManage.value) tasks.push(loadCalculations());
-      if (activeTab.value === "allocation")
-        tasks.push(loadStudentFilterOptions(), loadStudents());
       await Promise.all(tasks);
     }
   });
@@ -377,21 +288,15 @@ async function downloadHousingTemplate() {
   );
 }
 const exportDialog = ref<InstanceType<typeof CustomExportDialog>>();
-const exportKind = ref<"housing" | "scores">("housing");
-const exportBatchId = ref("");
-const exportScoreFilters = ref<{ buildingId: unknown; floor: unknown }>({ buildingId: undefined, floor: undefined });
 async function openHousingExport() {
   await safe(async () => {
     const { data } = await http.get<string[]>("/dormitory-services/excel/export-columns");
-    exportKind.value = "housing";
     exportDialog.value?.open(data, t("dormScript.housingDataXlsx"));
   });
 }
 async function exportSelected(columns: number[], filename: string, format: string) {
   await safe(async () => {
-    const url = exportKind.value === "housing" ? "/dormitory-services/excel/export.xlsx" : `/dormitory-hygiene/batches/${exportBatchId.value}/export.xlsx`;
-    const filters = exportKind.value === "housing" ? {} : exportScoreFilters.value;
-    await downloadApiFile(url, filename, { params: { ...filters, columns: columns.join(","), format } }, filename);
+    await downloadApiFile("/dormitory-services/excel/export.xlsx", filename, { params: { columns: columns.join(","), format } }, filename);
   });
 }
 
@@ -415,175 +320,6 @@ async function importHousing(event: Event) {
       }),
     );
     await refreshHousing();
-  });
-  saving.value = false;
-}
-async function loadStudentFilterOptions() {
-  const { data } = await http.get(
-    "/dormitory-services/unassigned-students/filter-options",
-  );
-  studentFilterOptions.grades = data.grades ?? [];
-  studentFilterOptions.majors = data.majors ?? [];
-  studentFilterOptions.classes = data.classes ?? [];
-}
-async function loadStudents() {
-  const params = new URLSearchParams();
-  if (studentKeyword.value) params.set("keyword", studentKeyword.value);
-  studentGradeFilter.value.forEach((x) => params.append("grades", String(x)));
-  studentMajorFilter.value.forEach((x) => params.append("majorIds", x));
-  studentClassFilter.value.forEach((x) => params.append("classIds", x));
-  params.set("page", String(studentPage.value));
-  params.set("pageSize", String(studentPageSize.value));
-  const { data } = await http.get("/dormitory-services/unassigned-students", {
-    params,
-  });
-  students.value = data.items ?? [];
-  studentTotal.value = data.total ?? 0;
-}
-function clearStudentSelection() {
-  allocationTable.value?.clearSelection();
-  selectedStudents.value = [];
-}
-async function searchStudents() {
-  clearStudentSelection();
-  studentPage.value = 1;
-  await loadStudents();
-}
-async function changeStudentPage(page: number) {
-  studentPage.value = page;
-  await loadStudents();
-}
-async function changeStudentPageSize(size: number) {
-  studentPageSize.value = size;
-  studentPage.value = 1;
-  await loadStudents();
-}
-function manual() {
-  allocationMode.value = 1;
-  allocationJobId.value = undefined;
-  allocationJobStatus.value = "";
-  assignments.value = selectedStudents.value.map((x) => ({ ...x, bedId: "" }));
-}
-function assignmentBedLabel(row: any) {
-  return (
-    row.bedLabel ||
-    (row.buildingName && row.roomNumber && row.bedNumber
-      ? `${row.buildingName} ${row.roomNumber}-${row.bedNumber}`
-      : "")
-  );
-}
-function openBedEdit(row: any) {
-  editingAssignment.value = row;
-  editingBedId.value = "";
-  editingBedLabel.value = "";
-  bedEditDialog.value = true;
-}
-function confirmBedEdit() {
-  if (!editingBedId.value)
-    return ElMessage.warning(t("dormScript.selectANewBed"));
-  editingAssignment.value.bedId = editingBedId.value;
-  editingAssignment.value.bedLabel = editingBedLabel.value;
-  bedEditDialog.value = false;
-}
-function onBedEditPicked(bed: any) {
-  if (bed) editingBedLabel.value = bed.label;
-}
-watch(assignments, () => {
-  assignmentPage.value = 1;
-});
-function changeAssignmentPage(page: number) {
-  assignmentPage.value = page;
-}
-function changeAssignmentPageSize(size: number) {
-  assignmentPageSize.value = size;
-  assignmentPage.value = 1;
-}
-const wait = (milliseconds: number) =>
-  new Promise((resolve) => window.setTimeout(resolve, milliseconds));
-async function automatic() {
-  if (!selectedStudents.value.length)
-    return ElMessage.warning(t("dormScript.selectStudentsFirst"));
-  saving.value = true;
-  assignments.value = [];
-  allocationJobId.value = undefined;
-  allocationJobStatus.value = "dormScript.jobQueued";
-  await safe(async () => {
-    const { data } = await http.post(
-      "/dormitory-services/allocations/preview",
-      {
-        studentIds: selectedStudents.value.map((x) => x.id),
-        buildingIds: buildingFilter.value,
-      },
-    );
-    allocationMode.value = 2;
-    allocationJobId.value = data.jobId;
-    for (let attempt = 0; attempt < 300; attempt++) {
-      const job = (
-        await http.get(`/dormitory-services/allocations/jobs/${data.jobId}`)
-      ).data;
-      const status = enumCode(job.status, {
-        Queued: 1,
-        Running: 2,
-        PreviewReady: 3,
-        Committed: 4,
-        Failed: 5,
-      });
-      allocationJobStatus.value =
-        status === 1
-          ? "dormScript.jobQueued"
-          : status === 2
-            ? "dormScript.calculatingInBackground"
-            : status === 3
-              ? "dormScript.previewGenerated"
-              : status === 5
-                ? "dormScript.calculationFailed"
-                : "";
-      if (status === 3) {
-        assignments.value = job.assignments ?? [];
-        if (job.unassigned?.length)
-          ElMessage.warning(
-            t("dormScript.unassigned", { count: job.unassigned.length }),
-          );
-        return;
-      }
-      if (status === 5)
-        throw new Error(
-          job.errorMessage || t("dormScript.automaticHousingAllocationFailed"),
-        );
-      await wait(1000);
-    }
-    throw new Error(
-      t("dormScript.calculationTimedOutReopenThisPageLaterToCheck"),
-    );
-  });
-  saving.value = false;
-}
-async function commit() {
-  if (!assignments.value.length || assignments.value.some((x) => !x.bedId))
-    return ElMessage.warning(t("dormScript.selectABedForEachStudent"));
-  if (!allocationCheckInDate.value)
-    return ElMessage.warning(t("dormScript.selectACheckInDate"));
-  saving.value = true;
-  await safe(async () => {
-    await http.post("/dormitory-services/allocations/commit", {
-      name: t('businessDefaults.housing.allocationName', { date: new Date().toLocaleDateString(locale.value) }),
-      mode: allocationMode.value,
-      checkInDate: allocationCheckInDate.value,
-      reason:
-        allocationMode.value === 2 ? t('businessDefaults.housing.automaticAllocation') : t('businessDefaults.housing.manualAllocation'),
-      assignments: assignments.value.map((x) => ({
-        studentId: x.id ?? x.studentId,
-        bedId: x.bedId,
-      })),
-      jobId: allocationMode.value === 2 ? allocationJobId.value : undefined,
-    });
-    ElMessage.success(t("dormScript.housingAllocationApplied"));
-    assignments.value = [];
-    allocationJobId.value = undefined;
-    allocationJobStatus.value = "";
-    allocationCheckInDate.value = localDateValue();
-    clearStudentSelection();
-    await Promise.all([loadStudents(), refreshHousing()]);
   });
   saving.value = false;
 }
@@ -692,14 +428,6 @@ async function finalReview() {
     ElMessage.success(t("dormScript.finalReviewCompleted"));
   });
 }
-async function loadBatches(page = batchPage.value) {
-  batchPage.value = page;
-  const { data } = await http.get("/dormitory-hygiene/batches", {
-    params: { page, pageSize: batchPageSize.value },
-  });
-  batches.value = data.items ?? [];
-  batchTotal.value = data.total ?? 0;
-}
 async function loadCalculationOptions() {
   if (!calculationTermId.value) return;
   const { data } = await http.get(
@@ -786,217 +514,6 @@ async function startCalculation() {
   });
   saving.value = false;
 }
-async function openBatch(x: any, page = 1) {
-  selectedBatch.value = x;
-  scorePage.value = page;
-  const { data } = await http.get(`/dormitory-hygiene/batches/${x.id}/scores`, {
-    params: {
-      buildingId: hygieneBuilding.value,
-      floor: hygieneFloor.value,
-      page,
-      pageSize: scorePageSize.value,
-    },
-  });
-  scores.value = data.scores.items;
-  scoreTotal.value = data.scores.total ?? 0;
-  scoreSummary.value = data.summary;
-}
-function openBatchForm(x?: any) {
-  editingBatch.value = x;
-  Object.assign(
-    batchForm,
-    x
-      ? {
-          name: x.name,
-          inspectionDate: x.inspectionDate,
-          inspector: x.inspector ?? "",
-        }
-      : { name: "", inspectionDate: localDateValue(), inspector: "" },
-  );
-  batchDialog.value = true;
-}
-async function saveBatch() {
-  if (!batchForm.name.trim())
-    return ElMessage.warning(t("dormScript.enterABatchName"));
-  await safe(async () => {
-    editingBatch.value
-      ? await http.put(
-          `/dormitory-hygiene/batches/${editingBatch.value.id}`,
-          batchForm,
-        )
-      : await http.post("/dormitory-hygiene/batches", batchForm);
-    batchDialog.value = false;
-    ElMessage.success(
-      editingBatch.value
-        ? t("dormScript.batchUpdated")
-        : t("dormScript.batchCreated"),
-    );
-    await loadBatches();
-    if (
-      editingBatch.value &&
-      selectedBatch.value?.id === editingBatch.value.id
-    ) {
-      const updated = batches.value.find((x) => x.id === editingBatch.value.id);
-      if (updated) await openBatch(updated);
-    }
-  });
-}
-async function deleteBatch(x: any) {
-  if (enumCode(x.status, { Draft: 1, Published: 2 }) === 2)
-    return ElMessage.warning(t("dormScript.publishedBatchesCannotBeDeleted"));
-  try {
-    await ElMessageBox.confirm(
-      t("dormScript.deleteBatch", { name: x.name, count: x.scoreCount ?? 0 }),
-      t("dormScript.deleteInspectionBatch"),
-      { type: "warning", confirmButtonText: t("dormScript.confirmDeletion") },
-    );
-    await http.delete(`/dormitory-hygiene/batches/${x.id}`);
-    if (selectedBatch.value?.id === x.id) {
-      selectedBatch.value = undefined;
-      scores.value = [];
-      scoreSummary.value = undefined;
-    }
-    await loadBatches();
-    ElMessage.success(t("dormScript.inspectionBatchDeleted"));
-  } catch (e) {
-    if (e !== "cancel" && e !== "close") ElMessage.error(apiErrorMessage(e));
-  }
-}
-async function searchScoreRooms(keyword = "") {
-  const requestId = ++scoreRoomsRequestId;
-  scoreRoomsLoading.value = true;
-  try {
-    const { data } = await http.get("/dormitory-hygiene/rooms", {
-      params: { keyword: keyword.trim() || undefined, page: 1, pageSize: 50 },
-    });
-    if (requestId !== scoreRoomsRequestId) return;
-    const selected = scoreRooms.value.find(
-      (item) => item.id === scoreForm.dormitoryRoomId,
-    );
-    scoreRooms.value = [
-      ...(selected ? [selected] : []),
-      ...data.items.filter((item: any) => item.id !== selected?.id),
-    ];
-  } catch (e) {
-    ElMessage.error(apiErrorMessage(e));
-  } finally {
-    if (requestId === scoreRoomsRequestId) scoreRoomsLoading.value = false;
-  }
-}
-async function newScore(x?: any) {
-  Object.assign(
-    scoreForm,
-    x
-      ? {
-          dormitoryRoomId: x.dormitoryRoomId,
-          floorScore: x.floorScore,
-          beddingScore: x.beddingScore,
-          belongingsScore: x.belongingsScore,
-          facilitiesScore: x.facilitiesScore,
-          safetyScore: x.safetyScore,
-          isViolation: Boolean(x.isViolation),
-          issues: x.issues ?? "",
-          notes: x.notes ?? "",
-        }
-      : {
-          dormitoryRoomId: "",
-          floorScore: 20,
-          beddingScore: 20,
-          belongingsScore: 20,
-          facilitiesScore: 20,
-          safetyScore: 20,
-          isViolation: false,
-          issues: "",
-          notes: "",
-        },
-  );
-  scoreRooms.value = x
-    ? [
-        {
-          id: x.dormitoryRoomId,
-          buildingName: x.buildingName,
-          roomNumber: x.roomNumber,
-        },
-      ]
-    : [];
-  await searchScoreRooms();
-  scoreDialog.value = true;
-}
-async function saveScore() {
-  if (!selectedBatch.value || !scoreForm.dormitoryRoomId) return;
-  await safe(async () => {
-    await http.put(
-      `/dormitory-hygiene/batches/${selectedBatch.value.id}/scores`,
-      { scores: [scoreForm] },
-    );
-    scoreDialog.value = false;
-    await openBatch(selectedBatch.value);
-    ElMessage.success(t("dormScript.scoresSaved"));
-  });
-}
-async function publish() {
-  if (!selectedBatch.value) return;
-  try {
-    await ElMessageBox.confirm(
-      t("dormScript.publishTheScoresInThisBatch"),
-      t("dormScript.publishScores"),
-      { type: "warning" },
-    );
-    await http.post(
-      `/dormitory-hygiene/batches/${selectedBatch.value.id}/publish`,
-    );
-    await Promise.all([openBatch(selectedBatch.value), loadBatches()]);
-    ElMessage.success(t("otherExams.published"));
-  } catch (e) {
-    if (e !== "cancel" && e !== "close") ElMessage.error(apiErrorMessage(e));
-  }
-}
-async function downloadScoreTemplate() {
-  if (selectedBatch.value)
-    await safe(async () =>
-      downloadApiFile(
-        `/dormitory-hygiene/batches/${selectedBatch.value.id}/template`,
-        t("dormScript.templateFile", { name: selectedBatch.value.name }),
-      ),
-    );
-}
-async function openScoresExport() {
-  if (!selectedBatch.value) return;
-  const batch = selectedBatch.value;
-  await safe(async () => {
-    const { data } = await http.get<string[]>("/dormitory-hygiene/export-columns");
-    exportKind.value = "scores";
-    exportBatchId.value = batch.id;
-    exportScoreFilters.value = { buildingId: hygieneBuilding.value, floor: hygieneFloor.value };
-    exportDialog.value?.open(data, t("dormScript.scoresFile", { name: batch.name }));
-  });
-}
-
-async function importScores(event: Event) {
-  const input = event.target as HTMLInputElement,
-    file = input.files?.[0];
-  input.value = "";
-  if (!file || !selectedBatch.value) return;
-  saving.value = true;
-  await safe(async () => {
-    const { data } = await importExcel(
-      `/dormitory-hygiene/batches/${selectedBatch.value.id}/import`,
-      file,
-    );
-    ElMessage.success(t("dormScript.importScores", { count: data.imported }));
-    await Promise.all([openBatch(selectedBatch.value), loadBatches()]);
-  });
-  saving.value = false;
-}
-watch(activeTab, async (x) => {
-  if (x === "allocation")
-    await Promise.all([
-      students.value.length ? Promise.resolve() : loadStudents(),
-      studentFilterOptions.classes.length
-        ? Promise.resolve()
-        : loadStudentFilterOptions(),
-    ]);
-});
 watch(
   () => props.section,
   (x) => {
@@ -1320,203 +837,10 @@ onMounted(load);
           ></el-collapse
         >
       </section>
-      <template v-else-if="activeTab === 'allocation'"
-        ><section class="panel">
-          <div class="title">
-            <div>
-              <h2>{{ t("dormTemplate.allocateStudentsInBulk") }}</h2>
-              <p>
-                {{
-                  t(
-                    "dormTemplate.filterByMultipleYearsMajorsAndClassesGenderIsRequiredSameMajorAndSameClassAssignmentsArePreferredAutomaticAllocationRunsInTheBackgroundAndSelectionsPersistAcrossPages",
-                  )
-                }}
-              </p>
-            </div>
-            <span>{{
-              allocationJobStatus
-                ? t(allocationJobStatus)
-                : t("dormTemplate.countStudentsAwaitingAllocation", {
-                    count: studentTotal,
-                  })
-            }}</span>
-          </div>
-          <div class="filters allocation-filters">
-            <el-input
-              v-model="studentKeyword"
-              :placeholder="t('businessLabels.studentSearch')"
-              @keyup.enter="searchStudents"
-              ><template #prefix><Search /></template></el-input
-            ><el-select
-              v-model="studentGradeFilter"
-              multiple
-              collapse-tags
-              collapse-tags-tooltip
-              clearable
-              :placeholder="t('auth.activation.selectGrade')"
-              ><el-option
-                v-for="x in studentFilterOptions.grades"
-                :key="x"
-                :label="t('dormTemplate.enrolledYear', { year: x })"
-                :value="x" /></el-select
-            ><el-select
-              v-model="studentMajorFilter"
-              multiple
-              filterable
-              collapse-tags
-              collapse-tags-tooltip
-              clearable
-              :placeholder="t('auth.activation.selectMajor')"
-              ><el-option
-                v-for="x in studentFilterOptions.majors"
-                :key="x.id"
-                :label="x.name"
-                :value="x.id" /></el-select
-            ><el-select
-              v-model="studentClassFilter"
-              multiple
-              filterable
-              collapse-tags
-              collapse-tags-tooltip
-              clearable
-              :placeholder="t('batchBusiness.selectClass')"
-              ><el-option
-                v-for="x in studentFilterOptions.classes"
-                :key="x.id"
-                :label="
-                  t('dormTemplate.enrolledYearMajorName', {
-                    year: x.grade,
-                    major: x.majorName,
-                    name: x.name,
-                  })
-                "
-                :value="x.id" /></el-select
-            ><el-select
-              v-model="buildingFilter"
-              multiple
-              collapse-tags
-              collapse-tags-tooltip
-              clearable
-              :placeholder="t('batchBusiness.restrictBuilding')"
-              ><el-option
-                v-for="b in buildings"
-                :key="b.id"
-                :label="b.name"
-                :value="b.id" /></el-select
-            ><el-button @click="searchStudents">{{
-              t("businessLabels.search")
-            }}</el-button
-            ><el-button @click="manual">{{
-              t("dormTemplate.manualAllocation")
-            }}</el-button
-            ><el-button type="primary" :loading="saving" @click="automatic">{{
-              t("dormTemplate.automaticAllocationPreviewCount", {
-                count: selectedStudents.length,
-              })
-            }}</el-button>
-          </div>
-          <el-table
-            ref="allocationTable"
-            :data="students"
-            row-key="id"
-            max-height="420"
-            @selection-change="selectedStudents = $event"
-            ><el-table-column
-              type="selection"
-              reserve-selection /><el-table-column
-              prop="studentNumber"
-              :label="t('businessLabels.studentNumber')" /><el-table-column
-              prop="name"
-              :label="t('businessLabels.name')" /><el-table-column
-              prop="grade"
-              :label="t('businessLabels.grade')"
-              width="85"
-              ><template #default="{ row }">{{
-                t("dormTemplate.enrolledYear", { year: row.grade })
-              }}</template></el-table-column
-            ><el-table-column :label="t('businessLabels.gender')"
-              ><template #default="{ row }">{{
-                gender(row.gender)
-              }}</template></el-table-column
-            ><el-table-column
-              prop="majorName"
-              :label="t('businessLabels.major')" /><el-table-column
-              prop="className"
-              :label="t('businessLabels.class')" /></el-table
-          ><el-pagination
-            class="student-pagination"
-            background
-            :current-page="studentPage"
-            :page-size="studentPageSize"
-            :page-sizes="[50, 100, 200]"
-            :total="studentTotal"
-            layout="total, sizes, prev, pager, next, jumper"
-            @current-change="changeStudentPage"
-            @size-change="changeStudentPageSize"
-          />
-        </section>
-        <section v-if="assignments.length" class="panel">
-          <div class="title">
-            <div>
-              <h2>{{ t("dormTemplate.allocationPreview") }}</h2>
-              <p>
-                {{
-                  t(
-                    "dormTemplate.changeBedsIndividuallyBeforeConfirmingTheCheckInDateCanBeInThePastOrFuture",
-                  )
-                }}
-              </p>
-            </div>
-            <div class="tools">
-              <el-date-picker
-                v-model="allocationCheckInDate"
-                type="date"
-                value-format="YYYY-MM-DD"
-                format="YYYY-MM-DD"
-                :placeholder="t('batchBusiness.checkInDate')"
-              /><el-button type="success" @click="commit">{{
-                t("dormTemplateCounts.confirmCheckInForCountStudents", {
-                  count: assignments.length,
-                })
-              }}</el-button>
-            </div>
-          </div>
-          <el-table :data="pagedAssignments"
-            ><el-table-column
-              prop="studentNumber"
-              :label="t('businessLabels.studentNumber')"
-            /><el-table-column
-              :prop="allocationMode === 2 ? 'studentName' : 'name'"
-              :label="t('businessLabels.name')"
-            /><el-table-column
-              prop="majorName"
-              :label="t('businessLabels.major')"
-            /><el-table-column :label="t('batchBusiness.targetBed')"
-              ><template #default="{ row }"
-                ><span>{{
-                  assignmentBedLabel(row) || t("dormTemplate.notSelected")
-                }}</span
-                ><el-button
-                  link
-                  type="primary"
-                  style="margin-left: 8px"
-                  @click="openBedEdit(row)"
-                  >{{ t("dormTemplate.edit") }}</el-button
-                ></template
-              ></el-table-column
-            ></el-table
-          ><el-pagination
-            class="student-pagination"
-            background
-            :current-page="assignmentPage"
-            :page-size="assignmentPageSize"
-            :page-sizes="[100, 200, 500]"
-            :total="assignments.length"
-            layout="total, sizes, prev, pager, next, jumper"
-            @current-change="changeAssignmentPage"
-            @size-change="changeAssignmentPageSize"
-          /></section
-      ></template>
+      <HousingAllocationPanel
+        v-else-if="activeTab === 'allocation'"
+        :buildings="buildings" :safe="safe" :gender="gender" :refresh-housing="refreshHousing"
+      />
       <section v-else-if="activeTab === 'applications'" class="panel">
         <el-alert v-if="targetApplicationId" :closable="false" type="info" show-icon>
           {{ t('dormTemplate.selectedApplication') }}
@@ -1753,203 +1077,9 @@ onMounted(load);
             "
           />
         </section>
-        <section class="panel">
-          <div class="title">
-            <div>
-              <h2>{{ t("dormTemplate.hygieneInspectionBatches") }}</h2>
-              <p>
-                {{
-                  t(
-                    "dormTemplate.editingAPublishedBatchOrScoreRetainsItsPublishedStatusPublishedBatchesCannotBeDeleted",
-                  )
-                }}
-              </p>
-            </div>
-            <el-button
-              v-if="canManage"
-              type="primary"
-              @click="openBatchForm()"
-              >{{ t("dormTemplate.newBatch") }}</el-button
-            >
-          </div>
-          <el-table :data="batches" @row-click="(row) => openBatch(row)"
-            ><el-table-column
-              prop="name"
-              :label="t('batchBusiness.batch')"
-            /><el-table-column :label="t('businessLabels.date')"
-              ><template #default="{ row }">{{
-                fmt(row.inspectionDate)
-              }}</template></el-table-column
-            ><el-table-column :label="t('businessLabels.score')"
-              ><template #default="{ row }">{{
-                t(
-                  "dormTemplateCounts.countRoomsAverageAverageViolationsViolations",
-                  {
-                    count: row.scoreCount,
-                    average: row.averageScore ?? "—",
-                    violations: row.violationCount ?? 0,
-                  },
-                )
-              }}</template></el-table-column
-            ><el-table-column :label="t('businessLabels.status')"
-              ><template #default="{ row }">{{
-                enumCode(row.status, { Draft: 1, Published: 2 }) === 2
-                  ? t("teachingMonitoring.published")
-                  : t("adjustmentBatch.draft")
-              }}</template></el-table-column
-            ><el-table-column
-              v-if="canManage"
-              :label="t('businessLabels.actions')"
-              width="130"
-              ><template #default="{ row }"
-                ><el-button link @click.stop="openBatchForm(row)">{{
-                  t("dormTemplate.edit")
-                }}</el-button
-                ><el-button
-                  link
-                  type="danger"
-                  :disabled="
-                    enumCode(row.status, { Draft: 1, Published: 2 }) === 2
-                  "
-                  @click.stop="deleteBatch(row)"
-                  >{{ t("businessLabels.delete") }}</el-button
-                ></template
-              ></el-table-column
-            ></el-table
-          ><el-pagination
-            class="student-pagination"
-            background
-            :current-page="batchPage"
-            :page-size="batchPageSize"
-            :total="batchTotal"
-            layout="total, prev, pager, next"
-            @current-change="loadBatches"
-          />
-        </section>
-        <section v-if="selectedBatch" class="panel">
-          <div class="title">
-            <div>
-              <h2>{{ selectedBatch.name }}</h2>
-              <p>
-                {{
-                  t("dormTemplate.averageAverageCountRoomsWithViolations", {
-                    average: scoreSummary?.averageScore ?? 0,
-                    count: scoreSummary?.violationCount ?? 0,
-                  })
-                }}
-              </p>
-            </div>
-            <div class="tools">
-              <el-button
-                v-if="canManage"
-                :icon="Download"
-                @click="downloadScoreTemplate"
-                >{{ t("dormTemplate.importTemplate") }}</el-button
-              ><el-button
-                v-if="canManage"
-                :icon="Upload"
-                @click="scoreFile?.click()"
-                >{{ t("businessLabels.batchImport") }}</el-button
-              ><input
-                ref="scoreFile"
-                hidden
-                type="file"
-                accept=".xlsx"
-                @change="importScores"
-              /><el-button :icon="Download" @click="openScoresExport">{{
-                t("dormTemplate.exportScores")
-              }}</el-button
-              ><el-button v-if="canManage" @click="newScore()">{{
-                t("dormTemplate.enter")
-              }}</el-button
-              ><el-button v-if="canManage" type="success" @click="publish">{{
-                t("businessLabels.publish")
-              }}</el-button>
-            </div>
-          </div>
-          <div class="filters">
-            <el-select
-              v-model="hygieneBuilding"
-              clearable
-              :placeholder="t('batchBusiness.allBuildings')"
-              @change="hygieneFloor = undefined"
-              ><el-option
-                v-for="b in buildings"
-                :key="b.id"
-                :label="b.name"
-                :value="b.id" /></el-select
-            ><el-select
-              v-model="hygieneFloor"
-              clearable
-              :placeholder="t('batchBusiness.allFloors')"
-              ><el-option
-                v-for="floor in hygieneFloors"
-                :key="floor"
-                :label="t('dormTemplate.floorFloor', { floor })"
-                :value="floor" /></el-select
-            ><el-button @click="openBatch(selectedBatch)">{{
-              t("dormTemplate.filterByFloor")
-            }}</el-button>
-          </div>
-          <el-table :data="scores"
-            ><el-table-column :label="t('batchBusiness.dormitory')"
-              ><template #default="{ row }"
-                >{{ row.buildingName }} · {{ row.roomNumber }}</template
-              ></el-table-column
-            ><el-table-column
-              prop="floor"
-              :label="t('shared.bed.floor')"
-              width="75"
-              ><template #default="{ row }">{{
-                t("dormTemplate.floorFloor", { floor: row.floor })
-              }}</template></el-table-column
-            ><el-table-column
-              prop="floorScore"
-              :label="t('batchBusiness.floor')"
-            /><el-table-column
-              prop="beddingScore"
-              :label="t('batchBusiness.bedding')"
-            /><el-table-column
-              prop="belongingsScore"
-              :label="t('batchBusiness.belongings')"
-            /><el-table-column
-              prop="facilitiesScore"
-              :label="t('batchBusiness.facilities')"
-            /><el-table-column
-              prop="safetyScore"
-              :label="t('batchBusiness.safety')"
-            /><el-table-column :label="t('batchBusiness.violation')" width="75"
-              ><template #default="{ row }"
-                ><el-tag v-if="row.isViolation" type="danger">{{
-                  t("businessLabels.yes")
-                }}</el-tag
-                ><span v-else>{{ t("businessLabels.no") }}</span></template
-              ></el-table-column
-            ><el-table-column :label="t('batchBusiness.totalScore')"
-              ><template #default="{ row }"
-                ><b>{{ row.totalScore }}</b>
-                {{ gradeLabel(row.grade) }}</template
-              ></el-table-column
-            ><el-table-column
-              prop="issues"
-              :label="t('batchBusiness.issuesAndImprovements')"
-            /><el-table-column v-if="canManage" width="70"
-              ><template #default="{ row }"
-                ><el-button link @click="newScore(row)">{{
-                  t("businessLabels.edit")
-                }}</el-button></template
-              ></el-table-column
-            ></el-table
-          ><el-pagination
-            class="student-pagination"
-            background
-            :current-page="scorePage"
-            :page-size="scorePageSize"
-            :total="scoreTotal"
-            layout="total, prev, pager, next"
-            @current-change="(page) => openBatch(selectedBatch, page)"
-          /></section></template
-    ></template>
+        <HygieneScoresPanel :buildings="buildings" :safe="safe" :can-manage="canManage" :fmt="fmt" :grade-label="gradeLabel" />
+      </template>
+    </template>
     <HousingDialogs ref="housing" v-model:saving="saving" :safe="safe" :refresh-housing="refreshHousing" />
     <el-dialog
       v-model="transferDialog"
@@ -2069,141 +1199,18 @@ onMounted(load);
         }}</el-button></template
       ></el-dialog
     >
-    <el-dialog
-      v-model="bedEditDialog"
-      :title="t('dormTemplate.changeBed')"
-      width="600"
-      ><el-form label-position="top"
-        ><el-form-item :label="t('batchBusiness.student')"
-          ><span
-            >{{ editingAssignment?.studentNumber }} ·
-            {{
-              editingAssignment?.studentName || editingAssignment?.name
-            }}</span
-          ></el-form-item
-        ><el-form-item :label="t('batchBusiness.currentBed')"
-          ><span>{{
-            assignmentBedLabel(editingAssignment) ||
-            t("dormTemplate.notSelected")
-          }}</span></el-form-item
-        ><el-form-item :label="t('dormTemplate.newBed')"
-          ><VacantBedPicker
-            v-model="editingBedId"
-            :buildings="buildings"
-            :exclude-ids="editingExcludeIds"
-            @change="onBedEditPicked" /></el-form-item></el-form
-      ><template #footer
-        ><el-button @click="bedEditDialog = false">{{
-          t("businessLabels.cancel")
-        }}</el-button
-        ><el-button type="primary" @click="confirmBedEdit">{{
-          t("businessLabels.save")
-        }}</el-button></template
-      ></el-dialog
-    >
-    <el-dialog
-      v-model="batchDialog"
-      :title="
-        editingBatch
-          ? t('dormTemplate.editInspectionBatch')
-          : t('dormTemplate.newInspectionBatch')
-      "
-      width="500"
-      ><el-form label-position="top"
-        ><el-form-item :label="t('baseData.name')"
-          ><el-input v-model="batchForm.name" /></el-form-item
-        ><el-form-item :label="t('businessLabels.date')"
-          ><el-date-picker
-            v-model="batchForm.inspectionDate"
-            value-format="YYYY-MM-DD" /></el-form-item
-        ><el-form-item :label="t('dormTemplate.inspector')"
-          ><el-input v-model="batchForm.inspector" /></el-form-item></el-form
-      ><template #footer
-        ><el-button @click="batchDialog = false">{{
-          t("businessLabels.cancel")
-        }}</el-button
-        ><el-button type="primary" @click="saveBatch">{{
-          t("businessLabels.save")
-        }}</el-button></template
-      ></el-dialog
-    >
-    <el-dialog
-      v-model="scoreDialog"
-      :title="t('dormTemplate.enterHygieneScores')"
-      width="650"
-      ><el-form label-position="top"
-        ><el-form-item :label="t('batchBusiness.dormitory')"
-          ><el-select
-            v-model="scoreForm.dormitoryRoomId"
-            filterable
-            remote
-            :remote-method="searchScoreRooms"
-            :loading="scoreRoomsLoading"
-            :placeholder="t('dormTemplate.searchBuildingOrRoomNumber')"
-            ><el-option
-              v-for="x in scoreRooms"
-              :key="x.id"
-              :label="`${x.buildingName} · ${x.roomNumber}`"
-              :value="x.id" /></el-select
-        ></el-form-item>
-        <div class="form-grid">
-          <el-form-item
-            v-for="x in [
-              { k: 'floorScore', n: t('batchBusiness.floor') },
-              { k: 'beddingScore', n: t('batchBusiness.bedding') },
-              { k: 'belongingsScore', n: t('batchBusiness.belongings') },
-              { k: 'facilitiesScore', n: t('batchBusiness.facilities') },
-              { k: 'safetyScore', n: t('batchBusiness.safety') },
-            ]"
-            :key="x.k"
-            :label="x.n"
-            ><el-input-number
-              v-model="(scoreForm as any)[x.k]"
-              :min="0"
-              :max="20"
-          /></el-form-item>
-        </div>
-        <el-form-item :label="t('dormTemplate.violation')"
-          ><el-switch
-            v-model="scoreForm.isViolation"
-            inline-prompt
-            :active-text="t('businessLabels.yes')"
-            :inactive-text="t('businessLabels.no')" /></el-form-item
-        ><el-form-item :label="t('batchBusiness.issuesAndImprovements')"
-          ><el-input
-            v-model="scoreForm.issues"
-            type="textarea" /></el-form-item></el-form
-      ><template #footer
-        ><el-button @click="scoreDialog = false">{{
-          t("businessLabels.cancel")
-        }}</el-button
-        ><el-button type="primary" @click="saveScore">{{
-          t("businessLabels.save")
-        }}</el-button></template
-      ></el-dialog
-    >
   </div>
   <CustomExportDialog ref="exportDialog" @export="exportSelected" />
 </template>
 <style scoped src="../formGrid.css"></style>
 <style scoped src="../panel.css"></style>
+<style scoped src="../section.css"></style>
 <style scoped>
 .page {
   display: flex;
   flex-direction: column;
   gap: 18px;
   color: #263630;
-}
-.title {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 16px;
-}
-.title h2 { margin: 0 0 5px; }
-.title p {
-  margin: 0;
-  color:var(--muted);
 }
 .building {
   display: flex;
@@ -2213,23 +1220,6 @@ onMounted(load);
 .building small,
 .block {
   color: #7d8984;
-}
-.tools,
-.filters {
-  display: flex;
-  gap: 10px;
-  flex-wrap: wrap;
-  margin-bottom: 12px;
-}
-.filters .el-input {
-  max-width: 260px;
-}
-.filters .el-select {
-  min-width: 220px;
-}
-.student-pagination {
-  justify-content: flex-end;
-  margin-top: 16px;
 }
 .beds {
   display: grid;
@@ -2318,17 +1308,6 @@ onMounted(load);
 @media (max-width: 850px) {
   .cards {
     grid-template-columns: 1fr;
-  }
-  .title {
-    align-items: flex-start;
-    flex-direction: column;
-    gap: 12px;
-  }
-}
-@media (max-width: 550px) {
-  .filters > * {
-    width: 100% !important;
-    max-width: none !important;
   }
 }
 </style>

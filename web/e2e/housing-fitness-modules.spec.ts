@@ -125,3 +125,63 @@ test('fitness record cancels stale student lookups and saves missing status', as
   await expect(dialog).toBeHidden()
   expect(writes).toEqual([{ records: [expect.objectContaining({ studentNumber: '002', status: 2 })] }])
 })
+
+for (const automatic of [false, true]) {
+  test(automatic ? 'automatic allocation commits the preview job' : 'manual allocation commits the chosen bed', async ({ page }) => {
+    await moduleSession(page, 'DormitoryAdmin', 'mingxu.campus-services')
+    const writes: unknown[] = []
+    const student = { id: 's1', name: 'Alex', studentNumber: '001' }
+    await page.route('**/unassigned-students?*', route => route.fulfill({ json: { items: [student], total: 1 } }))
+    await page.route('**/vacant-beds?*', route => route.fulfill({ json: { items: [{ id: 'b1', label: 'North 101-A' }], total: 1 } }))
+    await page.route('**/allocations/preview', route => route.fulfill({ json: { jobId: 'job1' } }))
+    await page.route('**/allocations/jobs/job1', route => route.fulfill({ json: {
+      status: 'PreviewReady', assignments: [{ studentId: 's1', studentNumber: '001', bedId: 'b1', bedLabel: 'North 101-A' }],
+    } }))
+    await page.route('**/allocations/commit', route => {
+      writes.push(route.request().postDataJSON())
+      return route.fulfill({ status: 204 })
+    })
+    await page.goto('/dormitory-allocation')
+    await page.getByRole('row').filter({ hasText: 'Alex' }).locator('.el-checkbox').click()
+    await page.getByRole('button', { name: automatic ? /自动分配预览/ : '手动编排' }).click()
+    if (!automatic) {
+      await page.getByRole('button', { name: '修改', exact: true }).click()
+      await page.locator('.vacant-bed-picker .el-select').last().click()
+      await page.getByRole('option', { name: 'North 101-A' }).click()
+      await page.getByRole('dialog').getByRole('button', { name: '保存' }).click()
+    }
+    await expect(page.getByRole('row').filter({ hasText: 'North 101-A' })).toBeVisible()
+    await page.getByRole('button', { name: '确认入住 1 人' }).click()
+    await expect.poll(() => writes).toEqual([expect.objectContaining({
+      mode: automatic ? 2 : 1, ...(automatic ? { jobId: 'job1' } : {}),
+      assignments: [{ studentId: 's1', bedId: 'b1' }],
+    })])
+  })
+}
+
+test('published hygiene batch accepts a room score but cannot be deleted', async ({ page }) => {
+  await moduleSession(page, 'DormitoryAdmin', 'mingxu.campus-services')
+  const writes: unknown[] = []
+  await page.route('**/dormitory-hygiene/batches?*', route => route.fulfill({ json: {
+    items: [{ id: 'week', name: 'Week One', inspectionDate: '2026-03-02', status: 'Published' }], total: 1,
+  } }))
+  await page.route('**/dormitory-hygiene/rooms?*', route => route.fulfill({ json: {
+    items: [{ id: 'r1', buildingName: 'North', roomNumber: '101' }],
+  } }))
+  await page.route('**/batches/week/scores*', route => {
+    if (route.request().method() === 'PUT') writes.push(route.request().postDataJSON())
+    return route.fulfill({ json: { scores: { items: [], total: 0 } } })
+  })
+  await page.goto('/dormitory-hygiene-scores')
+  const row = page.getByRole('row').filter({ hasText: 'Week One' })
+  await expect(row.getByRole('button', { name: '删除' })).toBeDisabled()
+  await row.click()
+  await page.getByRole('button', { name: '录入', exact: true }).click()
+  const dialog = page.getByRole('dialog')
+  await dialog.locator('.el-select').click()
+  await page.getByRole('option', { name: /North/ }).click()
+  await dialog.getByRole('spinbutton').first().fill('17')
+  await dialog.getByRole('button', { name: '保存' }).click()
+  await expect(dialog).toBeHidden()
+  expect(writes).toEqual([{ scores: [expect.objectContaining({ dormitoryRoomId: 'r1', floorScore: 17, safetyScore: 20 })] }])
+})
