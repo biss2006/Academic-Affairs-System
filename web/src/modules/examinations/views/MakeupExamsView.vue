@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import ExamRosterDrawer from "../components/ExamRosterDrawer.vue";
+import MakeupEnrollmentDialog from "../components/MakeupEnrollmentDialog.vue";
+import MakeupScoreDialog from "../components/MakeupScoreDialog.vue";
 import { useExamDisplay } from "../../../utils/examDisplay";
 import { useI18n } from "vue-i18n";
 const { t } = useI18n();
@@ -9,7 +12,6 @@ import {
   Refresh,
   UserFilled,
   Setting,
-  Search,
   MagicStick,
 } from "@element-plus/icons-vue";
 import http, { apiErrorMessage } from "../../../api/http";
@@ -33,10 +35,7 @@ const plans = ref<any[]>([]);
 const selected = ref<any | null>(null);
 const personal = ref<any[]>([]);
 const teachingSessions = ref<any[]>([]);
-const scoreDialogVisible = ref(false);
-const scoreSession = ref<any | null>(null);
-const scoreMap = reactive<Record<string, number | null>>({});
-const scoreSaving = ref(false);
+const scoreEditor = ref<InstanceType<typeof MakeupScoreDialog>>();
 const terms = ref<any[]>([]);
 const tasks = ref<any[]>([]);
 const rooms = ref<any[]>([]);
@@ -58,13 +57,8 @@ const { arrangementJob, arrangementJobRunning, arrangementProgress,
 const planEditor = ref<InstanceType<typeof ExamPlanDialog>>();
 const sessionEditor = ref<InstanceType<typeof ExamSessionDialog>>();
 const teachers = ref<Invigilator[]>([]);
-const rosterDrawer = ref(false);
-const roster = ref<any | null>(null);
-const enrollmentDialog = ref(false);
-const enrollmentSession = ref<any | null>(null);
-const eligibleStudents = ref<any[]>([]);
-const eligibleLoading = ref(false);
-const selectedStudentIds = ref<string[]>([]);
+const roster = ref<InstanceType<typeof ExamRosterDrawer>>();
+const enrollment = ref<InstanceType<typeof MakeupEnrollmentDialog>>();
 const selectedSessionIds = ref<string[]>([]);
 const sessionFilter = reactive({ keyword: "", allocation: "" });
 const statusLabels = computed<Record<string, string>>(() => ({
@@ -233,59 +227,6 @@ async function publishPlan() {
       ElMessage.error(apiErrorMessage(error));
   }
 }
-async function showRoster(row: any) {
-  try {
-    roster.value = (
-      await http.get(`/makeup-exams/sessions/${row.id}/roster`)
-    ).data;
-    rosterDrawer.value = true;
-  } catch (error) {
-    ElMessage.error(apiErrorMessage(error));
-  }
-}
-
-function openEnrollment(session: any) {
-  enrollmentSession.value = session;
-  eligibleStudents.value = [];
-  selectedStudentIds.value = [];
-  enrollmentDialog.value = true;
-}
-async function loadEligibleStudents() {
-  if (!enrollmentSession.value) return;
-  eligibleLoading.value = true;
-  try {
-    eligibleStudents.value = (
-      await http.get("/makeup-exams/eligible-students", {
-        params: { teachingTaskId: enrollmentSession.value.teachingTaskId },
-      })
-    ).data;
-  } catch (error) {
-    ElMessage.error(apiErrorMessage(error));
-  } finally {
-    eligibleLoading.value = false;
-  }
-}
-function onEnrollmentSelection(rows: any[]) {
-  selectedStudentIds.value = rows.map((r: any) => r.studentId);
-}
-async function enrollSelectedStudents() {
-  if (!enrollmentSession.value || selectedStudentIds.value.length === 0) return;
-  try {
-    await http.post(
-      `/makeup-exams/sessions/${enrollmentSession.value.id}/enroll`,
-      {
-        studentIds: selectedStudentIds.value,
-      },
-    );
-    ElMessage.success(
-      t("examsScript.enrolled", { count: selectedStudentIds.value.length }),
-    );
-    enrollmentDialog.value = false;
-    await selectPlan(selected.value.id);
-  } catch (error) {
-    ElMessage.error(apiErrorMessage(error));
-  }
-}
 async function archivePlan() {
   try {
     await ElMessageBox.confirm(
@@ -305,44 +246,6 @@ async function archivePlan() {
 }
 
 // ── Score entry (teacher) ──
-function openScoreDialog(session: any) {
-  scoreSession.value = session;
-  Object.keys(scoreMap).forEach((k) => delete scoreMap[k]);
-  if (session.enrollments) {
-    for (const e of session.enrollments) {
-      scoreMap[e.studentId] = e.makeupScore ?? null;
-    }
-  }
-  scoreDialogVisible.value = true;
-}
-function onScoreInput(studentId: string, val: any) {
-  scoreMap[studentId] = val ?? null;
-}
-async function submitScores() {
-  if (!scoreSession.value) return;
-  const entries = Object.entries(scoreMap)
-    .filter(([, v]) => v !== null && v !== undefined)
-    .map(([studentId, score]) => ({ studentId, score: Number(score) }));
-  if (entries.length === 0) {
-    ElMessage.warning(t("examsScript.noGradesToSave"));
-    return;
-  }
-  scoreSaving.value = true;
-  try {
-    await http.put(
-      `/makeup-exams/sessions/${scoreSession.value.id}/scores`,
-      entries,
-    );
-    ElMessage.success(t("examsScript.saved", { count: entries.length }));
-    scoreDialogVisible.value = false;
-    await load();
-  } catch (error) {
-    ElMessage.error(apiErrorMessage(error));
-  } finally {
-    scoreSaving.value = false;
-  }
-}
-
 // ── Auto-create job ──
 const autoJobId = ref<string | null>(null);
 const autoJobStatus = ref<string | null>(null);
@@ -736,14 +639,14 @@ onBeforeUnmount(() => {
               >
             </div>
             <div class="exam-row-actions">
-              <el-button link type="primary" @click="showRoster(session)">{{
+              <el-button link type="primary" @click="roster?.open(session.id)">{{
                 t("batchBusiness.candidateList")
               }}</el-button>
               <el-button
                 v-if="selected.status === 'Draft'"
                 link
                 type="success"
-                @click="openEnrollment(session)"
+                @click="enrollment?.open(session)"
                 >{{ t("examsTemplate.registerCandidates") }}</el-button
               >
               <el-button
@@ -822,7 +725,7 @@ onBeforeUnmount(() => {
             </p>
           </div>
           <div class="exam-row-actions">
-            <el-button type="warning" @click="openScoreDialog(session)">{{
+            <el-button type="warning" @click="scoreEditor?.open(session)">{{
               t("examsTemplate.enterScores")
             }}</el-button>
           </div>
@@ -939,246 +842,16 @@ onBeforeUnmount(() => {
       :reload="() => selectPlan(selected.id)"
     />
 
-    <!-- Roster Drawer -->
-    <el-drawer
-      v-model="rosterDrawer"
-      :title="t('batchBusiness.candidateList')"
-      size="600px"
-    >
-      <el-table v-if="roster" :data="roster.students">
-        <el-table-column
-          prop="seatNumber"
-          :label="t('batchBusiness.seatNumber')"
-          width="80"
-        />
-        <el-table-column
-          prop="studentNumber"
-          :label="t('businessLabels.studentNumber')"
-          width="120"
-        />
-        <el-table-column
-          prop="name"
-          :label="t('businessLabels.name')"
-          width="80"
-        />
-        <el-table-column
-          prop="className"
-          :label="t('businessLabels.administrativeClass')"
-          width="130"
-        />
-        <el-table-column
-          :label="t('examsTemplate.makeupExamReason')"
-          width="90"
-        >
-          <template #default="scope">
-            <span>{{
-              scope.row.reason === 1
-                ? t("statisticsStatuses.fail")
-                : scope.row.reason === 2
-                  ? t("dashboard.student.examStatus.Absent")
-                  : scope.row.reason === 3
-                    ? t("examsTemplate.approvedDeferral")
-                    : "-"
-            }}</span>
-          </template>
-        </el-table-column>
-        <el-table-column :label="t('businessLabels.score')" width="70">
-          <template #default="scope">
-            {{ scope.row.makeupScore ?? "-" }}
-          </template>
-        </el-table-column>
-      </el-table>
-    </el-drawer>
-
-    <!-- Enrollment Dialog -->
-    <el-dialog
-      v-model="enrollmentDialog"
-      :title="t('examsTemplate.registerMakeupExamStudents')"
-      width="700px"
-    >
-      <div v-if="enrollmentSession">
-        <p>
-          <b>{{ enrollmentSession.courseName }}</b> ·
-          {{ dateOnlyText(enrollmentSession.examDate) }}
-          {{ periodLabel(enrollmentSession) }}
-        </p>
-        <p style="margin-bottom: 12px">
-          {{
-            t("examsTemplate.currentlyRegisteredCount", {
-              count:
-                enrollmentSession.enrolledCount ??
-                enrollmentSession.studentCount,
-            })
-          }}
-        </p>
-        <el-button
-          type="primary"
-          :icon="Search"
-          @click="loadEligibleStudents"
-          :loading="eligibleLoading"
-          style="margin-bottom: 12px"
-          >{{ t("examsTemplate.checkMakeupEligibility") }}</el-button
-        >
-        <el-table
-          v-if="eligibleStudents.length"
-          :data="eligibleStudents"
-          @selection-change="onEnrollmentSelection"
-          ref="enrollmentTable"
-        >
-          <el-table-column type="selection" width="40" />
-          <el-table-column
-            prop="studentNumber"
-            :label="t('businessLabels.studentNumber')"
-            width="120"
-          />
-          <el-table-column
-            prop="name"
-            :label="t('businessLabels.name')"
-            width="80"
-          />
-          <el-table-column
-            prop="className"
-            :label="t('businessLabels.administrativeClass')"
-            width="140"
-          />
-          <el-table-column
-            :label="t('examsTemplate.makeupExamReason')"
-            width="100"
-          >
-            <template #default="scope">
-              <span>{{
-                scope.row.reason === 1
-                  ? t("statisticsStatuses.fail")
-                  : scope.row.reason === 2
-                    ? t("dashboard.student.examStatus.Absent")
-                    : t("examsTemplate.approvedDeferral")
-              }}</span>
-            </template>
-          </el-table-column>
-          <el-table-column :label="t('businessLabels.details')" min-width="120">
-            <template #default="scope">
-              <span
-                v-if="scope.row.reason === 1 && scope.row.totalScore != null"
-                >{{
-                  t("examsTemplate.originalScoreScore", {
-                    score: scope.row.totalScore,
-                  })
-                }}</span
-              >
-              <span v-else-if="scope.row.reason === 3">{{
-                t("examsTemplate.deferralApproved")
-              }}</span>
-              <span v-else>{{
-                t("studentCurriculum.examStatuses.Absent")
-              }}</span>
-            </template>
-          </el-table-column>
-        </el-table>
-        <el-empty
-          v-else-if="!eligibleLoading"
-          :description="
-            t(
-              'examsTemplate.noStudentsInThisClassNeedAMakeupExamOrAllEligibleStudentsAreAlreadyRegistered',
-            )
-          "
-        />
-      </div>
-      <template #footer>
-        <el-button @click="enrollmentDialog = false">{{
-          t("businessLabels.cancel")
-        }}</el-button>
-        <el-button
-          type="primary"
-          @click="enrollSelectedStudents"
-          :disabled="!selectedStudentIds.length"
-          >{{
-            t("examsTemplate.registerCountSelectedStudents", {
-              count: selectedStudentIds.length,
-            })
-          }}</el-button
-        >
-      </template>
-    </el-dialog>
-
-    <!-- Score Dialog (teacher) -->
-    <el-dialog
-      v-model="scoreDialogVisible"
-      :title="t('examsTemplate.enterMakeupScores')"
-      width="680px"
-    >
-      <template v-if="scoreSession">
-        <p style="margin-bottom: 12px">
-          <b>{{ scoreSession.courseName }}</b> ·
-          {{ dateOnlyText(scoreSession.examDate) }} ·
-          {{
-            t("examsTemplate.countCandidates", {
-              count: scoreSession.enrolledCount,
-            })
-          }}
-        </p>
-        <el-alert
-          type="warning"
-          :title="
-            t(
-              'examsTemplate.deferredExamsUseTheNormalWeightingAPassedOrdinaryMakeupExamIsRecordedAs60',
-            )
-          "
-          :closable="false"
-          style="margin-bottom: 12px"
-        />
-        <el-table :data="scoreSession.enrollments" size="small">
-          <el-table-column
-            prop="studentNumber"
-            :label="t('businessLabels.studentNumber')"
-            width="120"
-          />
-          <el-table-column
-            prop="name"
-            :label="t('businessLabels.name')"
-            width="80"
-          />
-          <el-table-column
-            :label="t('examsTemplate.makeupExamReason')"
-            width="90"
-          >
-            <template #default="scope">
-              <span>{{
-                scope.row.reason === 1
-                  ? t("statisticsStatuses.fail")
-                  : scope.row.reason === 2
-                    ? t("dashboard.student.examStatus.Absent")
-                    : t("examsTemplate.approvedDeferral")
-              }}</span>
-            </template>
-          </el-table-column>
-          <el-table-column :label="t('examsTemplate.makeupScore')" width="150">
-            <template #default="scope">
-              <el-input-number
-                :model-value="scoreMap[scope.row.studentId]"
-                @update:model-value="onScoreInput(scope.row.studentId, $event)"
-                :min="0"
-                :max="100"
-                :precision="1"
-                size="small"
-                controls-position="right"
-                placeholder="0-100"
-              />
-            </template>
-          </el-table-column>
-        </el-table>
-      </template>
-      <template #footer>
-        <el-button @click="scoreDialogVisible = false">{{
-          t("businessLabels.cancel")
-        }}</el-button>
-        <el-button
-          type="primary"
-          @click="submitScores"
-          :loading="scoreSaving"
-          >{{ t("workflowBatch.saveGrades") }}</el-button
-        >
-      </template>
-    </el-dialog>
+    <ExamRosterDrawer ref="roster" :key="'roster-' + selected?.id" makeup />
+    <MakeupEnrollmentDialog
+      v-if="selected"
+      :key="'enroll-' + selected.id"
+      ref="enrollment"
+      :date-only-text="dateOnlyText"
+      :period-label="periodLabel"
+      @enrolled="selectPlan(selected.id)"
+    />
+    <MakeupScoreDialog ref="scoreEditor" :date-only-text="dateOnlyText" @saved="load" />
   </div>
 </template>
 
@@ -1206,14 +879,6 @@ onBeforeUnmount(() => {
 }
 .exam-timeline article.unassigned {
   border-left-color: #e6a23c;
-}
-.enrollment-header {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-.enrollment-header p {
-  margin: 0;
 }
 @media (max-width: 720px) {
   .exam-actions {

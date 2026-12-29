@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import UserRoleDialog from "../components/UserRoleDialog.vue";
 import CustomExportDialog from "../../../components/CustomExportDialog.vue";
 import { useI18n } from "vue-i18n";
 import { getDisplayLocale } from "../../../i18n";
@@ -17,68 +18,21 @@ import { ElMessage, ElMessageBox } from "element-plus";
 import http, { apiErrorMessage } from "../../../api/http";
 import { downloadApiFile, importExcel } from "../../../api/excel";
 
-interface UserRow {
-  id: string;
-  userName: string;
-  displayName: string;
-  staffNumber?: string;
-  collegeId?: string;
-  roles: string[];
-  isEnabled: boolean;
-  lastLoginAt?: string;
-  counselorClasses: Array<{
-    id: string;
-    code: string;
-    name: string;
-    grade: number;
-  }>;
-}
-type DataScope = "Self" | "Class" | "College" | "All";
-interface Permission {
-  code: string;
-  name: string;
-  category: string;
-  description: string;
-  sensitive: boolean;
-}
-interface Role {
-  name: string;
-  displayName: string;
-  description: string;
-  dataScope: DataScope;
-  privileged: boolean;
-  permissions: Permission[];
-}
-interface AdministrativeClassOption {
-  id: string;
-  code: string;
-  name: string;
-  grade: number;
-  majorName: string;
-  collegeId?: string;
-  collegeName: string;
-  counselorUserId?: string;
-  counselorName?: string;
-}
+import type { UserRow, Role, AdministrativeClassOption, DataScope } from "../userRoles";
+import { fetchClassOptions } from "../userRoles";
 
 const users = ref<UserRow[]>([]);
 const roles = ref<Role[]>([]);
 const colleges = ref<any[]>([]);
 const administrativeClasses = ref<AdministrativeClassOption[]>([]);
-const selectedCounselorClasses = ref<AdministrativeClassOption[]>([]);
 const classOptionsLoading = ref(false);
 const loading = ref(false);
 const importing = ref(false);
 const fileInput = ref<HTMLInputElement>();
 const dialogVisible = ref(false);
-const roleDialogVisible = ref(false);
+const roleEditor = ref<InstanceType<typeof UserRoleDialog>>();
 const passwordDialogVisible = ref(false);
-const editingUser = ref<UserRow | null>(null);
 const passwordUser = ref<UserRow | null>(null);
-const editingRoles = ref<string[]>([]);
-const editingStaffNumber = ref("");
-const editingCollegeId = ref<string>();
-const editingCounselorClassIds = ref<string[]>([]);
 const keyword = ref("");
 const roleFilter = ref<string>();
 const collegeFilter = ref<string>();
@@ -98,32 +52,12 @@ const form = reactive({
   counselorClassIds: [] as string[],
 });
 const isCreatingCounselor = computed(() => form.roles.includes("Counselor"));
-const isEditingCounselor = computed(() =>
-  editingRoles.value.includes("Counselor"),
-);
-const scopePriority: Record<DataScope, number> = {
-  Self: 0,
-  Class: 1,
-  College: 2,
-  All: 3,
-};
 const scopeNames = computed<Record<DataScope, string>>(() => ({
   Self: t("usersBatch.ownData"),
   Class: t("usersBatch.assignedClasses"),
   College: t("usersBatch.assignedCollege"),
   All: t("usersBatch.universityWideData"),
 }));
-const editingScope = computed(() => {
-  const values = roles.value
-    .filter((role) => editingRoles.value.includes(role.name))
-    .map((role) => role.dataScope);
-  const effective = values.reduce<DataScope>(
-    (current, value) =>
-      scopePriority[value] > scopePriority[current] ? value : current,
-    "Self",
-  );
-  return scopeNames.value[effective];
-});
 const roleByName = computed(
   () => new Map(roles.value.map((role) => [role.name, role])),
 );
@@ -136,12 +70,8 @@ const permissionsFor = (roleNames: string[]) =>
     ).values(),
   );
 const createPermissions = computed(() => permissionsFor(form.roles));
-const editingPermissions = computed(() => permissionsFor(editingRoles.value));
 const createHasPrivilegedRole = computed(() =>
   form.roles.some((name) => roleByName.value.get(name)?.privileged),
-);
-const editingHasPrivilegedRole = computed(() =>
-  editingRoles.value.some((name) => roleByName.value.get(name)?.privileged),
 );
 const roleLabel = (name: string) =>
   te(`calendar.roles.${name}`)
@@ -279,7 +209,11 @@ async function handleImport(event: Event) {
   }
 }
 
+let classRequest = 0;
 function openCreate() {
+  classRequest++;
+  administrativeClasses.value = [];
+  classOptionsLoading.value = false;
   Object.assign(form, {
     userName: "",
     displayName: "",
@@ -292,50 +226,16 @@ function openCreate() {
   dialogVisible.value = true;
 }
 
-async function fetchClassOptions(collegeId: string | undefined, keyword = "") {
-  if (!collegeId) return [];
-  const response = await http.get("/users/counselor-class-options", {
-    params: {
-      collegeId,
-      keyword: keyword.trim() || undefined,
-      page: 1,
-      pageSize: 100,
-    },
-  });
-  return response.data.items as AdministrativeClassOption[];
-}
-
 async function loadCreateClassOptions(keyword = "") {
+  const current = ++classRequest;
   classOptionsLoading.value = true;
   try {
-    administrativeClasses.value = await fetchClassOptions(
-      form.collegeId,
-      keyword,
-    );
+    const options = await fetchClassOptions(form.collegeId, keyword);
+    if (current === classRequest) administrativeClasses.value = options;
   } catch (error) {
-    ElMessage.error(apiErrorMessage(error));
+    if (current === classRequest) ElMessage.error(apiErrorMessage(error));
   } finally {
-    classOptionsLoading.value = false;
-  }
-}
-
-async function loadEditClassOptions(keyword = "") {
-  classOptionsLoading.value = true;
-  try {
-    const options = await fetchClassOptions(editingCollegeId.value, keyword);
-    administrativeClasses.value = [
-      ...selectedCounselorClasses.value,
-      ...options.filter(
-        (item) =>
-          !selectedCounselorClasses.value.some(
-            (selected) => selected.id === item.id,
-          ),
-      ),
-    ];
-  } catch (error) {
-    ElMessage.error(apiErrorMessage(error));
-  } finally {
-    classOptionsLoading.value = false;
+    if (current === classRequest) classOptionsLoading.value = false;
   }
 }
 
@@ -343,13 +243,6 @@ function changeCreateCollege() {
   form.counselorClassIds = [];
   administrativeClasses.value = [];
   void loadCreateClassOptions();
-}
-
-function changeEditCollege() {
-  editingCounselorClassIds.value = [];
-  selectedCounselorClasses.value = [];
-  administrativeClasses.value = [];
-  void loadEditClassOptions();
 }
 
 async function create() {
@@ -412,79 +305,9 @@ async function setStatus(row: any) {
   }
 }
 
-async function openRoleEditor(row: any) {
-  editingUser.value = row;
-  editingRoles.value = [...row.roles];
-  editingStaffNumber.value = row.staffNumber ?? "";
-  editingCollegeId.value = row.collegeId;
-  editingCounselorClassIds.value = [];
-  selectedCounselorClasses.value = [];
-  administrativeClasses.value = [];
-  roleDialogVisible.value = true;
-  try {
-    const [assignments, options] = await Promise.all([
-      http.get(`/users/${row.id}/counselor-classes`),
-      fetchClassOptions(row.collegeId),
-    ]);
-    selectedCounselorClasses.value = assignments.data.map(
-      (item: AdministrativeClassOption) => ({
-        ...item,
-        counselorUserId: row.id,
-        counselorName: row.displayName,
-      }),
-    );
-    editingCounselorClassIds.value = selectedCounselorClasses.value.map(
-      (item) => item.id,
-    );
-    administrativeClasses.value = [
-      ...selectedCounselorClasses.value,
-      ...options.filter(
-        (item) =>
-          !selectedCounselorClasses.value.some(
-            (selected) => selected.id === item.id,
-          ),
-      ),
-    ];
-  } catch (error) {
-    ElMessage.error(apiErrorMessage(error));
-  }
-}
-
-async function saveRoles() {
-  if (!editingUser.value) return;
-  try {
-    if (editingHasPrivilegedRole.value) {
-      const confirmed = await ElMessageBox.confirm(
-        t(
-          "usersBatch.highRiskPlatformPermissionsWillBeGrantedToNameConfirmThePersonAndResponsibilities",
-          { name: editingUser.value.displayName },
-        ),
-        t("usersBatch.confirmPrivilegedRole"),
-        {
-          type: "warning",
-          confirmButtonText: t("usersBatch.confirmAuthorization"),
-          cancelButtonText: t("businessLabels.cancel"),
-        },
-      )
-        .then(() => true)
-        .catch(() => false);
-      if (!confirmed) return;
-    }
-    await http.put(`/users/${editingUser.value.id}/roles`, {
-      staffNumber: editingStaffNumber.value,
-      collegeId: editingCollegeId.value,
-      roles: editingRoles.value,
-      counselorClassIds: isEditingCounselor.value
-        ? editingCounselorClassIds.value
-        : [],
-    });
-    ElMessage.success(t("usersBatch.rolesAndDataScopeUpdated"));
-    roleDialogVisible.value = false;
-    administrativeClasses.value = [];
-    await load();
-  } catch (error) {
-    ElMessage.error(apiErrorMessage(error));
-  }
+function openRoleEditor(id: string) {
+  const user = users.value.find(item => item.id === id);
+  if (user) void roleEditor.value?.open(user);
 }
 
 function openPasswordReset(row: any) {
@@ -746,7 +569,7 @@ onMounted(load);
               link
               type="primary"
               :icon="EditPen"
-              @click="openRoleEditor(row)"
+              @click="openRoleEditor(row.id)"
             >
               {{ t("usersBatch.editRoles") }}
             </el-button>
@@ -926,133 +749,15 @@ onMounted(load);
       </template>
     </el-dialog>
 
-    <el-dialog
-      v-model="roleDialogVisible"
-      :title="t('usersBatch.editRolesAndDataScope')"
-      width="540px"
-    >
-      <div v-if="editingUser" class="role-editor-summary">
-        <strong>{{ editingUser.displayName }}</strong>
-        <span
-          >{{ editingUser.userName }} ·
-          {{
-            editingUser.staffNumber ||
-            t("usersBatch.noEmployeeOrStudentNumberLinked")
-          }}</span
-        >
-      </div>
-      <el-form label-position="top" class="entity-form">
-        <div class="form-grid">
-          <el-form-item :label="t('usersBatch.employeeStudentNumber')">
-            <el-input v-model="editingStaffNumber" />
-          </el-form-item>
-          <el-form-item :label="t('usersBatch.assignedCollege')">
-            <el-select
-              v-model="editingCollegeId"
-              clearable
-              @change="changeEditCollege"
-            >
-              <el-option
-                v-for="item in colleges"
-                :key="item.id"
-                :label="item.name"
-                :value="item.id"
-              />
-            </el-select>
-          </el-form-item>
-        </div>
-        <el-form-item :label="t('businessLabels.role')" required>
-          <el-select v-model="editingRoles" multiple>
-            <el-option
-              v-for="role in roles"
-              :key="role.name"
-              :label="`${role.name} · ${role.description}`"
-              :value="role.name"
-            />
-          </el-select>
-        </el-form-item>
-        <div v-if="editingPermissions.length" class="permission-preview">
-          <span>{{ t("usersBatch.combinedPermissions") }}</span>
-          <el-tag
-            v-for="permission in editingPermissions"
-            :key="permission.code"
-            :type="permission.sensitive ? 'danger' : 'info'"
-            effect="plain"
-            >{{ permission.name }}</el-tag
-          >
-        </div>
-        <el-form-item
-          v-if="isEditingCounselor"
-          :label="t('usersBatch.assignedAdministrativeClasses')"
-        >
-          <el-select
-            v-model="editingCounselorClassIds"
-            multiple
-            filterable
-            remote
-            reserve-keyword
-            collapse-tags
-            :loading="classOptionsLoading"
-            :remote-method="loadEditClassOptions"
-            :disabled="!editingCollegeId"
-            :placeholder="t('usersBatch.searchByClassCodeNameOrMajor')"
-          >
-            <el-option
-              v-for="item in administrativeClasses"
-              :key="item.id"
-              :disabled="
-                Boolean(
-                  item.counselorUserId &&
-                  item.counselorUserId !== editingUser?.id,
-                )
-              "
-              :label="
-                classOptionLabel(
-                  item,
-                  Boolean(
-                    item.counselorName &&
-                    item.counselorUserId !== editingUser?.id,
-                  ),
-                )
-              "
-              :value="item.id"
-            />
-          </el-select>
-          <span class="field-help">{{
-            t(
-              "usersBatch.deselectingAClassRemovesItsAssignmentTransferAClassAssignedToAnotherCounselorInAdministrativeClassManagementFirst",
-            )
-          }}</span>
-        </el-form-item>
-        <el-alert
-          :closable="false"
-          type="info"
-          show-icon
-          :title="
-            t('usersBatch.effectiveScopeAfterSavingScope', {
-              scope: editingScope,
-            })
-          "
-          :description="
-            t(
-              'usersBatch.collegeIndicatesOrganizationalAffiliationCounselorAccessFollowsAssignedClassesRemovingTheCounselorRoleAlsoRemovesAllClassAssignments',
-            )
-          "
-        />
-      </el-form>
-      <template #footer>
-        <el-button @click="roleDialogVisible = false">{{
-          t("businessLabels.cancel")
-        }}</el-button>
-        <el-button
-          type="primary"
-          :disabled="!editingRoles.length"
-          @click="saveRoles"
-        >
-          {{ t("usersBatch.saveRoles") }}
-        </el-button>
-      </template>
-    </el-dialog>
+    <UserRoleDialog
+      ref="roleEditor"
+      :roles="roles"
+      :colleges="colleges"
+      :scope-names="scopeNames"
+      :class-option-label="classOptionLabel"
+      :permissions-for="permissionsFor"
+      @saved="load()"
+    />
   </div>
   <CustomExportDialog ref="exportDialog" @export="exportRows" />
 </template>
