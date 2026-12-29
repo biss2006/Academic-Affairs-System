@@ -69,3 +69,45 @@ test('draft resumes automatic scheduling and edits the selected task constraint'
   await page.locator('.el-dialog:visible .el-dialog__footer .el-button--primary').click()
   await expect.poll(() => writes).toEqual([expect.objectContaining({ allowedDayOfWeeks: [2], allowedExperimentVenueNatures: 6 })])
 })
+
+test('timetable places overlapping lessons side by side and exports the selected classes', async ({ page }) => {
+  await moduleSession(page, 'SuperAdmin')
+  const root = '**/api/timetables/'
+  const classes = ['A', 'B'].map(id => ({ id, name: id, code: id, grade: 2026 }))
+  const options = { classes, colleges: [], majors: [], terms: [term] }
+  await page.route(root + 'options', route => route.fulfill({ json: options }))
+  await page.route(root + 'management/options?*', route => route.fulfill({ json: {
+    ...options, teachers: [], classrooms: [], campuses: [], buildings: [],
+    plans: [{ id: 'v1', status: 'Published', version: 'V1' }],
+  } }))
+  await page.route(root + 'management/query?*', route => route.fulfill({ json: {
+    term: { ...term, startDate: '2024-01-01', endDate: '2024-02-01' }, subject: classes[0],
+    slots: [], examEntries: [], experimentEntries: [], flexibleCourses: [],
+    entries: [[1, 1], [1, 2], [1, 4], [2, 1]].map(([dayOfWeek, startPeriod], index) => ({
+      id: String(index), dayOfWeek, startPeriod, periodCount: 2, courseName: 'Course ' + index,
+      startWeek: 1, endWeek: 4, weekPattern: 'All', teacherNames: [],
+    })),
+  } }))
+  const exports: unknown[] = []
+  await page.route(root + 'management/export/batch.xlsx', route => {
+    exports.push(route.request().postDataJSON())
+    return route.fulfill({ body: 'mock', contentType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' })
+  })
+  await page.goto('/class-timetable')
+  const blocks = page.locator('.course-block')
+  await expect(blocks).toHaveCount(4)
+  const widths = await blocks.evaluateAll(items => items.map(item => item.getBoundingClientRect().width))
+  expect(widths[0]).toBeCloseTo(widths[1], 0)
+  expect(widths[2]).toBeGreaterThan(widths[0] * 1.9)
+  expect(widths[3]).toBeCloseTo(widths[2], 0)
+  await page.getByText('日视图', { exact: true }).click()
+  await expect(page.locator('.day-course-block')).toHaveCount(3)
+  const panel = page.locator('.batch-export-panel')
+  await panel.getByRole('button', { name: '全选筛选结果' }).click()
+  await panel.getByRole('button', { name: '批量导出 Excel' }).click()
+  await expect.poll(() => exports).toEqual([{
+    resourceType: 'Class', resourceIds: ['A', 'B'], academicTermId: 'spring', schedulePlanId: 'v1',
+  }])
+  await page.locator('.resource-type-tabs label').nth(1).click()
+  await expect(panel.getByRole('button', { name: '批量导出 PDF' })).toBeDisabled()
+})

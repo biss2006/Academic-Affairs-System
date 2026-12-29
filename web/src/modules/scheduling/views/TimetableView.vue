@@ -13,7 +13,9 @@ import {
 } from "@element-plus/icons-vue";
 import { useRoute } from "vue-router";
 import http, { apiErrorMessage } from "../../../api/http";
-import { downloadApiFile, downloadApiPostFile } from "../../../api/excel";
+import { downloadApiFile } from "../../../api/excel";
+import TimetableBatchExport from "../components/TimetableBatchExport.vue";
+import { type TimetableEntry, entryKey, timetableLanes, withLaneStyle } from "../timetableLayout";
 import { useAuthStore } from "../../../stores/auth";
 import {
   academicTermLabel,
@@ -50,8 +52,6 @@ const isManager = computed(
 const loading = ref(false);
 const publicOptionsLoaded = ref(false);
 const exportingPdf = ref(false);
-const batchExporting = ref(false);
-const batchResourceIds = ref<string[]>([]);
 const calendar = ref<InstanceType<typeof CalendarSubscriptionDialog>>();
 const terms = ref<any[]>([]);
 const colleges = ref<any[]>([]);
@@ -314,15 +314,18 @@ function formatTime(value: string) {
   return value?.slice(0, 5) ?? "";
 }
 
-function gridEntryStyle(entry: any) {
-  return withLaneStyle(entry, visibleGridEntries.value, {
+const gridLanes = computed(() => timetableLanes(visibleGridEntries.value));
+const dayLanes = computed(() => timetableLanes(dayEntries.value));
+
+function gridEntryStyle(entry: TimetableEntry) {
+  return withLaneStyle(entry, gridLanes.value, {
     gridColumn: String(entry.dayOfWeek + 1),
     gridRow: `${entry.startPeriod + 1} / span ${entry.periodCount}`,
   });
 }
 
-function dayEntryStyle(entry: any) {
-  return withLaneStyle(entry, dayEntries.value, {
+function dayEntryStyle(entry: TimetableEntry) {
+  return withLaneStyle(entry, dayLanes.value, {
     gridColumn: "2",
     gridRow: `${entry.startPeriod} / span ${entry.periodCount}`,
   });
@@ -335,15 +338,6 @@ function weeks(entry: any) {
     end: entry.endWeek,
     pattern: entry.weekPattern === "All" ? "" : ` · ${pattern}`,
   });
-}
-
-function entryKey(entry: any) {
-  const kind = entry.isExperiment
-    ? "experiment"
-    : entry.isExam
-      ? "exam"
-      : "course";
-  return `${kind}-${entry.id}-${entry.teachingTaskId ?? ""}`;
 }
 
 function entryTiming(entry: any) {
@@ -435,68 +429,6 @@ function occursInWeek(entry: any, week: number) {
   return true;
 }
 
-function laneFor(entry: any, entries: any[]) {
-  const sameDay = entries
-    .filter((item: any) => item.dayOfWeek === entry.dayOfWeek)
-    .slice()
-    .sort(
-      (a: any, b: any) =>
-        a.startPeriod - b.startPeriod ||
-        b.periodCount - a.periodCount ||
-        String(a.id).localeCompare(String(b.id)),
-    );
-  const layouts = new Map<string, { index: number; count: number }>();
-  let cluster: any[] = [];
-  let clusterEnd = -1;
-
-  const placeCluster = () => {
-    if (!cluster.length) return;
-    const laneEnds: number[] = [];
-    const placed = cluster.map((item: any) => {
-      const start = item.startPeriod;
-      const end = item.startPeriod + item.periodCount;
-      let index = laneEnds.findIndex((laneEnd) => laneEnd <= start);
-      if (index === -1) {
-        index = laneEnds.length;
-        laneEnds.push(end);
-      } else {
-        laneEnds[index] = end;
-      }
-      return { item, index };
-    });
-    const count = Math.max(1, laneEnds.length);
-    placed.forEach(({ item, index }) =>
-      layouts.set(entryKey(item), { index, count }),
-    );
-  };
-
-  sameDay.forEach((item: any) => {
-    const itemEnd = item.startPeriod + item.periodCount;
-    if (cluster.length && item.startPeriod >= clusterEnd) {
-      placeCluster();
-      cluster = [];
-      clusterEnd = -1;
-    }
-    cluster.push(item);
-    clusterEnd = Math.max(clusterEnd, itemEnd);
-  });
-  placeCluster();
-  return layouts.get(entryKey(entry)) ?? { index: 0, count: 1 };
-}
-
-function withLaneStyle(
-  entry: any,
-  entries: any[],
-  base: Record<string, string>,
-) {
-  const lane = laneFor(entry, entries);
-  return {
-    ...base,
-    width: `calc(${100 / lane.count}% - 8px)`,
-    marginLeft: `calc(${(100 / lane.count) * lane.index}% + 4px)`,
-  };
-}
-
 function syncSelectedWeek() {
   const termKey = timetable.value?.term?.id ?? "";
   if (termKey !== loadedTermId.value) {
@@ -577,7 +509,6 @@ async function loadManagementOptions() {
 }
 
 async function onTermChanged() {
-  batchResourceIds.value = [];
   if (isManager.value) await loadManagementOptions();
   await loadTimetable();
 }
@@ -606,7 +537,6 @@ function onBuildingChanged() {
 }
 
 function onResourceTypeChanged() {
-  batchResourceIds.value = [];
   collegeId.value = "";
   majorId.value = "";
   grade.value = undefined;
@@ -619,81 +549,6 @@ function onResourceTypeChanged() {
     teacherId.value = teachers.value[0]?.id ?? "";
   } else {
     classroomId.value = classrooms.value[0]?.id ?? "";
-  }
-}
-
-function resourceLabel(item: any) {
-  if (resourceType.value === "Teacher")
-    return `${item.teacherNumber} · ${item.name}`;
-  if (resourceType.value === "Classroom")
-    return `${item.buildingName} · ${item.name}`;
-  return `${item.code} · ${item.name}`;
-}
-
-function selectFilteredResources() {
-  if (batchResources.value.length > 100) {
-    ElMessage.warning(
-      t("timetableScript.youCanExportUpTo100ItemsAtOnceNarrowYourFilters"),
-    );
-    return;
-  }
-  batchResourceIds.value = batchResources.value.map((item: any) => item.id);
-}
-
-function batchExportPayload() {
-  if (!batchResourceIds.value.length) {
-    ElMessage.warning(
-      t("timetableScript.selectTimetablesFromTheFilteredResultsToExport"),
-    );
-    return null;
-  }
-  return {
-    resourceType: resourceType.value,
-    resourceIds: batchResourceIds.value,
-    academicTermId: termId.value,
-    schedulePlanId: planId.value || undefined,
-  };
-}
-
-async function exportBatchExcel() {
-  const payload = batchExportPayload();
-  if (!payload) return;
-  batchExporting.value = true;
-  try {
-    await downloadApiPostFile(
-      "/timetables/management/export/batch.xlsx",
-      payload,
-      t("timetableScript.batchExcel", {
-        term:
-          terms.value.find((item: any) => item.id === termId.value)?.name ?? "",
-      }),
-    );
-  } catch (error) {
-    ElMessage.error(apiErrorMessage(error));
-  } finally {
-    batchExporting.value = false;
-  }
-}
-
-async function exportBatchPdf() {
-  const payload = batchExportPayload();
-  if (!payload) return;
-  batchExporting.value = true;
-  try {
-    await downloadApiPostFile(
-      "/timetables/management/export/batch.pdf",
-      payload,
-      t("timetableScript.batchPdf", {
-        term:
-          terms.value.find((item: any) => item.id === termId.value)?.name ?? "",
-      }),
-    );
-  } catch (error) {
-    ElMessage.error(
-      t("timetableScript.pdfError", { error: apiErrorMessage(error) }),
-    );
-  } finally {
-    batchExporting.value = false;
   }
 }
 
@@ -1124,61 +979,15 @@ onMounted(async () => {
           })
         }}
       </small>
-      <div v-if="isManager" class="batch-export-panel">
-        <div class="batch-export-heading">
-          <strong>{{ t("attendanceBatch.batchExport") }}</strong>
-          <span>{{
-            t("attendanceBatch.selectUpTo100ItemsFromTheCurrentResults")
-          }}</span>
-        </div>
-        <el-select
-          v-model="batchResourceIds"
-          multiple
-          filterable
-          clearable
-          collapse-tags
-          collapse-tags-tooltip
-          :placeholder="t('attendanceBatch.selectTimetablesToExport')"
-        >
-          <el-option
-            v-for="item in batchResources"
-            :key="item.id"
-            :label="resourceLabel(item)"
-            :value="item.id"
-          />
-        </el-select>
-        <div class="batch-export-actions">
-          <el-button size="small" @click="selectFilteredResources">{{
-            t("attendanceBatch.selectAllFilteredResults")
-          }}</el-button>
-          <el-button
-            size="small"
-            :disabled="!batchResourceIds.length"
-            @click="batchResourceIds = []"
-            >{{ t("attendanceBatch.clear") }}</el-button
-          >
-          <span>{{
-            t("timetableTemplate.countSelected", {
-              count: batchResourceIds.length,
-            })
-          }}</span>
-          <el-button
-            size="small"
-            type="primary"
-            :loading="batchExporting"
-            :disabled="!batchResourceIds.length"
-            @click="exportBatchExcel"
-            >{{ t("timetableTemplate.batchExportExcel") }}</el-button
-          >
-          <el-button
-            size="small"
-            :loading="batchExporting"
-            :disabled="!batchResourceIds.length"
-            @click="exportBatchPdf"
-            >{{ t("timetableTemplate.batchExportPDF") }}</el-button
-          >
-        </div>
-      </div>
+      <TimetableBatchExport
+        v-if="isManager"
+        :key="termId + ':' + resourceType"
+        :resource-type="resourceType"
+        :batch-resources="batchResources"
+        :term-id="termId"
+        :term-name="terms.find((term) => term.id === termId)?.name ?? ''"
+        :plan-id="planId"
+      />
     </section>
 
     <section v-loading="loading" class="timetable-sheet">
@@ -1873,33 +1682,6 @@ onMounted(async () => {
   min-width: 0;
   padding: 2px;
   background: var(--surface);
-}
-.batch-export-panel {
-  display: grid;
-  gap: 10px;
-  width: min(760px, 100%);
-  margin-top: 8px;
-  padding: 14px;
-  border: 1px solid #d7e3ea;
-  border-radius: var(--radius-card);
-  background: #f8fbfc;
-}
-.batch-export-heading {
-  display: flex;
-  align-items: baseline;
-  gap: 10px;
-  color:var(--ink);
-}
-.batch-export-heading span,
-.batch-export-actions span {
-  color:var(--muted);
-  font-size: 12px;
-}
-.batch-export-actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
 }
 .sheet-meta {
   display: flex;
