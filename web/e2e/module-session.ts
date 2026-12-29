@@ -1,8 +1,8 @@
 import type { Page } from '@playwright/test'
 
-export async function moduleSession(page: Page, role: string, pluginId?: string) {
+export async function moduleSession(page: Page, role: string, pluginId?: string, permissions: string[] = []) {
   const user = { id: 'viewer', userName: 'viewer', displayName: '测试用户', roles: [role],
-    permissions: [], effectiveDataScope: role === 'SuperAdmin' ? 'All' : 'Self' }
+    permissions, effectiveDataScope: role === 'SuperAdmin' ? 'All' : 'Self' }
   await page.addInitScript(value => {
     localStorage.setItem('jiaowu_token', 'test-token')
     localStorage.setItem('jiaowu_user', JSON.stringify(value))
