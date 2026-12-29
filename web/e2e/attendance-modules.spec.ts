@@ -69,3 +69,35 @@ test('teacher filters statistics and closes a rotating check-in code', async ({ 
   await expect(page.locator('.statistics-chart')).toHaveCount(0)
   expect(requests).toBe(2)
 })
+
+test('a late location result cannot populate a new attendance sheet', async ({ page }) => {
+  await moduleSession(page, 'Teacher')
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'geolocation', { value: {
+      getCurrentPosition(success: PositionCallback) {
+        window.addEventListener('mock-position', () => success({
+          coords: { latitude: 30, longitude: 120, accuracy: 3 },
+        } as GeolocationPosition), { once: true })
+      },
+    } })
+  })
+  await page.route('**/api/attendance/my-tasks*', route => route.fulfill({ json: {
+    items: [{ id: 'design', courseName: '设计基础', taskNumber: 'A1', status: 'Published' }], total: 1,
+  } }))
+  await page.route('**/api/attendance/sheets*', route => route.fulfill({ json: { items: [], total: 0 } }))
+  await page.goto('/teacher-attendance')
+  const open = page.getByRole('button', { name: '新建考勤表' })
+  const location = page.locator('.method-options button').filter({ hasText: '定位签到' })
+  const capture = page.locator('.location-anchor button')
+  await open.click()
+  await location.click()
+  await capture.click()
+  await expect(capture).toHaveClass(/is-loading/)
+  await page.locator('.el-dialog:visible .el-dialog__footer button').first().click()
+  await expect(location).toBeHidden()
+  await open.click()
+  await location.click()
+  await page.evaluate(() => window.dispatchEvent(new Event('mock-position')))
+  await expect(capture).not.toHaveClass(/is-loading/)
+  await expect(capture).toContainText('获取位置')
+})
