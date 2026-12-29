@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { getDisplayLocale } from "../i18n";
+import { getDisplayLocale } from "../../../i18n";
 import { useI18n } from "vue-i18n";
 const { t } = useI18n();
 import { computed, onMounted, reactive, ref } from "vue";
@@ -9,10 +9,10 @@ import {
   WarningFilled,
 } from "@element-plus/icons-vue";
 import { ElMessage, ElMessageBox } from "element-plus";
-import http, { apiErrorMessage } from "../api/http";
-import AppUpdateManagementPanel from "../components/AppUpdateManagementPanel.vue";
-import PerformanceReportPanel from "../components/PerformanceReportPanel.vue";
-import { useAuthStore } from "../stores/auth";
+import http, { apiErrorMessage } from "../../../api/http";
+import AppUpdateManagementPanel from "../../../components/AppUpdateManagementPanel.vue";
+import PerformanceReportPanel from "../../../components/PerformanceReportPanel.vue";
+import { useAuthStore } from "../../../stores/auth";
 
 type HealthStatus = "healthy" | "warning" | "unhealthy";
 

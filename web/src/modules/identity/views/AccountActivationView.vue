@@ -2,9 +2,9 @@
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
-import http, { apiErrorMessage } from '../api/http'
-import { branding } from '../config/branding'
-import LocaleSwitcher from '../components/LocaleSwitcher.vue'
+import http, { apiErrorMessage } from '../../../api/http'
+import { branding } from '../../../config/branding'
+import LocaleSwitcher from '../../../components/LocaleSwitcher.vue'
 
 const router = useRouter()
 const { t } = useI18n()

@@ -2,10 +2,10 @@
 import { onMounted, reactive, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
-import http, { apiErrorMessage } from '../api/http'
-import { useAuthStore } from '../stores/auth'
-import { safeAuthRedirect } from '../utils/navigate'
-import LocaleSwitcher from '../components/LocaleSwitcher.vue'
+import http, { apiErrorMessage } from '../../../api/http'
+import { useAuthStore } from '../../../stores/auth'
+import { safeAuthRedirect } from '../../../utils/navigate'
+import LocaleSwitcher from '../../../components/LocaleSwitcher.vue'
 
 const route = useRoute()
 const router = useRouter()

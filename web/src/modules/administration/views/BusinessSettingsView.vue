@@ -2,9 +2,9 @@
 import { useI18n } from 'vue-i18n'
 import { onMounted, reactive, ref } from 'vue'
 import { ElMessage } from 'element-plus'
-import http, { apiErrorMessage } from '../api/http'
-import { refreshBranding } from '../config/branding'
-import FilePreviewSettings from '../components/FilePreviewSettings.vue'
+import http, { apiErrorMessage } from '../../../api/http'
+import { refreshBranding } from '../../../config/branding'
+import FilePreviewSettings from '../../../components/FilePreviewSettings.vue'
 
 const { t } = useI18n()
 const form = reactive({ brandName: '', institutionName: '', productName: '', shortName: '', tagline: '', description: '', issuingOffice: '', documentNumberPrefix: '', gradeAppealWindowDays: 14 })

@@ -2,7 +2,7 @@
 import { useI18n } from 'vue-i18n'
 import { onMounted, ref } from 'vue'
 import { ElMessage } from 'element-plus'
-import http, { apiErrorMessage } from '../api/http'
+import http, { apiErrorMessage } from '../../../api/http'
 
 const { t, locale } = useI18n()
 interface LicenseStatus { machineCode: string; isLicensed: boolean; expiresAt: string | null; type: string | null; isExpired: boolean; maintenanceOrganization: string | null }

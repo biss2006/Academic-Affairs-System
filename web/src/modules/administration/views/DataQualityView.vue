@@ -2,8 +2,8 @@
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Download, Refresh, Search } from '@element-plus/icons-vue'
-import http, { apiErrorMessage } from '../api/http'
-import { downloadApiFile } from '../api/excel'
+import http, { apiErrorMessage } from '../../../api/http'
+import { downloadApiFile } from '../../../api/excel'
 
 const loading = ref(false)
 const scanning = ref(false)

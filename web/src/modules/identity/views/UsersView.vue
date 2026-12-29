@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import CustomExportDialog from "../components/CustomExportDialog.vue";
+import CustomExportDialog from "../../../components/CustomExportDialog.vue";
 import { useI18n } from "vue-i18n";
-import { getDisplayLocale } from "../i18n";
+import { getDisplayLocale } from "../../../i18n";
 const { t, te } = useI18n();
 import { computed, onMounted, reactive, ref } from "vue";
 import {
@@ -14,8 +14,8 @@ import {
   Upload,
 } from "@element-plus/icons-vue";
 import { ElMessage, ElMessageBox } from "element-plus";
-import http, { apiErrorMessage } from "../api/http";
-import { downloadApiFile, importExcel } from "../api/excel";
+import http, { apiErrorMessage } from "../../../api/http";
+import { downloadApiFile, importExcel } from "../../../api/excel";
 
 interface UserRow {
   id: string;

@@ -3,8 +3,8 @@ import { computed, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { ArrowRight, Calendar, DocumentChecked, Reading } from '@element-plus/icons-vue'
 import { useRouter } from 'vue-router'
-import http from '../api/http'
-import AcademicCalendarReminder from '../components/AcademicCalendarReminder.vue'
+import http from '../../../api/http'
+import AcademicCalendarReminder from '../../../components/AcademicCalendarReminder.vue'
 
 interface Greeting { title: string; subtitle: string; narrative: string; label: string; insights: Array<{ label: string; value: string; hint: string; tone: string }> }
 interface Sheet { id: string; courseName: string; taskName: string; classNames: string[]; sheet?: { status: string; studentCount: number; completedCount: number } }

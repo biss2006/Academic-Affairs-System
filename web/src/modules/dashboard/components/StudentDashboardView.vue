@@ -3,9 +3,9 @@ import { computed, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { ArrowRight, Bell, Calendar, Clock, Location, Reading } from '@element-plus/icons-vue'
 import { useRouter } from 'vue-router'
-import http from '../api/http'
-import { useAuthStore } from '../stores/auth'
-import AcademicCalendarReminder from '../components/AcademicCalendarReminder.vue'
+import http from '../../../api/http'
+import { useAuthStore } from '../../../stores/auth'
+import AcademicCalendarReminder from '../../../components/AcademicCalendarReminder.vue'
 
 interface TimetableSlot {
   periodNumber: number

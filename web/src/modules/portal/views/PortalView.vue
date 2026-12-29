@@ -2,11 +2,11 @@
 import { ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { useI18n } from 'vue-i18n'
-import http from '../api/http'
-import { branding } from '../config/branding'
-import { useAuthStore } from '../stores/auth'
-import LocaleSwitcher from '../components/LocaleSwitcher.vue'
-import RichMessageContent from '../components/RichMessageContent.vue'
+import http from '../../../api/http'
+import { branding } from '../../../config/branding'
+import { useAuthStore } from '../../../stores/auth'
+import LocaleSwitcher from '../../../components/LocaleSwitcher.vue'
+import RichMessageContent from '../../../components/RichMessageContent.vue'
 
 interface Announcement { id: string; title: string; content?: string; isRichText?: boolean; category: string; publisher: string; createdAt: string; isPinned?: boolean }
 const { t, locale } = useI18n()

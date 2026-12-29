@@ -2,9 +2,9 @@
 import { defineAsyncComponent, onMounted, reactive, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { ElMessage } from 'element-plus'
-import http, { apiErrorMessage } from '../api/http'
+import http, { apiErrorMessage } from '../../../api/http'
 
-const PortalRichTextEditor = defineAsyncComponent(() => import('../components/PortalRichTextEditor.vue'))
+const PortalRichTextEditor = defineAsyncComponent(() => import('../../../components/PortalRichTextEditor.vue'))
 interface Announcement { isRichText: boolean; id: string; title: string; content: string; category: string; publisher: string; isPublished: boolean; isPinned: boolean; startsAt: string | null; endsAt: string | null }
 const { t } = useI18n()
 const page = ref(1), total = ref(0)

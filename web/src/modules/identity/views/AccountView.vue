@@ -2,12 +2,12 @@
 import { onMounted, reactive, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
-import http, { apiErrorMessage } from '../api/http'
-import { useAuthStore } from '../stores/auth'
-import { isNativeApp } from '../auth/session'
-import { beginNativeSsoLogin, openSsoLogin } from '../services/nativeAppLinks'
-import { createPasskey, isPasskeyCancellation, passkeysSupported } from '../services/passkeys'
-import { formatDate } from '../i18n/format'
+import http, { apiErrorMessage } from '../../../api/http'
+import { useAuthStore } from '../../../stores/auth'
+import { isNativeApp } from '../../../auth/session'
+import { beginNativeSsoLogin, openSsoLogin } from '../../../services/nativeAppLinks'
+import { createPasskey, isPasskeyCancellation, passkeysSupported } from '../../../services/passkeys'
+import { formatDate } from '../../../i18n/format'
 
 const route = useRoute()
 const router = useRouter()

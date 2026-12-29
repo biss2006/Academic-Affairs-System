@@ -8,24 +8,24 @@ const router = createRouter({
     ? createWebHashHistory()
     : createWebHistory(),
   routes: [
-    { path: "/", name: "portal", component: () => import("../views/PortalView.vue"), meta: { public: true } },
-    { path: "/announcements/:id", name: "portal-announcement", component: () => import("../views/PortalView.vue"), meta: { public: true } },
+    { path: "/", name: "portal", component: () => import("../modules/portal/views/PortalView.vue"), meta: { public: true } },
+    { path: "/announcements/:id", name: "portal-announcement", component: () => import("../modules/portal/views/PortalView.vue"), meta: { public: true } },
     {
       path: '/login',
       name: 'login',
-      component: () => import('../views/LoginView.vue'),
+      component: () => import('../modules/identity/views/LoginView.vue'),
       meta: { public: true },
     },
     {
       path: '/sso/callback',
       name: 'sso-callback',
-      component: () => import('../views/SsoCallbackView.vue'),
+      component: () => import('../modules/identity/views/SsoCallbackView.vue'),
       meta: { public: true },
     },
     {
       path: '/sso/bind',
       name: 'sso-bind',
-      component: () => import('../views/SsoBindView.vue'),
+      component: () => import('../modules/identity/views/SsoBindView.vue'),
       meta: { public: true },
     },
     {
@@ -43,7 +43,7 @@ const router = createRouter({
     {
       path: '/activate',
       name: 'activate-account',
-      component: () => import('../views/AccountActivationView.vue'),
+      component: () => import('../modules/identity/views/AccountActivationView.vue'),
       meta: { public: true },
     },
     {
@@ -62,16 +62,16 @@ const router = createRouter({
       path: '/',
       component: AdminLayout,
       children: [
-        { path: 'portal-management', name: 'portal-management', component: () => import('../views/PortalManagementView.vue'), meta: { roles: ['SuperAdmin', 'AcademicAdmin'] } },
+        { path: 'portal-management', name: 'portal-management', component: () => import('../modules/portal/views/PortalManagementView.vue'), meta: { roles: ['SuperAdmin', 'AcademicAdmin'] } },
         {
           path: 'dashboard',
           name: 'dashboard',
-          component: () => import('../views/DashboardView.vue'),
+          component: () => import('../modules/dashboard/views/DashboardView.vue'),
         },
         {
           path: 'account',
           name: 'account',
-          component: () => import('../views/AccountView.vue'),
+          component: () => import('../modules/identity/views/AccountView.vue'),
         },
         {
           path: 'my-profile',
@@ -512,37 +512,37 @@ const router = createRouter({
         {
           path: 'users',
           name: 'users',
-          component: () => import('../views/UsersView.vue'),
+          component: () => import('../modules/identity/views/UsersView.vue'),
           meta: { permission: 'identity.users.manage' },
         },
         {
           path: 'business-settings',
           name: 'business-settings',
-          component: () => import('../views/BusinessSettingsView.vue'),
+          component: () => import('../modules/administration/views/BusinessSettingsView.vue'),
           meta: { roles: ['SuperAdmin'] },
         },
         {
           path: 'operations',
           name: 'operations',
-          component: () => import('../views/OperationsConsoleView.vue'),
+          component: () => import('../modules/administration/views/OperationsConsoleView.vue'),
           meta: { permission: 'system.operations.view' },
         },
         {
           path: 'licenses',
           name: 'licenses',
-          component: () => import('../views/LicensesView.vue'),
+          component: () => import('../modules/administration/views/LicensesView.vue'),
           meta: { roles: ['SuperAdmin'] },
         },
         {
           path: 'data-quality',
           name: 'data-quality',
-          component: () => import('../views/DataQualityView.vue'),
+          component: () => import('../modules/administration/views/DataQualityView.vue'),
           meta: { roles: ['SuperAdmin', 'AcademicAdmin', 'CollegeAdmin'] },
         },
         {
           path: 'plugins',
           name: 'plugins',
-          component: () => import('../views/PluginsView.vue'),
+          component: () => import('../modules/administration/views/PluginsView.vue'),
           meta: { permission: 'system.plugins.manage' },
         },
         {
