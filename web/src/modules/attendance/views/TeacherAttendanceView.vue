@@ -1,7 +1,8 @@
 <script setup lang="ts">
+import AttendanceRecordTable from "../components/AttendanceRecordTable.vue";
 import AttendanceSheetDialog from "../components/AttendanceSheetDialog.vue";
 import { getDisplayLocale } from "../../../i18n";
-import { formatServerTime, serverUtcTime, useCheckInClock } from "../composables/useCheckInClock";
+import { serverUtcTime, useCheckInClock } from "../composables/useCheckInClock";
 import { useI18n } from "vue-i18n";
 const { t } = useI18n();
 import { computed, onMounted, ref } from "vue";
@@ -257,20 +258,6 @@ function remainingLabel(sheet: { checkInEndsAt?: string }) {
     : t("teacherAttendanceScript.checkInHasEnded");
 }
 
-const riskLabels = computed<Record<string, string>>(() => ({
-  SharedDevice: t("teacherAttendanceScript.sharedDevice"),
-  HighFrequency: t("teacherAttendanceScript.frequentAttempts"),
-  RepeatedFailures: t("teacherAttendanceScript.repeatedFailures"),
-  MissingDeviceId: t("teacherAttendanceScript.missingDeviceID"),
-}));
-
-function devicePlatformLabel(value: string | null | undefined) {
-  if (value === "android") return "Android App";
-  if (value === "ios") return "iOS App";
-  if (value === "web") return t("teacherAttendanceScript.browser");
-  return value || t("teacherAttendanceScript.unknownDevice");
-}
-
 async function closeCheckIn() {
   if (!sheetDetail.value?.sheet) return;
   try {
@@ -397,21 +384,6 @@ function isSubmitted(status: string | number) {
 
 function isDraft(status: string | number) {
   return normalizeStatus(status) === "Draft" || status === 1;
-}
-
-function batchStatus(status: string) {
-  if (!sheetDetail.value?.sheet?.records) return;
-  sheetDetail.value.sheet.records.forEach((record: any) => {
-    record.status = status;
-  });
-}
-
-function countStatus(status: string) {
-  return (
-    sheetDetail.value?.sheet?.records?.filter(
-      (record: any) => normalizeStatus(record.status) === status,
-    ).length ?? 0
-  );
 }
 
 onMounted(async () => {
@@ -835,159 +807,15 @@ onMounted(async () => {
               }}
             </p>
           </div>
-          <div v-if="sheetDetail.canEdit" class="batch-row">
-            <span>{{ t("attendanceBatch.setInBulk") }}</span>
-            <el-button size="small" @click="batchStatus('Present')">{{
-              t("attendanceBatch.markAllPresent")
-            }}</el-button>
-            <el-button size="small" @click="batchStatus('Absent')">{{
-              t("attendanceBatch.markAllAbsent")
-            }}</el-button>
-            <el-button size="small" @click="batchStatus('Late')">{{
-              t("attendanceBatch.markAllLate")
-            }}</el-button>
-            <small>{{
-              t(
-                "teacherAttendanceTemplate.presentPresentAbsentAbsentLateLateLeaveLeaveExemptExcused",
-                {
-                  present: countStatus("Present"),
-                  absent: countStatus("Absent"),
-                  late: countStatus("Late"),
-                  leave: countStatus("Leave"),
-                  excused: countStatus("Excused"),
-                },
-              )
-            }}</small>
-          </div>
-          <el-table
-            :data="sheetDetail.sheet.records"
-            class="data-table"
-            size="small"
-          >
-            <el-table-column
-              :label="t('businessLabels.studentNumber')"
-              width="120"
-            >
-              <template #default="{ row }"
-                ><span class="registry-number">{{
-                  row.studentNumber
-                }}</span></template
-              >
-            </el-table-column>
-            <el-table-column :label="t('businessLabels.name')" min-width="110">
-              <template #default="{ row }">
-                <span>{{ row.name }}</span>
-                <el-tag
-                  v-if="row.isExempt"
-                  size="small"
-                  type="success"
-                  class="student-flag"
-                  >{{ t("attendanceBatch.exempt") }}</el-tag
-                >
-                <el-tag
-                  v-if="row.isDeferred"
-                  size="small"
-                  type="warning"
-                  class="student-flag"
-                  >{{ t("studentCurriculum.examStatuses.Deferred") }}</el-tag
-                >
-              </template>
-            </el-table-column>
-            <el-table-column
-              :label="t('businessLabels.attendance')"
-              width="110"
-            >
-              <template #default="{ row }">
-                <el-select
-                  v-if="sheetDetail.canEdit"
-                  v-model="row.status"
-                  size="small"
-                >
-                  <el-option
-                    v-for="option in statusOptions"
-                    :key="option.value"
-                    :label="option.label"
-                    :value="option.value"
-                  />
-                </el-select>
-                <span v-else>{{ statusLabel(row.status) }}</span>
-              </template>
-            </el-table-column>
-            <el-table-column
-              v-if="isOnlineMethod(sheetDetail.sheet.checkInMethod)"
-              :label="t('attendanceBatch.selfCheckIn')"
-              min-width="250"
-            >
-              <template #default="{ row }">
-                <div v-if="row.checkInAt" class="record-check-in">
-                  <b>{{ methodLabel(row.checkedInMethod) }}</b>
-                  <span>{{ formatServerTime(row.checkInAt) }}</span>
-                  <small v-if="row.checkInDistanceMeters !== null">
-                    {{
-                      t("teacherAttendanceTemplate.distanceMFromCheckInPoint", {
-                        distance: Math.round(row.checkInDistanceMeters),
-                      })
-                    }}
-                  </small>
-                  <small v-if="row.checkInAudit">
-                    {{ devicePlatformLabel(row.checkInAudit.devicePlatform) }}
-                    {{
-                      t("teacherAttendanceTemplate.deviceDevice", {
-                        device:
-                          row.checkInAudit.deviceCode ||
-                          t("teacherAttendanceTemplate.unknown"),
-                      })
-                    }}
-                  </small>
-                  <small v-if="row.checkInAudit?.ipAddress">
-                    {{ t('displayLabels.ip') }} {{ row.checkInAudit.ipAddress }}
-                    <template v-if="row.checkInAudit.sameIpStudentCount > 1">
-                      {{
-                        t(
-                          "teacherAttendanceTemplate.countStudentsShareThisIP",
-                          { count: row.checkInAudit.sameIpStudentCount },
-                        )
-                      }}
-                    </template>
-                  </small>
-                  <div v-if="row.riskFlags?.length" class="check-in-risks">
-                    <el-tag
-                      v-for="flag in row.riskFlags"
-                      :key="flag"
-                      size="small"
-                      type="danger"
-                      >{{ riskLabels[flag] || flag }}</el-tag
-                    >
-                  </div>
-                  <small v-if="row.failedAttemptCount">
-                    {{
-                      t(
-                        "teacherAttendanceTemplate.attemptsAttemptsFailedFailed",
-                        {
-                          attempts: row.attemptCount,
-                          failed: row.failedAttemptCount,
-                        },
-                      )
-                    }}
-                  </small>
-                </div>
-                <span v-else class="muted-cell">{{
-                  t("attendanceBatch.notCheckedIn")
-                }}</span>
-              </template>
-            </el-table-column>
-            <el-table-column :label="t('businessLabels.notes')" min-width="120">
-              <template #default="{ row }">
-                <el-input
-                  v-if="sheetDetail.canEdit"
-                  v-model="row.notes"
-                  size="small"
-                  maxlength="300"
-                />
-                <span v-else>{{ row.notes || "—" }}</span>
-              </template>
-            </el-table-column>
-          </el-table>
+          <AttendanceRecordTable
+            v-model:records="sheetDetail.sheet.records"
+            :can-edit="sheetDetail.canEdit"
+            :online="isOnlineMethod(sheetDetail.sheet.checkInMethod)"
+            :status-options="statusOptions"
+            :normalize-status="normalizeStatus"
+            :status-label="statusLabel"
+            :method-label="methodLabel"
+          />
         </aside>
       </template>
 
@@ -1307,51 +1135,6 @@ onMounted(async () => {
 .check-in-console > p svg {
   width: 12px;
 }
-.batch-row {
-  padding: 8px 14px;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  border-bottom: 1px solid var(--line);
-  background: var(--surface);
-}
-.batch-row > span {
-  font-size: 11px;
-  color: var(--muted);
-}
-.batch-row > small {
-  margin-left: auto;
-  font-size: 10px;
-  color: var(--muted);
-}
-.student-flag {
-  margin-left: 4px;
-}
-.record-check-in {
-  display: grid;
-  gap: 1px;
-  line-height: 1.25;
-}
-.record-check-in b {
-  color: #176b87;
-  font-size: 10px;
-}
-.record-check-in span,
-.record-check-in small,
-.muted-cell {
-  color: var(--muted);
-  font-size: 10px;
-}
-.check-in-risks {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-  margin-top: 3px;
-}
-.check-in-risks :deep(.el-tag) {
-  height: 19px;
-  font-size: 9px;
-}
 .risk-summary {
   color: #ffdbb0 !important;
   font-weight: 700;
@@ -1406,14 +1189,6 @@ onMounted(async () => {
   }
   .mode-switch {
     margin-left: auto;
-  }
-  .batch-row {
-    align-items: flex-start;
-    flex-wrap: wrap;
-  }
-  .batch-row > small {
-    width: 100%;
-    margin-left: 0;
   }
 }
 </style>

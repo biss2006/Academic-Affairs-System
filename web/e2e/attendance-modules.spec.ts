@@ -101,3 +101,29 @@ test('a late location result cannot populate a new attendance sheet', async ({ p
   await expect(capture).not.toHaveClass(/is-loading/)
   await expect(capture).toContainText('获取位置')
 })
+
+test('bulk attendance counts mixed status formats and preserves notes when saving', async ({ page }) => {
+  await moduleSession(page, 'Teacher')
+  const course = { id: 'design', courseName: 'Design', taskNumber: 'A1' }
+  const sheet = { id: 'one', name: 'Roll call', attendanceDate: '2026-03-10', status: 'Draft',
+    checkInMethod: 'Manual', records: [
+      { studentId: 'a', status: 1, notes: 'keep' },
+      { studentId: 'b', status: 'Late', notes: '' },
+    ] }
+  await page.route('**/attendance/my-tasks*', route => route.fulfill({ json: { items: [course], total: 1 } }))
+  await page.route('**/attendance/sheets?*', route => route.fulfill({ json: { items: [sheet], total: 1 } }))
+  await page.route('**/attendance/sheets/one', route => route.fulfill({ json: { sheet, canEdit: true } }))
+  const writes: unknown[] = []
+  await page.route('**/attendance/sheets/one/records', route => {
+    writes.push(route.request().postDataJSON())
+    return route.fulfill({ status: 204 })
+  })
+  await page.goto('/teacher-attendance')
+  await page.getByText('Roll call').first().click()
+  const summary = page.locator('.batch-row small')
+  await expect(summary).toContainText('出勤 1 · 缺勤 0 · 迟到 1')
+  await page.getByRole('button', { name: '全部缺勤' }).click()
+  await expect(summary).toContainText('出勤 0 · 缺勤 2 · 迟到 0')
+  await page.getByRole('button', { name: /^保\s*存$/ }).click()
+  await expect.poll(() => writes).toEqual([{ records: sheet.records.map(record => ({ ...record, status: 'Absent' })) }])
+})

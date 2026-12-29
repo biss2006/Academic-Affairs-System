@@ -206,3 +206,42 @@ test('publication requires confirmation and isolates progress by plan', async ({
   await expect(page.locator('.auto-schedule-progress')).toHaveCount(0)
   expect(writes).toEqual(['/api/schedules/plans/one/publish'])
 })
+
+test('timetable queries once per resource and ignores a superseded class response', async ({ page }) => {
+  await moduleSession(page, 'SuperAdmin')
+  const root = '**/api/timetables/'
+  const options = { classes: [{ id: 'class', name: 'A', code: 'A', grade: 2026 }], colleges: [], majors: [], terms: [term] }
+  await page.route(root + 'options', route => route.fulfill({ json: options }))
+  await page.route(root + 'management/options?*', route => route.fulfill({ json: {
+    ...options, teachers: [{ id: 'teacher', teacherNumber: 'T', name: 'Teacher' }],
+    campuses: [], buildings: [], classrooms: [], plans: [{ id: 'v1', status: 'Published', version: 'V1' }],
+  } }))
+  const gate = Promise.withResolvers<void>()
+  const done = Promise.withResolvers<void>()
+  const queries: string[] = []
+  await page.route(root + 'management/query?*', async route => {
+    const params = new URL(route.request().url()).searchParams
+    const id = params.get('resourceId')
+    queries.push(id + ':' + params.get('schedulePlanId'))
+    if (id === 'class') await gate.promise
+    try {
+      await route.fulfill({ json: {
+        term: { ...term, startDate: '2024-01-01', endDate: '2024-02-01' }, subject: { name: id },
+        slots: [], examEntries: [], experimentEntries: [], flexibleCourses: [],
+        entries: [{ id, dayOfWeek: 1, startPeriod: 1, periodCount: 2, courseName: 'Course ' + id,
+          startWeek: 1, endWeek: 4, weekPattern: 'All', teacherNames: [] }],
+      } })
+    } finally {
+      if (id === 'class') done.resolve()
+    }
+  })
+  await page.goto('/class-timetable')
+  await expect.poll(() => queries).toEqual(['class:v1'])
+  await page.locator('.resource-type-tabs label').nth(1).click()
+  await expect(page.locator('.course-block')).toContainText('Course teacher')
+  gate.resolve()
+  await done.promise
+  await page.waitForLoadState('networkidle')
+  await expect(page.locator('.course-block')).toContainText('Course teacher')
+  expect(queries).toEqual(['class:v1', 'teacher:v1'])
+})

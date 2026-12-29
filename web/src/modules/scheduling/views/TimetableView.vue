@@ -1,10 +1,11 @@
 <script setup lang="ts">
+import { useTimetableQuery } from "../composables/useTimetableQuery";
 import TimetableGrid from "../components/TimetableGrid.vue";
 import CalendarSubscriptionDialog from "../components/CalendarSubscriptionDialog.vue";
 import { getDisplayLocale } from "../../../i18n";
 import { useI18n } from "vue-i18n";
 const { t } = useI18n();
-import { computed, onMounted, ref, watch } from "vue";
+import { computed, ref, watch } from "vue";
 import {
   ArrowLeft,
   ArrowRight,
@@ -12,88 +13,29 @@ import {
   Document,
   Download,
 } from "@element-plus/icons-vue";
-import { useRoute } from "vue-router";
-import http, { apiErrorMessage } from "../../../api/http";
+import { apiErrorMessage } from "../../../api/http";
 import { downloadApiFile } from "../../../api/excel";
 import TimetableBatchExport from "../components/TimetableBatchExport.vue";
 import { entryKey } from "../timetableLayout";
-import { useAuthStore } from "../../../stores/auth";
 import {
   academicTermLabel,
   academicTermOptionClass,
-  defaultAcademicTermId,
 } from "../../../utils/academicTerms";
 import { branding } from "../../../config/branding";
 
-const route = useRoute();
-const auth = useAuthStore();
-const isMine = computed(() => route.meta.mine === true);
-const isPublic = computed(() => route.meta.public === true);
-const isTeacherView = computed(() => route.meta.teacherView === true);
-const isTeacher = computed(
-  () =>
-    auth.user?.roles.includes("Teacher") &&
-    !auth.user?.roles.some((role) =>
-      ["SuperAdmin", "AcademicAdmin", "CollegeAdmin"].includes(role),
-    ),
-);
-const teacherIdParam = computed(
-  () => route.params.teacherId as string | undefined,
-);
-const isManager = computed(
-  () =>
-    !isMine.value &&
-    !isPublic.value &&
-    !isTeacherView.value &&
-    (auth.user?.roles.some((role) =>
-      ["SuperAdmin", "AcademicAdmin", "CollegeAdmin", "Leader"].includes(role),
-    ) ??
-      false),
-);
-const loading = ref(false);
-const publicOptionsLoaded = ref(false);
+const {
+  isMine, isPublic, isTeacherView, isTeacher,
+  teacherIdParam, isManager, loading, publicOptionsLoaded, terms,
+  colleges, campuses, plans,
+  termId, planId, resourceType, grade, collegeId,
+  majorId, classId, teacherId, campusId, buildingId,
+  classroomId, timetable, moodleCourses, moodleCoursesLoading, isStudentMine,
+  grades, filteredMajors, filteredClasses, filteredTeachers, filteredBuildings,
+  filteredClassrooms, selectedResourceId, batchResources, onGradeChanged, onCollegeChanged,
+  onMajorChanged, onCampusChanged, onBuildingChanged, onResourceTypeChanged, resourcesReady,
+} = useTimetableQuery();
 const exportingPdf = ref(false);
 const calendar = ref<InstanceType<typeof CalendarSubscriptionDialog>>();
-const terms = ref<any[]>([]);
-const colleges = ref<any[]>([]);
-const majors = ref<any[]>([]);
-const classes = ref<any[]>([]);
-const teachers = ref<any[]>([]);
-const campuses = ref<any[]>([]);
-const buildings = ref<any[]>([]);
-const classrooms = ref<any[]>([]);
-const plans = ref<any[]>([]);
-const termId = ref("");
-const planId = ref("");
-const resourceType = ref<"Class" | "Teacher" | "Classroom">("Class");
-const grade = ref<number | undefined>();
-const collegeId = ref("");
-const majorId = ref("");
-const classId = ref("");
-const teacherId = ref("");
-const campusId = ref("");
-const buildingId = ref("");
-const classroomId = ref("");
-const timetable = ref<any | null>(null);
-const moodleCourses = ref<Array<{ id: string; taskNumber: string; taskName: string; courseName: string; moodleCourseUrl: string }>>([]);
-const moodleCoursesLoading = ref(false);
-let moodleRequest = 0;
-const isStudentMine = computed(() => isMine.value && (auth.user?.roles.includes("Student") ?? false));
-
-watch([termId, isStudentMine], async ([term, enabled]) => {
-  const request = ++moodleRequest;
-  moodleCourses.value = [];
-  if (!term || !enabled) { moodleCoursesLoading.value = false; return; }
-  moodleCoursesLoading.value = true;
-  try {
-    const result = await http.get('/course-selections/my-moodle-courses', { params: { academicTermId: term } });
-    if (request === moodleRequest) moodleCourses.value = result.data;
-  } catch (error) {
-    if (request === moodleRequest) ElMessage.error(apiErrorMessage(error));
-  } finally {
-    if (request === moodleRequest) moodleCoursesLoading.value = false;
-  }
-}, { immediate: true });
 const viewMode = ref<"overview" | "week" | "day">("week");
 const selectedWeek = ref(1);
 const selectedDay = ref(1);
@@ -123,49 +65,6 @@ const experimentModeLabels = computed<Record<string, string>>(() => ({
   SelfScheduled: t("timetableScript.selfBooked"),
 }));
 
-const grades = computed(() =>
-  [...new Set(classes.value.map((item) => item.grade))].sort((a, b) => b - a),
-);
-const filteredMajors = computed(() =>
-  majors.value.filter(
-    (item) => !collegeId.value || item.collegeId === collegeId.value,
-  ),
-);
-const filteredClasses = computed(() =>
-  classes.value.filter(
-    (item) =>
-      (!grade.value || item.grade === grade.value) &&
-      (!collegeId.value || item.collegeId === collegeId.value) &&
-      (!majorId.value || item.majorId === majorId.value),
-  ),
-);
-const filteredTeachers = computed(() =>
-  teachers.value.filter(
-    (item) => !collegeId.value || item.collegeId === collegeId.value,
-  ),
-);
-const filteredBuildings = computed(() =>
-  buildings.value.filter(
-    (item) => !campusId.value || item.campusId === campusId.value,
-  ),
-);
-const filteredClassrooms = computed(() =>
-  classrooms.value.filter(
-    (item) =>
-      (!campusId.value || item.campusId === campusId.value) &&
-      (!buildingId.value || item.buildingId === buildingId.value),
-  ),
-);
-const selectedResourceId = computed(() => {
-  if (resourceType.value === "Teacher") return teacherId.value;
-  if (resourceType.value === "Classroom") return classroomId.value;
-  return classId.value;
-});
-const batchResources = computed(() => {
-  if (resourceType.value === "Teacher") return filteredTeachers.value;
-  if (resourceType.value === "Classroom") return filteredClassrooms.value;
-  return filteredClasses.value;
-});
 const slotMap = computed<Map<number, any>>(
   () =>
     new Map<number, any>(
@@ -429,159 +328,6 @@ function changeWeek(delta: number) {
   );
 }
 
-function setClassFilters(item: any) {
-  if (!item) return;
-  grade.value = item.grade;
-  collegeId.value = item.collegeId;
-  majorId.value = item.majorId;
-}
-
-async function loadPublicOptions() {
-  const { data } = await http.get("/timetables/options");
-  terms.value = data.terms;
-  colleges.value = data.colleges;
-  majors.value = data.majors;
-  classes.value = data.classes;
-  termId.value =
-    defaultAcademicTermId(data.terms) ??
-    data.terms.find((item: any) => item.hasPublishedTimetable)?.id ??
-    "";
-  const studentClassId = auth.user?.roles.includes("Student")
-    ? (await http.get("/timetables/my-class")).data.administrativeClassId
-    : undefined;
-  const initialClass =
-    data.classes.find((item: any) => item.id === studentClassId) ??
-    data.classes.find((item: any) => item.hasPublishedTimetable) ??
-    data.classes[0];
-  classId.value = initialClass?.id ?? "";
-  setClassFilters(initialClass);
-}
-
-async function loadManagementOptions() {
-  if (!isManager.value || !termId.value) return;
-  const { data } = await http.get("/timetables/management/options", {
-    params: { academicTermId: termId.value },
-  });
-  plans.value = data.plans;
-  colleges.value = data.colleges;
-  majors.value = data.majors;
-  classes.value = data.classes;
-  teachers.value = data.teachers;
-  campuses.value = data.campuses;
-  buildings.value = data.buildings;
-  classrooms.value = data.classrooms;
-  if (!data.plans.some((item: any) => item.id === planId.value)) {
-    planId.value =
-      data.plans.find((item: any) => item.status === "Published")?.id ??
-      data.plans[0]?.id ??
-      "";
-  }
-  if (!data.classes.some((item: any) => item.id === classId.value)) {
-    classId.value = data.classes[0]?.id ?? "";
-    setClassFilters(data.classes[0]);
-  }
-  if (!data.teachers.some((item: any) => item.id === teacherId.value)) {
-    teacherId.value = data.teachers[0]?.id ?? "";
-  }
-  if (!data.classrooms.some((item: any) => item.id === classroomId.value)) {
-    classroomId.value = data.classrooms[0]?.id ?? "";
-  }
-}
-
-async function onTermChanged() {
-  if (isManager.value) await loadManagementOptions();
-  await loadTimetable();
-}
-
-function onGradeChanged() {
-  classId.value = "";
-}
-
-function onCollegeChanged() {
-  majorId.value = "";
-  classId.value = "";
-  teacherId.value = "";
-}
-
-function onMajorChanged() {
-  classId.value = "";
-}
-
-function onCampusChanged() {
-  buildingId.value = "";
-  classroomId.value = "";
-}
-
-function onBuildingChanged() {
-  classroomId.value = "";
-}
-
-function onResourceTypeChanged() {
-  collegeId.value = "";
-  majorId.value = "";
-  grade.value = undefined;
-  campusId.value = "";
-  buildingId.value = "";
-  if (resourceType.value === "Class") {
-    classId.value = classes.value[0]?.id ?? "";
-    setClassFilters(classes.value[0]);
-  } else if (resourceType.value === "Teacher") {
-    teacherId.value = teachers.value[0]?.id ?? "";
-  } else {
-    classroomId.value = classrooms.value[0]?.id ?? "";
-  }
-}
-
-async function loadTimetable() {
-  if (!termId.value) {
-    timetable.value = null;
-    return;
-  }
-  if (!isMine.value && !isTeacherView.value && !selectedResourceId.value) {
-    timetable.value = null;
-    return;
-  }
-  loading.value = true;
-  try {
-    if (isMine.value) {
-      timetable.value = (
-        await http.get("/timetables/mine", {
-          params: { academicTermId: termId.value },
-        })
-      ).data;
-    } else if (isTeacherView.value && teacherIdParam.value) {
-      timetable.value = (
-        await http.get(`/timetables/teachers/${teacherIdParam.value}`, {
-          params: { academicTermId: termId.value },
-        })
-      ).data;
-    } else if (isManager.value) {
-      timetable.value = (
-        await http.get("/timetables/management/query", {
-          params: {
-            resourceType: resourceType.value,
-            resourceId: selectedResourceId.value,
-            academicTermId: termId.value,
-            schedulePlanId: planId.value || undefined,
-          },
-        })
-      ).data;
-    } else {
-      timetable.value = (
-        await http.get(`/timetables/classes/${classId.value}`, {
-          params: { academicTermId: termId.value },
-        })
-      ).data;
-    }
-    syncSelectedWeek();
-  } catch (error) {
-    timetable.value = null;
-    ElMessage.error(apiErrorMessage(error));
-  } finally {
-    loading.value = false;
-  }
-}
-
 async function exportExcel() {
   try {
     if (isMine.value) {
@@ -662,27 +408,8 @@ async function exportPdf() {
   }
 }
 
-watch([classId, teacherId, classroomId, planId, resourceType], loadTimetable);
-watch(teacherIdParam, (newId) => {
-  if (newId) loadTimetable();
-});
-
-onMounted(async () => {
-  try {
-    if (isTeacherView.value) {
-      const { data } = await http.get("/timetables/options");
-      terms.value = data.terms;
-      termId.value = defaultAcademicTermId(data.terms) ?? "";
-      await loadTimetable();
-      return;
-    }
-    await loadPublicOptions();
-    publicOptionsLoaded.value = true;
-    if (isManager.value) await loadManagementOptions();
-    await loadTimetable();
-  } catch (error) {
-    ElMessage.error(apiErrorMessage(error));
-  }
+watch(timetable, (result) => {
+  if (result) syncSelectedWeek();
 });
 </script>
 
@@ -772,7 +499,6 @@ onMounted(async () => {
           v-model="termId"
           filterable
           :placeholder="t('attendanceBatch.selectATerm')"
-          @change="onTermChanged"
         >
           <el-option
             v-for="term in terms"
@@ -960,7 +686,7 @@ onMounted(async () => {
         }}
       </small>
       <TimetableBatchExport
-        v-if="isManager"
+        v-if="isManager && resourcesReady"
         :key="termId + ':' + resourceType"
         :resource-type="resourceType"
         :batch-resources="batchResources"

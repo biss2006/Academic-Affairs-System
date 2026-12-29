@@ -1,7 +1,8 @@
 <script setup lang="ts">
+import { useFitnessDisplay } from "../composables/useFitnessDisplay";
+import StudentFitnessResults from "../components/StudentFitnessResults.vue";
 import CustomExportDialog from '../../../components/CustomExportDialog.vue'
 import FitnessBatchDialog from "../components/FitnessBatchDialog.vue";
-import { getDisplayLocale } from "../../../i18n";
 import { useI18n } from "vue-i18n";
 const { t } = useI18n();
 import { computed, onMounted, ref } from "vue";
@@ -9,16 +10,12 @@ import FitnessRecordDialog from "../components/FitnessRecordDialog.vue";
 import { batchCode, genderCode, gradeCode, itemCode, statusCode, type EnumValue, type Item, type RecordRow } from "../records";
 import { ElMessage, ElMessageBox } from "element-plus";
 import {
-  CircleCheck,
-  DataAnalysis,
   Download,
   Plus,
   Promotion,
   Refresh,
   Search,
-  TrendCharts,
   Upload,
-  Warning,
 } from "@element-plus/icons-vue";
 import http, { apiErrorMessage } from "../../../api/http";
 import { downloadApiFile } from "../../../api/excel";
@@ -72,48 +69,7 @@ const recordEditor = ref<InstanceType<typeof FitnessRecordDialog>>();
 const publishDialog = ref(false);
 const saving = ref(false);
 
-const statusLabels = computed<Record<number, string>>(() => ({
-  1: t("physicalFitnessScript.normal"),
-  2: t("physicalFitnessScript.missing"),
-  3: t("physicalFitnessScript.deferred"),
-  4: t("physicalFitnessScript.exempt"),
-}));
-const gradeLabels = computed<Record<number, string>>(() => ({
-  1: t("physicalFitnessScript.fail"),
-  2: t("physicalFitnessScript.pass"),
-  3: t("physicalFitnessScript.good"),
-  4: t("physicalFitnessScript.excellent"),
-}));
-const itemLabels = computed<Record<number, string>>(() => ({
-  3: "BMI",
-  4: t("physicalFitnessScript.vitalCapacity"),
-  5: t("physicalFitnessScript.message50MSprint"),
-  6: t("physicalFitnessScript.sitAndReach"),
-  7: t("physicalFitnessScript.standingLongJump"),
-  8: t("physicalFitnessScript.strengthTest"),
-  9: t("physicalFitnessScript.enduranceRun"),
-}));
-const latestRecord = computed(() => mine.value[0]);
-const latestNormal = computed(() =>
-  mine.value.find((record) => statusCode(record.status) === 1),
-);
-const normalHistory = computed(() =>
-  mine.value.filter(
-    (record) => statusCode(record.status) === 1 && record.totalScore != null,
-  ),
-);
-const scoreChange = computed(() =>
-  normalHistory.value.length < 2
-    ? undefined
-    : Number(normalHistory.value[0].totalScore) -
-      Number(normalHistory.value[1].totalScore),
-);
-const weakestItems = computed(() =>
-  (latestNormal.value?.items ?? [])
-    .filter((item: Item) => itemCode(item.itemCode) >= 3 && item.score != null)
-    .sort((a: Item, b: Item) => Number(a.score) - Number(b.score))
-    .slice(0, 2),
-);
+const { statusLabels, gradeLabels, itemLabels, statusType, gradeType, duration, formatDate } = useFitnessDisplay();
 const recordMajors = computed(() =>
   recordFilterOptions.value.majors.filter(
     (item: any) =>
@@ -131,54 +87,6 @@ const recordClasses = computed(() =>
   ),
 );
 
-function statusType(status: EnumValue) {
-  const code = statusCode(status);
-  return code === 1 ? "success" : code === 4 ? "info" : "warning";
-}
-function gradeType(
-  grade?: EnumValue,
-): "success" | "primary" | "warning" | "danger" {
-  const code = gradeCode(grade);
-  return code === 4
-    ? "success"
-    : code === 3
-      ? "primary"
-      : code === 2
-        ? "warning"
-        : "danger";
-}
-function duration(value?: number) {
-  if (value == null) return "—";
-  const seconds = Math.round(Number(value));
-  return `${Math.floor(seconds / 60)}′${String(seconds % 60).padStart(2, "0")}″`;
-}
-function formatDate(value?: string) {
-  return value
-    ? new Intl.DateTimeFormat(getDisplayLocale()).format(
-        new Date(`${value}T00:00:00`),
-      )
-    : "—";
-}
-function itemScoreLevel(score?: number) {
-  return score == null
-    ? t("physicalFitnessScript.notScored")
-    : score < 60
-      ? t("physicalFitnessScript.needsImprovement")
-      : score < 80
-        ? t("physicalFitnessScript.meetsStandard")
-        : score < 90
-          ? t("physicalFitnessScript.good")
-          : t("physicalFitnessScript.excellent");
-}
-function itemScoreClass(score?: number) {
-  return score == null
-    ? "muted"
-    : score < 60
-      ? "danger"
-      : score < 80
-        ? "warning"
-        : "success";
-}
 function genderLabel(value: EnumValue) {
   return genderCode(value) === 1
     ? t("physicalFitnessScript.male")
@@ -438,186 +346,7 @@ onMounted(() => load());
       >
     </header>
 
-    <template v-if="isStudent">
-      <section v-if="latestRecord" class="student-overview">
-        <div class="overview-copy">
-          <span class="eyebrow"
-            >{{ t('displayLabels.latestResult') }} {{ latestRecord.academicYear }}</span
-          >
-          <h2>{{ latestRecord.batchName }}</h2>
-          <p>
-            {{
-              t("fitnessTemplate.dateUniversityYearGradeStandard", {
-                date: formatDate(latestRecord.testDate),
-                grade: latestRecord.gradeLevel,
-                standard: latestRecord.standardVersion,
-              })
-            }}
-          </p>
-          <div
-            v-if="statusCode(latestRecord.status) === 1"
-            class="overview-tags"
-          >
-            <el-tag :type="gradeType(latestRecord.grade)" effect="dark">{{
-              gradeLabels[gradeCode(latestRecord.grade)]
-            }}</el-tag
-            ><span
-              v-if="scoreChange != null"
-              :class="scoreChange >= 0 ? 'up' : 'down'"
-              >{{
-                t("fitnessTemplate.changePointsSinceLastTest", {
-                  change: `${scoreChange >= 0 ? "+" : ""}${scoreChange.toFixed(1)}`,
-                })
-              }}</span
-            ><span v-else>{{
-              t("fitnessTemplate.firstComparableResult")
-            }}</span>
-          </div>
-          <div v-else class="overview-tags">
-            <el-tag :type="statusType(latestRecord.status)" effect="dark">{{
-              statusLabels[statusCode(latestRecord.status)]
-            }}</el-tag
-            ><span>{{
-              latestRecord.specialReason ||
-              t("fitnessTemplate.noValidScoreForThisTest")
-            }}</span>
-          </div>
-        </div>
-        <div
-          v-if="statusCode(latestRecord.status) === 1"
-          class="score-orbit"
-          :style="{
-            '--score': `${Math.min(Number(latestRecord.totalScore), 100) * 3.6}deg`,
-          }"
-        >
-          <div>
-            <strong>{{ scoreText(latestRecord.totalScore) }}</strong
-            ><span>{{ t("fitnessTemplate.overallScore") }}</span>
-          </div>
-        </div>
-        <div v-else class="special-state">
-          <Warning /><strong>{{
-            statusLabels[statusCode(latestRecord.status)]
-          }}</strong
-          ><span>{{ t("fitnessTemplate.notScoredForThisTest") }}</span>
-        </div>
-      </section>
-      <section v-if="latestNormal" class="student-insights">
-        <article>
-          <TrendCharts />
-          <div>
-            <small>{{ t("fitnessTemplate.standardBonusScore") }}</small
-            ><strong
-              >{{ scoreText(latestNormal.standardScore) }} <i>+</i>
-              {{ scoreText(latestNormal.bonusScore) }}</strong
-            >
-          </div>
-        </article>
-        <article>
-          <CircleCheck />
-          <div>
-            <small>{{ t("fitnessTemplate.evaluation") }}</small
-            ><strong>{{ gradeLabels[gradeCode(latestNormal.grade)] }}</strong>
-          </div>
-        </article>
-        <article>
-          <DataAnalysis />
-          <div>
-            <small>{{ t("fitnessTemplate.prioritiesForImprovement") }}</small
-            ><strong>{{
-              weakestItems
-                .map((item: Item) => itemLabels[itemCode(item.itemCode)])
-                .join(t("academicPlanning.separator")) ||
-              t("fitnessTemplate.maintainCurrentPerformance")
-            }}</strong>
-          </div>
-        </article>
-      </section>
-      <section
-        v-for="(record, index) in mine"
-        :key="record.id"
-        class="student-card"
-      >
-        <div class="student-summary">
-          <div>
-            <span class="record-index">{{
-              String(mine.length - index).padStart(2, "0")
-            }}</span>
-            <div>
-              <small
-                >{{ record.academicYear }} ·
-                {{ formatDate(record.testDate) }}</small
-              >
-              <h2>{{ record.batchName }}</h2>
-              <p>{{ record.standardVersion }}</p>
-            </div>
-          </div>
-          <div v-if="statusCode(record.status) === 1" class="compact-score">
-            <strong>{{ scoreText(record.totalScore) }}</strong
-            ><el-tag :type="gradeType(record.grade)">{{
-              gradeLabels[gradeCode(record.grade)]
-            }}</el-tag>
-          </div>
-          <el-tag v-else :type="statusType(record.status)" size="large">{{
-            statusLabels[statusCode(record.status)]
-          }}</el-tag>
-        </div>
-        <p v-if="record.specialReason" class="special-note">
-          <Warning />{{ record.specialReason }}
-        </p>
-        <div v-if="statusCode(record.status) === 1" class="metric-grid">
-          <article
-            v-for="item in record.items.filter(
-              (x: Item) => itemCode(x.itemCode) >= 3,
-            )"
-            :key="itemCode(item.itemCode)"
-            :class="itemScoreClass(item.score)"
-          >
-            <div>
-              <span>{{ itemLabels[itemCode(item.itemCode)] }}</span
-              ><em>{{ itemScoreLevel(item.score) }}</em>
-            </div>
-            <b>{{
-              itemCode(item.itemCode) === 9
-                ? duration(item.value)
-                : `${item.value} ${item.unit}`
-            }}</b
-            ><el-progress
-              :percentage="Math.min(Number(item.score ?? 0), 100)"
-              :show-text="false"
-              :stroke-width="5"
-            /><small>{{
-              t("fitnessTemplate.scoreScoreWeightWeightWeightedWeighted", {
-                score: scoreText(item.score),
-                weight: Math.round(Number(item.weight) * 100),
-                weighted: scoreText(item.weightedScore),
-              })
-            }}</small>
-          </article>
-        </div>
-        <footer v-if="statusCode(record.status) === 1">
-          <span>{{
-            t("fitnessTemplate.standardScore", {
-              score: scoreText(record.standardScore),
-            })
-          }}</span
-          ><span>{{
-            t("fitnessTemplate.bonusScore", {
-              score: scoreText(record.bonusScore),
-            })
-          }}</span
-          ><span>{{
-            t("fitnessTemplate.overallScore2", {
-              score: scoreText(record.totalScore),
-            })
-          }}</span>
-        </footer>
-      </section>
-      <el-empty
-        v-if="!loading && !mine.length"
-        :description="t('fitnessTemplate.noPublishedFitnessTestResults')"
-      />
-    </template>
+    <StudentFitnessResults v-if="isStudent" :mine="mine" :loading="loading" />
 
     <template v-else>
       <section class="workflow-strip">
@@ -1144,10 +873,7 @@ onMounted(() => load());
   background: linear-gradient(90deg, var(--line), var(--teal), var(--line));
 }
 .panel,
-.batch-workspace,
-.student-card,
-.student-overview,
-.student-insights {
+.batch-workspace {
   background: var(--surface);
   border: 1px solid var(--line);
   border-radius: var(--radius-card);
@@ -1158,8 +884,7 @@ onMounted(() => load());
   overflow: hidden;
 }
 .panel-title,
-.workspace-heading,
-.student-summary {
+.workspace-heading {
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -1167,8 +892,7 @@ onMounted(() => load());
   padding: 22px 24px 16px;
 }
 .panel-title h2,
-.workspace-heading h2,
-.student-summary h2 {
+.workspace-heading h2 {
   margin: 6px 0;
   font-size: 21px;
 }
@@ -1318,206 +1042,6 @@ onMounted(() => load());
   align-items: center;
   gap: 8px;
 }
-.student-overview {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  min-height: 210px;
-  padding: 30px 38px;
-  margin-bottom: 16px;
-  background: linear-gradient(125deg, #103d39, #1b5750 58%, #28756b);
-  color: #fff;
-}
-.student-overview .eyebrow {
-  color: #8fe0d4;
-}
-.overview-copy h2 {
-  margin: 9px 0 4px;
-  font-size: 29px;
-}
-.overview-copy p {
-  margin: 0;
-  color: #c3dcd8;
-}
-.overview-tags {
-  display: flex;
-  align-items: center;
-  gap: 11px;
-  margin-top: 22px;
-  color: #d6e7e4;
-  font-size: 13px;
-}
-.overview-tags .up {
-  color: #94e6b3;
-}
-.overview-tags .down {
-  color: #ffbbb4;
-}
-.score-orbit {
-  display: grid;
-  place-items: center;
-  width: 150px;
-  height: 150px;
-  padding: 9px;
-  border-radius: 50%;
-  background: conic-gradient(#6ed7c6 var(--score), rgba(255, 255, 255, 0.14) 0);
-}
-.score-orbit > div {
-  display: grid;
-  place-items: center;
-  width: 100%;
-  height: 100%;
-  border-radius: 50%;
-  background: #174943;
-}
-.score-orbit strong {
-  font:
-    700 36px ui-monospace,
-    Consolas,
-    monospace;
-}
-.score-orbit span {
-  color: #bcd7d2;
-  font-size: 11px;
-}
-.special-state {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 7px;
-  padding: 25px 40px;
-  border: 1px solid rgba(255, 255, 255, 0.2);
-  border-radius: var(--radius-feature);
-}
-.student-insights {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  margin-bottom: 16px;
-  overflow: hidden;
-}
-.student-insights article {
-  display: flex;
-  align-items: center;
-  gap: 13px;
-  padding: 18px 22px;
-  border-right: 1px solid var(--line);
-}
-.student-insights svg {
-  width: 23px;
-  color: var(--teal);
-}
-.student-insights small,
-.student-insights strong {
-  display: block;
-}
-.student-insights small {
-  color: var(--muted);
-  font-size: 11px;
-}
-.student-insights i {
-  color: var(--teal);
-  font-style: normal;
-}
-.student-card {
-  margin-bottom: 16px;
-  overflow: hidden;
-}
-.student-summary > div:first-child {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-}
-.record-index {
-  display: grid;
-  place-items: center;
-  width: 40px;
-  height: 40px;
-  border-radius: var(--radius-xl);
-  background: var(--soft);
-  color: var(--teal);
-  font: 700 13px monospace;
-}
-.student-summary h2 {
-  font-size: 18px;
-}
-.student-summary small,
-.student-summary p {
-  color: var(--muted);
-  font-size: 12px;
-}
-.compact-score {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-.compact-score strong {
-  font:
-    700 25px ui-monospace,
-    Consolas,
-    monospace;
-}
-.metric-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-  gap: 10px;
-  padding: 7px 22px 20px;
-}
-.metric-grid article {
-  padding: 14px;
-  border-radius: var(--radius-xl);
-  background: #f7faf9;
-  border: 1px solid #e5efed;
-}
-.metric-grid article > div {
-  display: flex;
-  justify-content: space-between;
-}
-.metric-grid span,
-.metric-grid small {
-  display: block;
-  color: var(--muted);
-  font-size: 11px;
-}
-.metric-grid em {
-  font-size: 10px;
-  font-style: normal;
-}
-.metric-grid .danger em {
-  color: #c94e48;
-}
-.metric-grid .warning em {
-  color: #a5711d;
-}
-.metric-grid .success em {
-  color: #278161;
-}
-.metric-grid b {
-  display: block;
-  margin: 7px 0 9px;
-}
-.metric-grid small {
-  margin-top: 8px;
-}
-.student-card footer {
-  display: flex;
-  gap: 26px;
-  padding: 12px 22px;
-  background: #f7faf9;
-  color: var(--muted);
-  border-top: 1px solid var(--line);
-  font-size: 12px;
-}
-.special-note {
-  display: flex;
-  gap: 7px;
-  padding: 12px 22px;
-  margin: 0;
-  background: #fff8e9;
-  color: #8a672b;
-}
-.special-note svg {
-  width: 16px;
-}
 @media (max-width: 1000px) {
   .detail-items {
     grid-template-columns: repeat(2, 1fr);
@@ -1531,9 +1055,7 @@ onMounted(() => load());
 }
 @media (max-width: 760px) {
   .fitness-hero,
-  .workspace-heading,
-  .student-overview,
-  .student-summary {
+  .workspace-heading {
     align-items: flex-start;
     flex-direction: column;
   }
@@ -1556,33 +1078,13 @@ onMounted(() => load());
     justify-content: flex-start;
     margin-top: 14px;
   }
-  .score-orbit {
-    width: 118px;
-    height: 118px;
-    align-self: center;
-  }
-  .student-insights {
-    grid-template-columns: 1fr;
-  }
-  .student-insights article {
-    border-right: 0;
-    border-bottom: 1px solid var(--line);
-  }
-  .metric-grid,
   .detail-items {
     grid-template-columns: 1fr 1fr;
   }
-  .student-card footer {
-    flex-wrap: wrap;
-  }
 }
 @media (max-width: 480px) {
-  .metric-grid,
   .detail-items {
     grid-template-columns: 1fr;
-  }
-  .student-overview {
-    padding: 24px;
   }
   .record-detail {
     padding: 6px 16px 16px;
