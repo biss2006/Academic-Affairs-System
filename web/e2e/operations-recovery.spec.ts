@@ -30,7 +30,10 @@ for (const manage of [false, true]) {
         counters: { criticalAlerts: 0, auditEvents24Hours: 0 }, alerts: [],
       } })
       if (path === '/api/operations/performance') return route.fulfill({ json: { timeline: [], endpoints: [], slowQueries: [] } })
-      if (path === '/api/operations/audit-logs' || path === '/api/operations/failed-jobs')
+      if (path === '/api/operations/failed-jobs') return route.fulfill({ json: {
+        items: [{ id: 'job1', context: 'Test export', processingAttempts: 2, errorMessage: 'Test failure' }], total: 1,
+      } })
+      if (path === '/api/operations/audit-logs')
         return route.fulfill({ json: { items: [], total: 0 } })
       return route.fulfill({ json: [] })
     })
@@ -38,6 +41,10 @@ for (const manage of [false, true]) {
     const panel = page.locator('.queue-status')
     await expect(panel).toContainText('租约过期 2')
     const recover = panel.getByRole('button', { name: '回收过期租约' })
+    await page.locator('.ledger-tabs button').last().click()
+    await expect(page.locator('.job-row')).toContainText('Test export')
+    await page.locator('.ledger-tabs button').first().click()
+    await expect(page.locator('.ledger-content .el-table')).toBeVisible()
     if (!manage) {
       await expect(recover).toHaveCount(0)
       return
