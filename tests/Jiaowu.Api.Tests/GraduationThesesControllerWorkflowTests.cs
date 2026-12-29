@@ -51,7 +51,7 @@ public sealed partial class GraduationThesesControllerTests
         var batch = new GraduationThesisBatch
         {
             Name = "Thesis 2032", GraduationYear = 2032, CollegeId = college.Id, AcademicTermId = term.Id,
-            IsOpen = true, ProposalDeadline = DateOnly.FromDateTime(DateTime.UtcNow),
+            IsOpen = true, ProposalDeadline = DateOnly.FromDateTime(DateTime.UtcNow.AddDays(5)),
             QualityManagementEnabled = quality, AdvisorWeight = 30, ReviewerWeight = 30, DefenseWeight = 40,
         };
         var project = new GraduationThesisProject

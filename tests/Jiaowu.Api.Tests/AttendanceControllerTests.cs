@@ -1,3 +1,4 @@
+using Jiaowu.Api.Modules.Attendance.Contracts;
 using ClosedXML.Excel;
 using Jiaowu.Api.Controllers;
 using Jiaowu.Api.Domain.Academic;
@@ -450,6 +451,21 @@ public sealed class AttendanceControllerTests
             AttendanceCheckInMethod.Location,
             locationRecord.CheckedInMethod);
         Assert.InRange(locationRecord.CheckInDistanceMeters!.Value, 1, 100);
+
+        var originalTime = locationRecord.CheckInAt;
+        var originalDistance = locationRecord.CheckInDistanceMeters;
+        var repeat = Assert.IsType<OkObjectResult>(await studentController.CheckIn(
+            new AttendanceCheckInRequest(locationSheet.Id, null, 39.9m, 116.4m, 5, "repeat-device", "android"),
+            CancellationToken.None));
+        Assert.True(System.Text.Json.JsonSerializer.SerializeToElement(repeat.Value)
+            .GetProperty("AlreadyCheckedIn").GetBoolean());
+        var stored = await db.AttendanceRecords.AsNoTracking().SingleAsync(x =>
+            x.AttendanceSheetId == locationSheet.Id && x.StudentId == firstStudent.Id);
+        Assert.Equal(originalTime, stored.CheckInAt);
+        Assert.Equal(originalDistance, stored.CheckInDistanceMeters);
+        Assert.Equal(39.9001m, stored.CheckInLatitude);
+        Assert.Equal(2, await db.AttendanceCheckInAttempts.CountAsync(x =>
+            x.AttendanceSheetId == locationSheet.Id && x.StudentId == firstStudent.Id && x.IsSuccessful));
     }
 
     private sealed class AllDataScope : ICurrentUserDataScope

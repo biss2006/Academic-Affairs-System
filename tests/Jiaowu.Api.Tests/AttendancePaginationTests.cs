@@ -66,6 +66,36 @@ public sealed class AttendancePaginationTests
         var sheetPage = Assert.IsType<PagedResult<object>>(sheetResult.Value);
         Assert.Equal(1, sheetPage.Total);
         Assert.Single(sheetPage.Items);
+
+        var outsider = new AttendanceController(db, new UnassignedCounselor());
+        Assert.IsType<NotFoundResult>(await outsider.GetSheets(tasks[0].Id));
+        var hidden = Assert.IsType<OkObjectResult>(await outsider.GetMyTasks(term.Id));
+        Assert.Empty(Assert.IsType<PagedResult<object>>(hidden.Value).Items);
+    }
+
+    [Fact]
+    public async Task MissingProfileAndUnassignedCounselor_ReturnConflictWithoutRecords()
+    {
+        await using var connection = new SqliteConnection("Data Source=:memory:");
+        await connection.OpenAsync();
+        await using var db = new AppDbContext(
+            new DbContextOptionsBuilder<AppDbContext>().UseSqlite(connection).Options);
+        await db.Database.EnsureCreatedAsync();
+        var controller = new AttendanceController(db, new UnassignedCounselor());
+
+        var student = Assert.IsType<ConflictObjectResult>(
+            await controller.GetMyRecords(null, CancellationToken.None));
+        var counselor = Assert.IsType<ConflictObjectResult>(
+            await controller.GetCounselorRecords(null, null, null, CancellationToken.None));
+        Assert.Equal(409, Assert.IsType<ProblemDetails>(student.Value).Status);
+        Assert.Equal(409, Assert.IsType<ProblemDetails>(counselor.Value).Status);
+    }
+
+    private sealed class UnassignedCounselor : ICurrentUserDataScope
+    {
+        public CurrentUserScope Current { get; } = new(
+            Guid.NewGuid(), "辅导员", null, DataScope.Class,
+            new HashSet<string>([SystemRoles.Counselor]));
     }
 
     private sealed class AllScope : ICurrentUserDataScope
