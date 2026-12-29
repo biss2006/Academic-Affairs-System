@@ -27,4 +27,14 @@ internal sealed class AttendanceTaskAccess(AppDbContext db, ICurrentUserDataScop
     internal bool CanManageSheet(AttendanceSheet sheet) =>
         AttendanceSheetAccess.CanManage(currentUserDataScope.Current, sheet.TeachingTask!.Status,
             sheet.TeachingTask.Teachers.Any(x => x.Teacher?.UserId == currentUserDataScope.Current.UserId));
+
+    internal async Task<Guid?> GetCurrentStudentIdAsync(
+        CancellationToken cancellationToken)
+    {
+        var userId = currentUserDataScope.Current.UserId;
+        return await db.Students.AsNoTracking()
+            .Where(x => x.UserId == userId)
+            .Select(x => (Guid?)x.Id)
+            .FirstOrDefaultAsync(cancellationToken);
+    }
 }

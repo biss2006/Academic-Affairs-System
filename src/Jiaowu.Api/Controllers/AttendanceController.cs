@@ -1,11 +1,8 @@
 using Jiaowu.Api.Modules.Attendance.Application.Commands;
 using Jiaowu.Api.Modules.Attendance.Application;
-using static Jiaowu.Api.Modules.Attendance.Domain.AttendanceCheckInRules;
 using Jiaowu.Api.Infrastructure.Notifications;
 using System.ComponentModel.DataAnnotations;
 using System.Security.Claims;
-using System.Security.Cryptography;
-using System.Text;
 using ClosedXML.Excel;
 using Jiaowu.Api.Contracts;
 using Jiaowu.Api.Domain.Academic;
@@ -265,38 +262,23 @@ public sealed class AttendanceController(
         CancellationToken cancellationToken) =>
         SheetResponse(await Sheets.CloseCheckIn(id, cancellationToken));
 
+    private CheckInQueries CheckIns => new(db, TaskAccess);
+
+    private ActionResult CheckInResponse(CheckInResult result) => result switch
+    {
+        CheckInResult.Data data => Ok(data.Value),
+        CheckInResult.Missing => NotFound(),
+        CheckInResult.Denied => Forbid(),
+        CheckInResult.Conflict conflict => ConflictProblem(conflict.Detail),
+        _ => throw new InvalidOperationException()
+    };
+
     [HttpGet("sheets/{id:guid}/qr-challenge")]
     [Authorize(Roles = AttendanceRoles)]
     public async Task<ActionResult> GetQrChallenge(
         Guid id,
-        CancellationToken cancellationToken)
-    {
-        var sheet = await db.AttendanceSheets
-            .Include(x => x.TeachingTask)
-            .ThenInclude(x => x!.Teachers)
-            .ThenInclude(x => x.Teacher)
-            .FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
-        if (sheet is null) return NotFound();
-        if (!TaskAccess.CanManageSheet(sheet)) return Forbid();
-        if (sheet.CheckInMethod != AttendanceCheckInMethod.QrCode ||
-            string.IsNullOrWhiteSpace(sheet.CheckInToken))
-            return ConflictProblem(SharedResourceText.Get("Attendance.Sheet.NotQrCheckIn"));
-
-        var now = DateTime.UtcNow;
-        if (!IsCheckInOpen(
-                sheet.Status,
-                sheet.CheckInMethod,
-                sheet.CheckInStartsAt,
-                sheet.CheckInEndsAt,
-                now))
-            return ConflictProblem(SharedResourceText.Get("Attendance.CheckIn.NotOpen"));
-
-        var challenge = AttendanceCheckInChallenge.Create(
-            sheet.Id,
-            sheet.CheckInToken,
-            now);
-        return Ok(challenge);
-    }
+        CancellationToken cancellationToken) =>
+        CheckInResponse(await CheckIns.GetQrChallenge(id, cancellationToken));
 
     // ═══════════════ Student endpoints ═══════════════
 
@@ -304,102 +286,14 @@ public sealed class AttendanceController(
     [Authorize(Roles = SystemRoles.Student)]
     public async Task<ActionResult> GetCheckInInfo(
         [FromQuery, MaxLength(64)] string token,
-        CancellationToken cancellationToken)
-    {
-        var studentId = await GetCurrentStudentIdAsync(cancellationToken);
-        if (!studentId.HasValue)
-            return ConflictProblem(SharedResourceText.Get("Attendance.StudentProfile.NotLinked"));
-        if (string.IsNullOrWhiteSpace(token))
-            return NotFound();
-        if (!AttendanceCheckInChallenge.TryReadSheetId(token, out var sheetId))
-            return NotFound();
-
-        var activity = await db.AttendanceRecords.AsNoTracking()
-            .Where(x =>
-                x.StudentId == studentId.Value &&
-                x.AttendanceSheetId == sheetId)
-            .Select(x => new
-            {
-                SheetId = x.AttendanceSheetId,
-                SheetName = x.AttendanceSheet!.Name,
-                x.AttendanceSheet.AttendanceDate,
-                x.AttendanceSheet.Status,
-                x.AttendanceSheet.CheckInMethod,
-                x.AttendanceSheet.CheckInStartsAt,
-                x.AttendanceSheet.CheckInEndsAt,
-                x.AttendanceSheet.CheckInToken,
-                CourseCode = x.AttendanceSheet.TeachingTask!.Course!.Code,
-                CourseName = x.AttendanceSheet.TeachingTask.Course.Name,
-                TaskNumber = x.AttendanceSheet.TeachingTask.TaskNumber,
-                x.CheckInAt
-            })
-            .FirstOrDefaultAsync(cancellationToken);
-        if (activity is null) return NotFound();
-
-        var now = DateTime.UtcNow;
-        if (activity.CheckInMethod != AttendanceCheckInMethod.QrCode ||
-            !AttendanceCheckInChallenge.IsValid(
-                token,
-                activity.SheetId,
-                activity.CheckInToken,
-                now))
-            return NotFound();
-        return Ok(new
-        {
-            activity.SheetId,
-            activity.SheetName,
-            activity.AttendanceDate,
-            activity.CheckInMethod,
-            activity.CheckInStartsAt,
-            activity.CheckInEndsAt,
-            activity.CourseCode,
-            activity.CourseName,
-            activity.TaskNumber,
-            activity.CheckInAt,
-            IsOpen = IsCheckInOpen(
-                activity.Status,
-                activity.CheckInMethod,
-                activity.CheckInStartsAt,
-                activity.CheckInEndsAt,
-                now)
-        });
-    }
+        CancellationToken cancellationToken) =>
+        CheckInResponse(await CheckIns.GetCheckInInfo(token, cancellationToken));
 
     [HttpGet("open-check-ins")]
     [Authorize(Roles = SystemRoles.Student)]
     public async Task<ActionResult> GetOpenCheckIns(
-        CancellationToken cancellationToken)
-    {
-        var studentId = await GetCurrentStudentIdAsync(cancellationToken);
-        if (!studentId.HasValue)
-            return ConflictProblem(SharedResourceText.Get("Attendance.StudentProfile.NotLinked"));
-
-        var now = DateTime.UtcNow;
-        return Ok(await db.AttendanceRecords.AsNoTracking()
-            .Where(x =>
-                x.StudentId == studentId.Value &&
-                x.AttendanceSheet!.Status == AttendanceSheetStatus.Draft &&
-                x.AttendanceSheet.TeachingTask!.Status == TeachingTaskStatus.Published &&
-                x.AttendanceSheet.CheckInMethod == AttendanceCheckInMethod.Location &&
-                x.AttendanceSheet.CheckInStartsAt <= now &&
-                x.AttendanceSheet.CheckInEndsAt >= now)
-            .OrderBy(x => x.AttendanceSheet!.CheckInEndsAt)
-            .Select(x => new
-            {
-                SheetId = x.AttendanceSheetId,
-                SheetName = x.AttendanceSheet!.Name,
-                x.AttendanceSheet.AttendanceDate,
-                x.AttendanceSheet.CheckInMethod,
-                x.AttendanceSheet.CheckInStartsAt,
-                x.AttendanceSheet.CheckInEndsAt,
-                x.AttendanceSheet.LocationRadiusMeters,
-                CourseCode = x.AttendanceSheet.TeachingTask!.Course!.Code,
-                CourseName = x.AttendanceSheet.TeachingTask.Course.Name,
-                TaskNumber = x.AttendanceSheet.TeachingTask.TaskNumber,
-                x.CheckInAt
-            })
-            .ToListAsync(cancellationToken));
-    }
+        CancellationToken cancellationToken) =>
+        CheckInResponse(await CheckIns.GetOpenCheckIns(cancellationToken));
 
     [HttpPost("check-in")]
     [Authorize(Roles = SystemRoles.Student)]
@@ -407,172 +301,13 @@ public sealed class AttendanceController(
         AttendanceCheckInRequest request,
         CancellationToken cancellationToken)
     {
-        var studentId = await GetCurrentStudentIdAsync(cancellationToken);
-        if (!studentId.HasValue)
-            return ConflictProblem(SharedResourceText.Get("Attendance.StudentProfile.NotLinked"));
-
-        var source = db.AttendanceRecords
-            .Include(x => x.AttendanceSheet)
-            .ThenInclude(x => x!.TeachingTask)
-            .Where(x => x.StudentId == studentId.Value);
-        if (!string.IsNullOrWhiteSpace(request.Token))
-        {
-            if (!AttendanceCheckInChallenge.TryReadSheetId(
-                    request.Token.Trim(),
-                    out var tokenSheetId))
-                return NotFound();
-            source = source.Where(x => x.AttendanceSheetId == tokenSheetId);
-        }
-        else if (request.AttendanceSheetId.HasValue)
-        {
-            source = source.Where(x =>
-                x.AttendanceSheetId == request.AttendanceSheetId.Value);
-        }
-        else
-        {
-            return ConflictProblem(SharedResourceText.Get("Attendance.CheckIn.ActivityMissing"));
-        }
-
-        var record = await source.FirstOrDefaultAsync(cancellationToken);
-        if (record?.AttendanceSheet is null) return NotFound();
-        var sheet = record.AttendanceSheet;
-        if (!IsTaskOperable(sheet.TeachingTask!))
-            return ConflictProblem(SharedResourceText.Get("Attendance.Task.ArchivedCheckInStopped"));
-        var now = DateTime.UtcNow;
-
-        async Task<ActionResult> RejectAttemptAsync(
-            string failureCode,
-            string detail,
-            double? distanceMeters = null)
-        {
-            await AddCheckInAttemptAsync(
-                sheet,
-                studentId.Value,
-                request,
-                false,
-                failureCode,
-                distanceMeters,
-                now,
-                cancellationToken);
-            await db.SaveChangesAsync(cancellationToken);
-            return ConflictProblem(detail);
-        }
-
-        if (sheet.CheckInMethod == AttendanceCheckInMethod.QrCode &&
-            !AttendanceCheckInChallenge.IsValid(
-                request.Token,
-                sheet.Id,
-                sheet.CheckInToken,
-                now))
-            return await RejectAttemptAsync(
-                "InvalidQrChallenge",
-                SharedResourceText.Get("Attendance.CheckIn.InvalidQrCode"));
-        if (!IsCheckInOpen(
-                sheet.Status,
-                sheet.CheckInMethod,
-                sheet.CheckInStartsAt,
-                sheet.CheckInEndsAt,
-                now))
-            return await RejectAttemptAsync(
-                "CheckInClosed",
-                SharedResourceText.Get(localizer, "Attendance.CheckIn.NotOpen"));
-        if (sheet.CheckInMethod == AttendanceCheckInMethod.Manual)
-            return await RejectAttemptAsync(
-                "ManualSheet",
-                SharedResourceText.Get("Attendance.CheckIn.OnlineCheckInUnavailable"));
-        if (record.CheckInAt.HasValue)
-        {
-            await AddCheckInAttemptAsync(
-                sheet,
-                studentId.Value,
-                request,
-                true,
-                null,
-                record.CheckInDistanceMeters,
-                now,
-                cancellationToken);
-            await db.SaveChangesAsync(cancellationToken);
-            return Ok(new
-            {
-                AlreadyCheckedIn = true,
-                record.CheckInAt,
-                record.CheckInDistanceMeters
-            });
-        }
-
-        double? distanceMeters = null;
-        if (sheet.CheckInMethod == AttendanceCheckInMethod.Location)
-        {
-            if (request.Latitude is < -90 or > 90 ||
-                request.Longitude is < -180 or > 180 ||
-                request.Latitude is null ||
-                request.Longitude is null)
-                return await RejectAttemptAsync(
-                    "InvalidLocation",
-                    SharedResourceText.Get("Attendance.CheckIn.LocationMissing"));
-            if (sheet.TargetLatitude is null ||
-                sheet.TargetLongitude is null ||
-                sheet.LocationRadiusMeters is null)
-                return await RejectAttemptAsync(
-                    "LocationNotConfigured",
-                    SharedResourceText.Get("Attendance.CheckIn.LocationRangeMissing"));
-            var maximumAllowedAccuracyMeters = Math.Min(
-                100d,
-                sheet.LocationRadiusMeters.Value);
-            if (request.AccuracyMeters is null ||
-                !double.IsFinite(request.AccuracyMeters.Value) ||
-                request.AccuracyMeters <= 0 ||
-                request.AccuracyMeters > maximumAllowedAccuracyMeters)
-            {
-                return await RejectAttemptAsync(
-                    "InsufficientAccuracy",
-                    SharedResourceText.Get("Attendance.CheckIn.LocationAccuracy", Math.Round(maximumAllowedAccuracyMeters)));
-            }
-
-            distanceMeters = CalculateDistanceMeters(
-                (double)sheet.TargetLatitude.Value,
-                (double)sheet.TargetLongitude.Value,
-                (double)request.Latitude.Value,
-                (double)request.Longitude.Value);
-            if (distanceMeters > sheet.LocationRadiusMeters.Value)
-            {
-                return await RejectAttemptAsync(
-                    "OutsideGeofence",
-                    SharedResourceText.Get("Attendance.CheckIn.OutsideRadius", Math.Round(distanceMeters.Value), sheet.LocationRadiusMeters.Value),
-                    distanceMeters);
-            }
-        }
-
-        record.Status = AttendanceStatus.Present;
-        record.CheckInAt = now;
-        record.CheckedInMethod = sheet.CheckInMethod;
-        record.CheckInLatitude = sheet.CheckInMethod == AttendanceCheckInMethod.Location
-            ? request.Latitude
-            : null;
-        record.CheckInLongitude = sheet.CheckInMethod == AttendanceCheckInMethod.Location
-            ? request.Longitude
-            : null;
-        record.CheckInAccuracyMeters = sheet.CheckInMethod == AttendanceCheckInMethod.Location
-            ? request.AccuracyMeters
-            : null;
-        record.CheckInDistanceMeters = distanceMeters;
-        await AddCheckInAttemptAsync(
-            sheet,
-            studentId.Value,
-            request,
-            true,
-            null,
-            distanceMeters,
-            now,
-            cancellationToken);
-        await db.SaveChangesAsync(cancellationToken);
-
-        return Ok(new
-        {
-            AlreadyCheckedIn = false,
-            record.CheckInAt,
-            record.CheckInDistanceMeters
-        });
+        var context = ControllerContext.HttpContext;
+        var input = new CheckInInput(
+            request.AttendanceSheetId, request.Token, request.Latitude, request.Longitude,
+            request.AccuracyMeters, request.DeviceId, request.DevicePlatform,
+            context?.Connection.RemoteIpAddress?.ToString(), context?.Request.Headers.UserAgent.ToString());
+        var command = new CheckInCommand(db, TaskAccess, localizer);
+        return CheckInResponse(await command.CheckIn(input, cancellationToken));
     }
 
     [HttpGet("my-records")]
@@ -781,127 +516,6 @@ public sealed class AttendanceController(
 
     private static bool IsTaskOperable(TeachingTask task) =>
         task.Status == TeachingTaskStatus.Published;
-
-    private async Task<Guid?> GetCurrentStudentIdAsync(
-        CancellationToken cancellationToken)
-    {
-        var userId = currentUserDataScope.Current.UserId;
-        return await db.Students.AsNoTracking()
-            .Where(x => x.UserId == userId)
-            .Select(x => (Guid?)x.Id)
-            .FirstOrDefaultAsync(cancellationToken);
-    }
-
-    private async Task AddCheckInAttemptAsync(
-        AttendanceSheet sheet,
-        Guid studentId,
-        AttendanceCheckInRequest request,
-        bool isSuccessful,
-        string? failureCode,
-        double? distanceMeters,
-        DateTime now,
-        CancellationToken cancellationToken)
-    {
-        var deviceIdentifierHash = HashDeviceIdentifier(request.DeviceId);
-        var riskFlags = new HashSet<string>(StringComparer.Ordinal);
-        if (deviceIdentifierHash is null)
-        {
-            riskFlags.Add("MissingDeviceId");
-        }
-        else if (await db.AttendanceCheckInAttempts.AsNoTracking().AnyAsync(
-                     x =>
-                         x.IsSuccessful &&
-                         x.StudentId != studentId &&
-                         x.DeviceIdentifierHash == deviceIdentifierHash &&
-                         x.CreatedAt >= now.AddHours(-24),
-                     cancellationToken))
-        {
-            riskFlags.Add("SharedDevice");
-        }
-
-        var recentAttemptCount = await db.AttendanceCheckInAttempts.AsNoTracking()
-            .CountAsync(
-                x => x.StudentId == studentId &&
-                     x.CreatedAt >= now.AddMinutes(-2),
-                cancellationToken);
-        if (recentAttemptCount >= 5)
-            riskFlags.Add("HighFrequency");
-
-        if (!isSuccessful)
-        {
-            var recentFailureCount = await db.AttendanceCheckInAttempts.AsNoTracking()
-                .CountAsync(
-                    x => x.StudentId == studentId &&
-                         !x.IsSuccessful &&
-                         x.CreatedAt >= now.AddMinutes(-5),
-                    cancellationToken);
-            if (recentFailureCount >= 2)
-                riskFlags.Add("RepeatedFailures");
-        }
-
-        var context = ControllerContext.HttpContext;
-        db.AttendanceCheckInAttempts.Add(new AttendanceCheckInAttempt
-        {
-            AttendanceSheetId = sheet.Id,
-            StudentId = studentId,
-            CheckInMethod = sheet.CheckInMethod,
-            IsSuccessful = isSuccessful,
-            FailureCode = failureCode,
-            DeviceIdentifierHash = deviceIdentifierHash,
-            DevicePlatform = Limit(Normalize(request.DevicePlatform), 32),
-            IpAddress = Limit(
-                context?.Connection.RemoteIpAddress?.ToString(),
-                64),
-            UserAgent = Limit(
-                context?.Request.Headers.UserAgent.ToString(),
-                500),
-            RiskFlags = riskFlags.Count == 0
-                ? null
-                : string.Join(',', riskFlags.OrderBy(x => x)),
-            Latitude = request.Latitude,
-            Longitude = request.Longitude,
-            AccuracyMeters = request.AccuracyMeters,
-            DistanceMeters = distanceMeters,
-            CreatedAt = now,
-            UpdatedAt = now
-        });
-    }
-
-    private static string? HashDeviceIdentifier(string? deviceId)
-    {
-        var normalized = Normalize(deviceId)?.ToLowerInvariant();
-        return normalized is null
-            ? null
-            : Convert.ToHexString(
-                SHA256.HashData(Encoding.UTF8.GetBytes(normalized)));
-    }
-
-    private static string? Limit(string? value, int maximumLength) =>
-        value is null || value.Length <= maximumLength
-            ? value
-            : value[..maximumLength];
-
-    internal static double CalculateDistanceMeters(
-        double latitude1,
-        double longitude1,
-        double latitude2,
-        double longitude2)
-    {
-        const double earthRadiusMeters = 6_371_000;
-        var latitudeDelta = DegreesToRadians(latitude2 - latitude1);
-        var longitudeDelta = DegreesToRadians(longitude2 - longitude1);
-        var startLatitude = DegreesToRadians(latitude1);
-        var endLatitude = DegreesToRadians(latitude2);
-        var haversine =
-            Math.Sin(latitudeDelta / 2) * Math.Sin(latitudeDelta / 2) +
-            Math.Cos(startLatitude) * Math.Cos(endLatitude) *
-            Math.Sin(longitudeDelta / 2) * Math.Sin(longitudeDelta / 2);
-        return earthRadiusMeters * 2 *
-               Math.Atan2(Math.Sqrt(haversine), Math.Sqrt(1 - haversine));
-    }
-
-    private static double DegreesToRadians(double degrees) =>
-        degrees * Math.PI / 180;
 
     private async Task<AttendanceCourseStatistics?> LoadTaskStatisticsAsync(
         Guid teachingTaskId,
