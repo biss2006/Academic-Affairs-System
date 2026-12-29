@@ -4,7 +4,9 @@ const { t } = useI18n();
 import { ElMessage } from "element-plus";
 import http, { apiErrorMessage } from "../../../api/http";
 import { computed, reactive, ref } from "vue";
-import { projectNameLines } from "../projectNames";
+import { newProjectForm, projectSubmission } from "../projectForm";
+import ProjectNamingFields from "./ProjectNamingFields.vue";
+import ProjectBriefFields from "./ProjectBriefFields.vue";
 import type { LabProject, LabEntry, ProjectOptions } from "../types/projects";
 import ProjectTaskPicker from "./ProjectTaskPicker.vue";
 import ProjectScheduleFields from "./ProjectScheduleFields.vue";
@@ -17,20 +19,7 @@ const saving = ref(false);
 const projectDialog = ref(false);
 const editingProjectId = ref("");
 const correctingPublishedProject = ref(false);
-const projectForm = reactive({
-  teachingTaskIds: [] as string[],
-  scheduleEntryId: "",
-  code: "",
-  name: "",
-  projectNames: "",
-  nameMode: "Sequence",
-  projectCount: 1,
-  arrangementMode: "Centralized",
-  description: "",
-  requirements: "",
-  dates: [] as string[],
-  selectionTimes: [] as string[],
-});
+const projectForm = reactive(newProjectForm());
 
 const selectedTask = computed(() =>
   props.options.tasks.find((task) => task.id === projectForm.teachingTaskIds[0]),
@@ -43,20 +32,7 @@ const selectedScheduleEntry = computed(() =>
 function resetProjectForm() {
   editingProjectId.value = "";
   correctingPublishedProject.value = false;
-  Object.assign(projectForm, {
-    teachingTaskIds: [],
-    scheduleEntryId: "",
-    code: "",
-    name: "",
-    projectNames: "",
-    nameMode: "Sequence",
-    projectCount: 1,
-    arrangementMode: "Centralized",
-    description: "",
-    requirements: "",
-    dates: [],
-    selectionTimes: [],
-  });
+  Object.assign(projectForm, newProjectForm());
 }
 
 function onTaskChange() {
@@ -127,25 +103,8 @@ function openCorrectPublishedProject(project: LabProject) {
 
 async function saveProject() {
   if (saving.value) return;
-  const names = projectNameLines(projectForm.projectNames);
-  const hasValidName =
-    correctingPublishedProject.value || editingProjectId.value
-      ? !!projectForm.name.trim()
-      : projectForm.nameMode === "InputNames"
-        ? names.length > 0
-        : !!projectForm.name.trim();
-  if (
-    (!correctingPublishedProject.value &&
-      !projectForm.teachingTaskIds.length) ||
-    (editingProjectId.value &&
-      projectForm.arrangementMode === "Centralized" &&
-      !projectForm.scheduleEntryId) ||
-    !projectForm.code.trim() ||
-    !hasValidName ||
-    projectForm.dates?.length !== 2 ||
-    (projectForm.arrangementMode === "SelfScheduled" &&
-      projectForm.selectionTimes?.length !== 2)
-  ) {
+  const submission = projectSubmission(projectForm, !!editingProjectId.value, correctingPublishedProject.value);
+  if (!submission) {
     ElMessage.warning(
       projectForm.arrangementMode === "Centralized" && editingProjectId.value
         ? t(
@@ -157,34 +116,7 @@ async function saveProject() {
     );
     return;
   }
-  const payload = {
-    teachingTaskId: projectForm.teachingTaskIds[0],
-    scheduleEntryId: projectForm.scheduleEntryId || null,
-    code: projectForm.code,
-    name:
-      projectForm.nameMode === "InputNames" && !editingProjectId.value
-        ? names[0]
-        : projectForm.name,
-    projectCount:
-      projectForm.arrangementMode === "SelfScheduled"
-        ? projectForm.nameMode === "InputNames"
-          ? names.length
-          : projectForm.projectCount
-        : 1,
-    arrangementMode: projectForm.arrangementMode,
-    description: projectForm.description || null,
-    requirements: projectForm.requirements || null,
-    startDate: projectForm.dates[0],
-    endDate: projectForm.dates[1],
-    selectionStartsAt:
-      projectForm.arrangementMode === "SelfScheduled"
-        ? projectForm.selectionTimes[0] || null
-        : null,
-    selectionEndsAt:
-      projectForm.arrangementMode === "SelfScheduled"
-        ? projectForm.selectionTimes[1] || null
-        : null,
-  };
+  const { payload, names } = submission;
   saving.value = true;
   try {
     if (correctingPublishedProject.value) {
@@ -378,77 +310,14 @@ defineExpose({ openCreateProject, openEditProject, openCorrectPublishedProject }
             />
           </el-form-item>
         </div>
-        <template v-if="!editingProjectId">
-          <el-form-item
-            :label="t('experimentsTemplate.projectNamingMethod')"
-            required
-          >
-            <el-radio-group v-model="projectForm.nameMode">
-              <el-radio-button value="Sequence">{{
-                t("experimentsTemplate.generateSequenceNumbers")
-              }}</el-radio-button>
-              <el-radio-button value="InputNames">{{
-                t("experimentsTemplate.pasteNamesOnePerLine")
-              }}</el-radio-button>
-            </el-radio-group>
-          </el-form-item>
-          <el-form-item
-            v-if="projectForm.nameMode === 'Sequence'"
-            :label="t('experimentsTemplate.projectNamePrefix')"
-            required
-          >
-            <el-input
-              v-model="projectForm.name"
-              maxlength="116"
-              :placeholder="
-                t(
-                  'experimentsTemplate.eGDatabaseLabGeneratesDatabaseLab01DatabaseLab02',
-                )
-              "
-            />
-          </el-form-item>
-          <el-form-item
-            v-if="
-              projectForm.arrangementMode === 'SelfScheduled' &&
-              projectForm.nameMode === 'Sequence'
-            "
-            :label="t('experimentsTemplate.numberOfProjects')"
-            required
-          >
-            <el-input-number
-              v-model="projectForm.projectCount"
-              :min="1"
-              :max="100"
-            />
-            <small class="form-help">{{
-              t("experimentsDynamic.projectCount", {
-                count: projectForm.projectCount,
-              })
-            }}</small>
-          </el-form-item>
-          <el-form-item
-            v-else
-            :label="t('experimentsTemplate.labProjectNames')"
-            required
-          >
-            <el-input
-              v-model="projectForm.projectNames"
-              type="textarea"
-              :rows="6"
-              maxlength="120000"
-              :placeholder="
-                t(
-                  'experimentsTemplate.oneNamePerLinePasteDirectlyFromExcelNamesCorrespondToTheGeneratedOrder',
-                )
-              "
-            />
-            <small class="form-help">{{
-              t("experimentsDynamic.nameCount", {
-                count: projectNameLines(projectForm.projectNames).length,
-              })
-            }}</small>
-          </el-form-item>
-        </template>
+        <ProjectNamingFields
+          v-if="!editingProjectId"
+          :arrangement-mode="projectForm.arrangementMode"
+          v-model:name-mode="projectForm.nameMode"
+          v-model:name="projectForm.name"
+          v-model:project-count="projectForm.projectCount"
+          v-model:project-names="projectForm.projectNames"
+        />
       </div>
 
       <ProjectScheduleFields
@@ -459,46 +328,10 @@ defineExpose({ openCreateProject, openEditProject, openCorrectPublishedProject }
         :correcting-published-project="correctingPublishedProject"
       />
 
-      <div class="form-section">
-        <header>
-          <span>{{ t('displayLabels.brief') }}</span
-          ><b>{{
-            t("experimentsTemplate.describeWhatStudentsShouldComplete")
-          }}</b>
-        </header>
-        <el-form-item :label="t('experimentsTemplate.labContent')">
-          <el-input
-            v-model="projectForm.description"
-            type="textarea"
-            :rows="3"
-            maxlength="1000"
-            show-word-limit
-            :placeholder="
-              t(
-                'experimentsTemplate.describeLabObjectivesTasksAndDeliverables',
-              )
-            "
-          />
-        </el-form-item>
-        <el-form-item
-          :label="
-            t('experimentsTemplate.attendanceAndPreparationRequirements')
-          "
-        >
-          <el-input
-            v-model="projectForm.requirements"
-            type="textarea"
-            :rows="2"
-            maxlength="1000"
-            show-word-limit
-            :placeholder="
-              t(
-                'experimentsTemplate.eGMaterialsSoftwareInstallationOrGroupingRequirements',
-              )
-            "
-          />
-        </el-form-item>
-      </div>
+      <ProjectBriefFields
+        v-model:description="projectForm.description"
+        v-model:requirements="projectForm.requirements"
+      />
     </el-form>
     <template #footer>
       <el-button @click="projectDialog = false">{{

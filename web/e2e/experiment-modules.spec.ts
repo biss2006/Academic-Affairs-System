@@ -192,6 +192,13 @@ test('self-scheduled projects restrict task selection to the same course and ter
   await page.getByRole('button', { name: '批量设置实验任务' }).first().click()
   const dialog = page.getByRole('dialog')
   await dialog.locator('.mode-choice label').last().click()
+  await dialog.getByText('逐行粘贴名称').click()
+  const names = dialog.locator('textarea').first()
+  await names.fill('Lab A\n\nLab B')
+  await expect(dialog.getByText(/已输入 2 行有效名称/)).toBeVisible()
+  await switchLanguage(page, true)
+  await expect(names).toHaveValue('Lab A\n\nLab B')
+  await switchLanguage(page, false)
   const choices = dialog.locator('.task-picker-course .el-checkbox')
   await choices.first().click()
   await expect(choices.nth(1).locator('input')).toBeEnabled()
@@ -199,4 +206,29 @@ test('self-scheduled projects restrict task selection to the same course and ter
   await expect(choices.nth(3).locator('input')).toBeDisabled()
   await dialog.locator('.mode-choice label').first().click()
   await expect(choices.nth(2).locator('input')).toBeEnabled()
+})
+
+test('teacher checks rubric weights before creating an experiment grade sheet', async ({ page }) => {
+  const writes: unknown[] = []
+  await page.route('**/api/experiment-grades/management*', route => route.fulfill({ json: {
+    total: 1, page: 1, pageSize: 20, items: [{ teachingTaskId: 'task', teacherNames: [],
+      projects: [{ id: 'project', name: 'Lab', taskStatus: 'Published' }] }],
+  } }))
+  await page.route('**/api/experiment-grades/sheets', route => {
+    writes.push(route.request().postDataJSON())
+    return route.fulfill({ status: 204 })
+  })
+  await page.goto('/experiment-grades')
+  await page.getByRole('button', { name: '建立成绩单' }).first().click()
+  const dialog = page.getByRole('dialog')
+  const rows = dialog.locator('.rubric-row')
+  await expect(rows).toHaveCount(4)
+  await dialog.getByRole('button', { name: '增加评分项' }).click()
+  await dialog.getByRole('button', { name: '建立成绩单' }).click()
+  await expect(dialog).toBeVisible()
+  await rows.last().getByRole('button').click()
+  await dialog.getByRole('button', { name: '建立成绩单' }).click()
+  await expect(dialog).toBeHidden()
+  expect(writes).toEqual([expect.objectContaining({ experimentProjectId: 'project', passScore: 60,
+    items: [35, 20, 35, 10].map(weight => expect.objectContaining({ weight })) })])
 })
