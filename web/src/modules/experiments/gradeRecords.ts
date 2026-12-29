@@ -60,3 +60,25 @@ export function experimentRecordPayload(records: GradeRecord[]) {
     })),
   }));
 }
+
+export interface ExperimentGradeSheet {
+  id: string;
+  experimentProjectId: string;
+  projectCode: string;
+  projectName: string;
+  arrangementMode: string;
+  courseCode: string;
+  courseName: string;
+  courseCollegeName: string;
+  termName: string;
+  status: string;
+  reviewComment?: string;
+  contributionWeight: number;
+  passScore: number;
+  items: (GradeItem & { kind: string })[];
+  records: GradeRecord[];
+  recordTotal: number;
+  canEdit: boolean;
+  canReview: boolean;
+  canPublish: boolean;
+}

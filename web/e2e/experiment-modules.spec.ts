@@ -305,3 +305,85 @@ for (const edit of [true, false]) {
     }
   })
 }
+
+test('lab grades debounce edits, skip reverted scores and reload an imported sheet', async ({ page }) => {
+  await page.clock.install()
+  const writes: number[] = []
+  let imported = false
+  await page.route('**/api/experiment-grades/management*', route => route.fulfill({ json: {
+    total: 1, page: 1, pageSize: 20, items: [{ teachingTaskId: 'task', teacherNames: [],
+      projects: [{ id: 'project', name: 'Lab', sheet: { id: 'sheet', status: 'Draft' } }] }],
+  } }))
+  await page.route('**/api/experiment-grades/sheets/sheet**', route => {
+    const request = route.request()
+    if (request.method() === 'PUT') {
+      writes.push(request.postDataJSON().records[0].itemScores[0].score)
+      return route.fulfill({ status: 204 })
+    }
+    if (request.url().endsWith('/import')) {
+      imported = request.headers()['content-type'].includes('multipart/form-data')
+      return route.fulfill({ json: { updated: 1 } })
+    }
+    return route.fulfill({ json: { canEdit: true, sheet: {
+      id: 'sheet', projectName: 'Lab', passScore: 60, recordTotal: 1, status: 'Draft',
+      items: [{ id: 'item', name: 'Test', weight: 100 }],
+      records: [{ id: 'record', name: 'Test', participationStatus: 'Completed', attemptNumber: 1,
+        itemScores: [{ experimentGradeItemId: 'item', score: imported ? 94 : 70 }] }],
+    } } })
+  })
+  await page.goto('/experiment-grades')
+  await page.getByRole('button', { name: '打开成绩单' }).first().click()
+  const work = page.locator('.grade-workbench')
+  const score = work.locator('[data-score-grid] input')
+  const change = async (value: string) => {
+    await score.fill(value)
+    await score.blur()
+    await expect(work.locator('.record-total')).toHaveText(value)
+  }
+  await change('79')
+  await change('70')
+  await page.clock.fastForward(61_000)
+  await change('81')
+  await page.clock.fastForward(30_000)
+  await change('82')
+  await page.clock.fastForward(35_000)
+  expect(writes).toEqual([])
+  await page.clock.fastForward(26_000)
+  await expect(work.locator('.autosave-state')).toHaveText('已自动保存')
+  expect(writes).toEqual([82])
+  const chooser = page.waitForEvent('filechooser')
+  await work.getByRole('button', { name: 'Excel 导入' }).click()
+  await (await chooser).setFiles({ name: 'scores.xlsx', mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', buffer: Buffer.from('mock') })
+  await expect(score).toHaveValue('94')
+  await page.clock.fastForward(61_000)
+  expect(writes).toEqual([82])
+})
+
+test('opening a second lab sheet cancels the first detail request', async ({ page }) => {
+  await page.route('**/api/experiment-grades/management*', route => route.fulfill({ json: {
+    total: 1, page: 1, pageSize: 20, items: [{ teachingTaskId: 'task', teacherNames: [],
+      projects: ['first', 'second'].map(id => ({ id, name: id, sheet: { id, status: 'Draft' } })) }],
+  } }))
+  const { promise: pending, resolve: release } = Promise.withResolvers<void>()
+  await page.route('**/experiment-grades/sheets/first?*', async route => {
+    await pending
+    await route.fulfill({ json: { sheet: { id: 'first', projectName: 'Old', items: [], records: [] } } })
+  })
+  await page.route('**/experiment-grades/sheets/second?*', route => route.fulfill({ json: {
+    sheet: { id: 'second', projectName: 'New', items: [], records: [], status: 'Draft' },
+  } }))
+  await page.goto('/experiment-grades')
+  const open = page.getByRole('button', { name: '打开成绩单' })
+  const first = page.waitForRequest('**/sheets/first?*')
+  await open.first().click()
+  await first
+  const cancelled = page.waitForEvent('requestfailed', request => request.url().includes('/sheets/first?'))
+  try {
+    await page.locator('.experiment-grade-drawer .el-drawer__close-btn').click()
+    await open.last().click()
+    await cancelled
+    await expect(page.locator('.workbench-head h3')).toHaveText('New')
+  } finally {
+    release()
+  }
+})

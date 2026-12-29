@@ -16,7 +16,7 @@ import {
 } from "@element-plus/icons-vue";
 import { ElMessage } from "element-plus";
 import http, { apiErrorMessage } from "../../../api/http";
-import { downloadApiFile, importExcel } from "../../../api/excel";
+import { downloadApiFile } from "../../../api/excel";
 import { useAuthStore } from "../../../stores/auth";
 import { useRoute } from "vue-router";
 import {
@@ -24,7 +24,9 @@ import {
   academicTermOptionClass,
   defaultAcademicTermId,
 } from "../../../utils/academicTerms";
-import { previewTotal, experimentRecordPayload, type GradeRecord } from "../gradeRecords";
+import { previewTotal } from "../gradeRecords";
+import { useGradeSheet } from "../composables/useGradeSheet";
+import { useGradeImport } from "../composables/useGradeImport";
 
 const auth = useAuthStore();
 const route = useRoute();
@@ -36,18 +38,13 @@ const canViewAllColleges = computed(
     ) ?? false,
 );
 const loading = ref(false);
-const detailLoading = ref(false);
-const saving = ref(false);
-const autoSaveState = ref<"idle" | "saving" | "saved" | "error">("idle");
-let autoSaveTimer: ReturnType<typeof setTimeout> | undefined;
-let savedRecordSnapshot = "";
-let disposed = false;
 const reviewing = ref(false);
-const autoSaving = ref(false);
-onBeforeUnmount(() => {
-  disposed = true;
-  clearTimeout(autoSaveTimer);
-});
+const {
+  detail, detailDrawer, detailLoading, recordPage, recordPageSize, recordKeyword,
+  saving, autoSaving, autoSaveState, openDetail, loadDetail, saveRecords, beforeSubmit,
+} = useGradeSheet();
+const { chooseImportFile, handleImport, downloadTemplate } =
+  useGradeImport(detail, saving, autoSaving, loadDetail);
 const openedTargetSheetId = ref<string | undefined>();
 const terms = ref<any[]>([]);
 const colleges = ref<any[]>([]);
@@ -62,13 +59,7 @@ const projectPageSize = ref(20);
 const courseTotal = ref(0);
 const courses = ref<any[]>([]);
 const studentResults = ref<any[]>([]);
-const detailDrawer = ref(false);
-const detail = ref<any | null>(null);
-const recordPage = ref(1);
-const recordPageSize = ref(50);
-const recordKeyword = ref("");
 const schemeEditor = ref<InstanceType<typeof ExperimentSchemeDialog>>();
-const importFileInput = ref<HTMLInputElement>();
 
 const targetSheetId = computed(() => {
   const value = route.query.sheetId;
@@ -138,35 +129,48 @@ function projectScheduleLabel(project: any) {
 }
 
 const detailAverage = computed(() => {
-  const values = (detail.value?.records ?? [])
-    .map((record: GradeRecord) => previewTotal(record, detail.value.items))
-    .filter((score: number | null) => score != null) as number[];
+  const sheet = detail.value;
+  if (!sheet) return "—";
+  const values = sheet.records
+    .map((record) => previewTotal(record, sheet.items))
+    .filter((score) => score != null);
   if (!values.length) return "—";
   return (
     values.reduce((sum, score) => sum + score, 0) / values.length
   ).toFixed(1);
 });
 const detailPassed = computed(
-  () =>
-    (detail.value?.records ?? []).filter((record: GradeRecord) => {
-      const score = previewTotal(record, detail.value.items);
+  () => {
+    const sheet = detail.value;
+    if (!sheet) return 0;
+    return sheet.records.filter((record) => {
+      const score = previewTotal(record, sheet.items);
       return (
         score != null &&
-        score >= Number(detail.value.passScore) &&
+        score >= Number(sheet.passScore) &&
         !record.safetyViolation
       );
-    }).length,
+    }).length;
+  },
 );
 
+let listRequest: AbortController | undefined;
+onBeforeUnmount(() => listRequest?.abort());
+
 async function load() {
+  listRequest?.abort();
+  const current = new AbortController();
+  listRequest = current;
   loading.value = true;
   try {
     if (isStudent.value) {
-      studentResults.value = (await http.get("/experiment-grades/mine")).data;
+      const { data } = await http.get("/experiment-grades/mine", { signal: current.signal });
+      if (!current.signal.aborted) studentResults.value = data;
     } else {
       const locatingSheet = targetSheetId.value;
       const data = (
         await http.get("/experiment-grades/management", {
+          signal: current.signal,
           params: {
             academicTermId: locatingSheet
               ? undefined
@@ -182,6 +186,7 @@ async function load() {
           },
         })
       ).data;
+      if (current.signal.aborted) return;
       courses.value = data.items;
       courseTotal.value = data.total;
       projectPage.value = data.page;
@@ -193,110 +198,14 @@ async function load() {
           .find((project: any) => project.sheet?.id === targetSheetId.value);
       if (targetProject && openedTargetSheetId.value !== targetSheetId.value) {
         openedTargetSheetId.value = targetSheetId.value;
-        await openDetail(targetProject);
+        await openDetail(targetProject.sheet.id);
       }
     }
   } catch (error) {
-    ElMessage.error(apiErrorMessage(error));
+    if (!current.signal.aborted) ElMessage.error(apiErrorMessage(error));
   } finally {
-    loading.value = false;
+    if (listRequest === current) loading.value = false;
   }
-}
-
-async function openDetail(project: any) {
-  detailDrawer.value = true;
-  detail.value = {
-    id: project.sheet.id,
-    items: [],
-    records: [],
-    recordTotal: 0,
-  };
-  recordPage.value = 1;
-  recordKeyword.value = "";
-  await loadDetail();
-}
-
-async function loadDetail() {
-  if (!detail.value?.id) return;
-  detailLoading.value = true;
-  try {
-    const response = (
-      await http.get(`/experiment-grades/sheets/${detail.value.id}`, {
-        params: {
-          recordPage: recordPage.value,
-          recordPageSize: recordPageSize.value,
-          studentKeyword: recordKeyword.value.trim() || undefined,
-        },
-      })
-    ).data;
-    detail.value = response.sheet;
-    detail.value.canEdit = response.canEdit;
-    detail.value.canReview = response.canReview;
-    detail.value.canPublish = response.canPublish;
-    clearTimeout(autoSaveTimer);
-    autoSaveState.value = "idle";
-    savedRecordSnapshot = experimentRecordSnapshot();
-  } catch (error) {
-    ElMessage.error(apiErrorMessage(error));
-  } finally {
-    detailLoading.value = false;
-  }
-}
-
-function experimentRecordSnapshot() {
-  return detail.value ? JSON.stringify(experimentRecordPayload(detail.value.records)) : "";
-}
-
-function scheduleAutoSave() {
-  if (
-    disposed || !detail.value?.canEdit ||
-    experimentRecordSnapshot() === savedRecordSnapshot
-  )
-    return;
-  if (autoSaveState.value !== "error") autoSaveState.value = "idle";
-  clearTimeout(autoSaveTimer);
-  autoSaveTimer = setTimeout(() => {
-    void saveRecords(true);
-  }, 60_000);
-}
-
-async function saveRecords(automatic = false, submitting = false) {
-  const sheet = detail.value;
-  if (!sheet?.canEdit || saving.value || autoSaving.value) return false;
-  clearTimeout(autoSaveTimer);
-  const records = experimentRecordPayload(sheet.records);
-  const snapshot = JSON.stringify(records);
-  if (automatic) {
-    autoSaving.value = true;
-    autoSaveState.value = "saving";
-  } else saving.value = true;
-  try {
-    await http.put(`/experiment-grades/sheets/${sheet.id}/records`, { records });
-    if (detail.value !== sheet) return false;
-    savedRecordSnapshot = snapshot;
-    if (automatic) autoSaveState.value = "saved";
-    else if (!submitting) {
-      ElMessage.success(t("experimentGradesScript.labGradesOnThisPageSaved"));
-      if (experimentRecordSnapshot() === snapshot) await loadDetail();
-    }
-    return experimentRecordSnapshot() === snapshot;
-  } catch (error) {
-    if (automatic) {
-      if (detail.value === sheet) autoSaveState.value = "error";
-    } else ElMessage.error(apiErrorMessage(error));
-    return false;
-  } finally {
-    if (automatic) autoSaving.value = false;
-    else saving.value = false;
-    if (detail.value === sheet && experimentRecordSnapshot() !== savedRecordSnapshot)
-      scheduleAutoSave();
-  }
-}
-
-async function beforeSubmit() {
-  if (!detail.value?.canEdit || autoSaving.value || saving.value) return false;
-  clearTimeout(autoSaveTimer);
-  return experimentRecordSnapshot() === savedRecordSnapshot || saveRecords(false, true);
 }
 
 async function refreshSheet() {
@@ -304,7 +213,6 @@ async function refreshSheet() {
   await load();
 }
 
-watch(() => detail.value?.records, scheduleAutoSave, { deep: true });
 watch(targetSheetId, async () => {
   openedTargetSheetId.value = undefined;
   if (!isStudent.value) {
@@ -312,14 +220,6 @@ watch(targetSheetId, async () => {
     await load();
   }
 });
-
-function downloadTemplate() {
-  if (!detail.value) return;
-  downloadApiFile(
-    `/experiment-grades/sheets/${detail.value.id}/template`,
-    t("experimentGradesScript.labGradeImportTemplateXlsx"),
-  );
-}
 
 const exportDialog = ref<InstanceType<typeof CustomExportDialog>>();
 const exportCourse = ref<any>();
@@ -339,32 +239,6 @@ async function exportCourseScores(columns: number[], filename: string, format: s
       { params: { columns: columns.join(','), format } }, filename);
     ElMessage.success(t("experimentGradesScript.courseLabGradesExported"));
   } catch (error) { ElMessage.error(apiErrorMessage(error)); }
-}
-
-function chooseImportFile() {
-  importFileInput.value?.click();
-}
-
-async function handleImport(event: Event) {
-  const input = event.target as HTMLInputElement;
-  const file = input.files?.[0];
-  if (!file || !detail.value) return;
-  saving.value = true;
-  try {
-    const result = await importExcel(
-      `/experiment-grades/sheets/${detail.value.id}/import`,
-      file,
-    );
-    ElMessage.success(
-      t("experimentGradesScript.imported", { count: result.data.updated }),
-    );
-    await loadDetail();
-  } catch (error) {
-    ElMessage.error(apiErrorMessage(error));
-  } finally {
-    input.value = "";
-    saving.value = false;
-  }
 }
 
 async function syncParticipants() {
@@ -823,7 +697,7 @@ onMounted(async () => {
                   type="primary"
                   text
                   :icon="EditPen"
-                  @click="openDetail(row)"
+                  @click="openDetail(row.sheet.id)"
                   >{{ t("workflowBatch.openGradeSheet") }}</el-button
                 >
                 <el-button
@@ -866,7 +740,9 @@ onMounted(async () => {
       size="94%"
       class="experiment-grade-drawer"
     >
-      <div v-if="detail" v-loading="detailLoading || reviewing || saving" class="grade-workbench">
+      <div v-if="!detail && detailLoading" v-loading="true" class="grade-workbench"></div>
+      <div v-else-if="!detail"><el-button @click="loadDetail">{{ t("common.reload") }}</el-button></div>
+      <div v-else v-loading="detailLoading || reviewing || saving" class="grade-workbench">
         <header class="workbench-head">
           <div>
             <span
@@ -1028,6 +904,7 @@ onMounted(async () => {
               v-if="detail.canEdit"
               :icon="Upload"
               :loading="saving"
+              :disabled="autoSaving || detailLoading"
               @click="chooseImportFile"
               >{{ t("courses.excelImport") }}</el-button
             >
