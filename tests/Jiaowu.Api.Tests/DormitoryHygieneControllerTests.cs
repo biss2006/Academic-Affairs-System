@@ -1,3 +1,4 @@
+using Jiaowu.Api.Modules.Dormitories.Contracts;
 using System.Text.Json;
 using ClosedXML.Excel;
 using Jiaowu.Api.Controllers;
@@ -37,6 +38,21 @@ public sealed class DormitoryHygieneControllerTests
         Assert.Equal("物品摆放需改进", score.Issues);
         Assert.Equal(DormitoryHygieneBatchStatus.Published,
             (await fixture.Db.DormitoryHygieneBatches.SingleAsync()).Status);
+    }
+
+    [Fact]
+    public async Task UpsertScores_InvalidSecondRoomLeavesFirstRoomUnchanged()
+    {
+        await using var fixture = await Fixture.CreateAsync(includeSecondCollege: true);
+        var controller = new DormitoryHygieneController(fixture.Db, fixture.AllScope);
+        var result = await controller.UpsertScores(fixture.Batch.Id, new UpsertDormitoryHygieneScoresRequest([
+            new(fixture.Room.Id, 20, 20, 20, 20, 20, null, null, false),
+            new(fixture.OtherRoom!.Id, 21, 20, 20, 20, 20, null, null, false)
+        ]), CancellationToken.None);
+
+        Assert.IsType<BadRequestObjectResult>(result);
+        Assert.False(fixture.Db.ChangeTracker.HasChanges());
+        Assert.False(await fixture.Db.DormitoryHygieneScores.AnyAsync(x => x.DormitoryHygieneBatchId == fixture.Batch.Id));
     }
 
     [Fact]
