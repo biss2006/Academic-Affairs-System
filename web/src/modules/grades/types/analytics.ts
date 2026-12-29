@@ -55,3 +55,49 @@ export interface CourseReport {
     excellentRate: number;
   })[];
 }
+
+export type HistoryMetric = "average" | "passRate" | "excellentRate";
+
+export interface ClassReport {
+  courseId: string;
+  courseName: string;
+  courseCode: string;
+  taskName: string;
+  taskNumber: string;
+  termName: string;
+  isRefreshing?: boolean;
+  universityDelta?: {
+    averageScoreDifference: number;
+    passRateDifference: number;
+    universityAverageScore: number;
+    universityPassRate: number;
+  };
+  summary: {
+    studentCount: number;
+    averageScore: number;
+    medianScore: number;
+    standardDeviation: number;
+    highestScore: number;
+    lowestScore: number;
+    passRate: number;
+    passedCount: number;
+    excellentRate: number;
+    excellentCount: number;
+    calculatedAt: string;
+    scoreBands: { label: string; studentCount: number }[];
+  };
+  peerTeachingClasses?: {
+    taskNumber: string; teacherNames: string; isSelected: boolean; averageScore: number; passRate: number;
+  }[];
+  scopeBenchmarks?: {
+    scope: string; name: string; studentCount: number; highestScore: number;
+    lowestScore: number; averageScore: number; passRate: number;
+  }[];
+  history?: {
+    termName: string;
+    courseAverageScore: number;
+    coursePassRate: number;
+    courseExcellentRate: number;
+    instructor?: { averageScore: number; passRate: number; excellentRate: number };
+  }[];
+}

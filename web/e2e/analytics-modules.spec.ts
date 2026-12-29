@@ -40,11 +40,15 @@ test('teacher renders all five charts and changes the historical metric', async 
   await page.route('**/api/grade-analytics/teaching-classes?*', route =>
     route.fulfill({ json: { items: [task], total: 1 } }))
   await page.route('**/api/grade-analytics/teaching-classes/sheet', route =>
-    route.fulfill({ json: { ...task, summary: { studentCount: 2, scoreBands: [{ label: 'A', studentCount: 2 }] },
+    route.fulfill({ json: { ...task, universityDelta: {
+      averageScoreDifference: -2, passRateDifference: 3, universityAverageScore: 94, universityPassRate: 97,
+    }, summary: { studentCount: 2, scoreBands: [{ label: 'A', studentCount: 2 }] },
       history: [{ termName: '春季', courseAverageScore: 92, coursePassRate: 100 }] } }))
   await page.goto('/grade-analytics')
   await expect(page.locator('.chart canvas')).toHaveCount(5)
-  await page.locator('.el-radio-group label').last().click()
+  await expect(page.locator('.benchmark-note .negative')).toContainText('-2.0')
+  await page.locator('.history-heading label').last().click()
+  await expect(page.locator('.history-heading input').last()).toBeChecked()
   await expect(page.locator('.chart canvas')).toHaveCount(5)
   await expect(page.getByRole('button', { name: '定时刷新设置' })).toHaveCount(0)
 })

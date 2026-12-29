@@ -1,4 +1,5 @@
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, useTemplateRef, watch, type Ref } from "vue";
+import type { ClassReport, HistoryMetric } from "../types/analytics";
+import { computed, onBeforeUnmount, onMounted, useTemplateRef, watch, type Ref } from "vue";
 import { useI18n } from "vue-i18n";
 import * as echarts from "echarts/core";
 import { BarChart, LineChart } from "echarts/charts";
@@ -20,32 +21,13 @@ echarts.use([
   TooltipComponent,
 ]);
 
-interface ChartReport {
-  summary: { scoreBands: { label: string; studentCount: number }[] };
-  peerTeachingClasses?: {
-    taskNumber: string; teacherNames: string; isSelected: boolean; averageScore: number; passRate: number;
-  }[];
-  scopeBenchmarks?: {
-    scope: string; name: string; studentCount: number; highestScore: number;
-    lowestScore: number; averageScore: number; passRate: number;
-  }[];
-  history?: {
-    termName: string;
-    courseAverageScore: number;
-    coursePassRate: number;
-    courseExcellentRate: number;
-    instructor?: { averageScore: number; passRate: number; excellentRate: number };
-  }[];
-}
-
 export function formatScore(value: unknown, digits = 1) {
   const parsed = Number(value);
   return Number.isFinite(parsed) ? parsed.toFixed(digits) : "—";
 }
 
-export function useGradeCharts(report: Ref<ChartReport | undefined>) {
+export function useGradeCharts(report: Readonly<Ref<ClassReport>>, historyMetric: Ref<HistoryMetric>) {
   const { t, locale } = useI18n();
-  const historyMetric = ref<"average" | "passRate" | "excellentRate">("average");
   const distributionElement = useTemplateRef<HTMLElement>("distributionElement");
   const peerAverageElement = useTemplateRef<HTMLElement>("peerAverageElement");
   const peerPassElement = useTemplateRef<HTMLElement>("peerPassElement");
@@ -392,23 +374,15 @@ export function useGradeCharts(report: Ref<ChartReport | undefined>) {
     charts.forEach((chart) => chart.resize());
   }
 
-  watch(locale, async () => {
-    await nextTick();
-    if (summary.value) drawCharts();
-  });
+  watch([report, locale], drawCharts, { flush: "post" });
+  watch(historyMetric, drawHistoryChart, { flush: "post" });
 
-  watch(historyMetric, async () => {
-    await nextTick();
-    drawHistoryChart();
+  onMounted(() => {
+    drawCharts();
+    window.addEventListener("resize", resizeCharts);
   });
-
   onBeforeUnmount(() => {
     window.removeEventListener("resize", resizeCharts);
     disposeCharts();
   });
-  onMounted(() => window.addEventListener("resize", resizeCharts));
-
-  return {
-    historyMetric, disposeCharts, drawCharts,
-  };
 }
