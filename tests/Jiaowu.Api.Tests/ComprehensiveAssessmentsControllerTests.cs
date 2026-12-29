@@ -1,3 +1,4 @@
+using Jiaowu.Api.Modules.ComprehensiveAssessments.Contracts;
 using Jiaowu.Api.Modules.Approvals.Contracts;
 using ClosedXML.Excel;
 using Jiaowu.Api.Controllers;
@@ -22,6 +23,19 @@ namespace Jiaowu.Api.Tests;
 
 public sealed class ComprehensiveAssessmentsControllerTests
 {
+    [Fact]
+    public async Task UnlinkedStudentGetsProfileMessageForResultsButNoDeclarationDetails()
+    {
+        await using var fixture = await Fixture.CreateAsync();
+        var scope = new TestScope(Guid.NewGuid(), null, DataScope.Self, SystemRoles.Student);
+        var controller = new ComprehensiveAssessmentsController(fixture.Db, scope);
+        var final = Assert.IsType<NotFoundObjectResult>(await controller.Mine(default));
+        var live = Assert.IsType<NotFoundObjectResult>(await controller.MyLive(default));
+        Assert.False(string.IsNullOrWhiteSpace(Assert.IsType<string>(final.Value)));
+        Assert.Equal(final.Value, live.Value);
+        Assert.IsType<NotFoundResult>(await controller.MyDeclarations(default));
+    }
+
     [Fact]
     public async Task Manual_recalculation_resets_previous_attempts()
     {
