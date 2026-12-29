@@ -1,3 +1,4 @@
+using Jiaowu.Api.Modules.PhysicalFitness.Contracts;
 using Jiaowu.Api.Controllers;
 using Jiaowu.Api.Contracts;
 using Jiaowu.Api.Domain.Academic;
@@ -65,6 +66,12 @@ public sealed class PhysicalFitnessControllerTests
 
         Assert.Contains(fixture.Student.StudentNumber, json);
         Assert.DoesNotContain(fixture.OtherStudent.StudentNumber, json);
+
+        var export = Assert.IsType<FileContentResult>(await controller.ExportRecords(
+            fixture.Batch.Id, status: PhysicalTestRecordStatus.Exempt, columns: "0", format: "txt"));
+        var text = System.Text.Encoding.UTF8.GetString(export.FileContents);
+        Assert.Contains(fixture.Student.StudentNumber, text);
+        Assert.DoesNotContain(fixture.OtherStudent.StudentNumber, text);
 
         var batches = Assert.IsType<OkObjectResult>(await controller.GetBatches(
             pageSize: 20, ct: CancellationToken.None));
@@ -140,6 +147,27 @@ public sealed class PhysicalFitnessControllerTests
         Assert.Equal(2, summary.GetType().GetProperty("TotalCount")!.GetValue(summary));
         Assert.Equal(69m, summary.GetType().GetProperty("AverageScore")!.GetValue(summary));
         Assert.Equal(50m, summary.GetType().GetProperty("PassRate")!.GetValue(summary));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task UpsertRecords_RejectsEntireBatchForDuplicateOrInvalidSecondRow(bool duplicate)
+    {
+        await using var fixture = await Fixture.CreateAsync(includeSecondCollege: true);
+        var controller = new PhysicalFitnessController(fixture.Db, fixture.AllScope);
+        var first = new PhysicalTestRecordRequest(fixture.Student.StudentNumber, PhysicalTestRecordStatus.Missing,
+            1, null, null, null, null, null, null, null, null, null, null);
+        var second = duplicate
+            ? first with { StudentNumber = $" {first.StudentNumber} " }
+            : first with { StudentNumber = fixture.OtherStudent!.StudentNumber, Status = PhysicalTestRecordStatus.Exempt };
+
+        var result = await controller.UpsertRecords(fixture.Batch.Id,
+            new UpsertPhysicalTestRecordsRequest([first, second]), CancellationToken.None);
+
+        Assert.IsType<ValidationProblemDetails>(Assert.IsAssignableFrom<ObjectResult>(result).Value);
+        Assert.False(fixture.Db.ChangeTracker.HasChanges());
+        Assert.False(await fixture.Db.PhysicalTestRecords.AnyAsync());
     }
 
     private sealed class Fixture : IAsyncDisposable
