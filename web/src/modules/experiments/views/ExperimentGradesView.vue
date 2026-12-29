@@ -1,18 +1,15 @@
 <script setup lang="ts">
+import ExperimentGradeWorkbench from "../components/ExperimentGradeWorkbench.vue";
+import StudentExperimentResults from "../components/StudentExperimentResults.vue";
 import CustomExportDialog from "../../../components/CustomExportDialog.vue";
-import ExperimentRecordTable from "../components/ExperimentRecordTable.vue";
-import ExperimentReviewActions from "../components/ExperimentReviewActions.vue";
 import { useI18n } from "vue-i18n";
 const { t } = useI18n();
 import { computed, onMounted, onBeforeUnmount, ref, watch } from "vue";
-import ExperimentSchemeDialog from "../components/ExperimentSchemeDialog.vue";
 import {
   Download,
   EditPen,
   Plus,
   Refresh,
-  Setting,
-  Upload,
 } from "@element-plus/icons-vue";
 import { ElMessage } from "element-plus";
 import http, { apiErrorMessage } from "../../../api/http";
@@ -24,9 +21,6 @@ import {
   academicTermOptionClass,
   defaultAcademicTermId,
 } from "../../../utils/academicTerms";
-import { previewTotal } from "../gradeRecords";
-import { useGradeSheet } from "../composables/useGradeSheet";
-import { useGradeImport } from "../composables/useGradeImport";
 
 const auth = useAuthStore();
 const route = useRoute();
@@ -38,13 +32,7 @@ const canViewAllColleges = computed(
     ) ?? false,
 );
 const loading = ref(false);
-const reviewing = ref(false);
-const {
-  detail, detailDrawer, detailLoading, recordPage, recordPageSize, recordKeyword,
-  saving, autoSaving, autoSaveState, openDetail, loadDetail, saveRecords, beforeSubmit,
-} = useGradeSheet();
-const { chooseImportFile, handleImport, downloadTemplate } =
-  useGradeImport(detail, saving, autoSaving, loadDetail);
+const workbench = ref<InstanceType<typeof ExperimentGradeWorkbench>>();
 const openedTargetSheetId = ref<string | undefined>();
 const terms = ref<any[]>([]);
 const colleges = ref<any[]>([]);
@@ -59,7 +47,6 @@ const projectPageSize = ref(20);
 const courseTotal = ref(0);
 const courses = ref<any[]>([]);
 const studentResults = ref<any[]>([]);
-const schemeEditor = ref<InstanceType<typeof ExperimentSchemeDialog>>();
 
 const targetSheetId = computed(() => {
   const value = route.query.sheetId;
@@ -128,32 +115,6 @@ function projectScheduleLabel(project: any) {
   });
 }
 
-const detailAverage = computed(() => {
-  const sheet = detail.value;
-  if (!sheet) return "—";
-  const values = sheet.records
-    .map((record) => previewTotal(record, sheet.items))
-    .filter((score) => score != null);
-  if (!values.length) return "—";
-  return (
-    values.reduce((sum, score) => sum + score, 0) / values.length
-  ).toFixed(1);
-});
-const detailPassed = computed(
-  () => {
-    const sheet = detail.value;
-    if (!sheet) return 0;
-    return sheet.records.filter((record) => {
-      const score = previewTotal(record, sheet.items);
-      return (
-        score != null &&
-        score >= Number(sheet.passScore) &&
-        !record.safetyViolation
-      );
-    }).length;
-  },
-);
-
 let listRequest: AbortController | undefined;
 onBeforeUnmount(() => listRequest?.abort());
 
@@ -198,7 +159,7 @@ async function load() {
           .find((project: any) => project.sheet?.id === targetSheetId.value);
       if (targetProject && openedTargetSheetId.value !== targetSheetId.value) {
         openedTargetSheetId.value = targetSheetId.value;
-        await openDetail(targetProject.sheet.id);
+        await workbench.value?.openDetail(targetProject.sheet.id);
       }
     }
   } catch (error) {
@@ -206,11 +167,6 @@ async function load() {
   } finally {
     if (listRequest === current) loading.value = false;
   }
-}
-
-async function refreshSheet() {
-  await loadDetail();
-  await load();
 }
 
 watch(targetSheetId, async () => {
@@ -241,33 +197,6 @@ async function exportCourseScores(columns: number[], filename: string, format: s
   } catch (error) { ElMessage.error(apiErrorMessage(error)); }
 }
 
-async function syncParticipants() {
-  if (!detail.value) return;
-  try {
-    const result = (
-      await http.post(
-        `/experiment-grades/sheets/${detail.value.id}/sync-participants`,
-      )
-    ).data;
-    ElMessage.success(
-      t("experimentGradesScript.synced", {
-        added: result.added,
-        removed: result.removed,
-        total: result.total,
-      }),
-    );
-    recordPage.value = 1;
-    await loadDetail();
-    await load();
-  } catch (error) {
-    ElMessage.error(apiErrorMessage(error));
-  }
-}
-
-function projectScoreTone(result: any) {
-  if (result.totalScore == null) return "is-pending";
-  return result.isPassed ? "is-passed" : "is-failed";
-}
 
 onMounted(async () => {
   if (!isStudent.value) {
@@ -342,182 +271,13 @@ onMounted(async () => {
       </div>
     </section>
 
-    <template v-if="isStudent">
-      <section v-loading="loading" class="student-course-results">
-        <article
-          v-for="course in studentResults"
-          :key="course.teachingTaskId"
-          class="student-course-result"
-        >
-          <header class="student-course-head">
-            <div>
-              <span>{{ course.termName }} · {{ course.taskNumber }}</span>
-              <h3>{{ course.courseCode }} · {{ course.courseName }}</h3>
-              <p>
-                {{
-                  t(
-                    "experimentGradeTemplate.countPublishedLabProjectsWeightedByProjectContribution",
-                    { count: course.publishedProjectCount },
-                  )
-                }}
-              </p>
-            </div>
-            <div
-              class="course-score-seal"
-              :class="{ 'has-score': course.experimentCourseScore != null }"
-            >
-              <span>{{ t("workflowBatch.labCourseScore") }}</span>
-              <strong>{{ course.experimentCourseScore ?? "—" }}</strong>
-              <small>{{
-                course.experimentCourseScore == null
-                  ? t("experimentGradeTemplate.gradesIncomplete")
-                  : t("experimentGradeTemplate.weightedAverage")
-              }}</small>
-            </div>
-          </header>
-          <el-table
-            :data="course.projects"
-            class="student-grade-table"
-            size="small"
-          >
-            <el-table-column type="expand" width="44">
-              <template #default="{ row }">
-                <div
-                  class="student-grade-detail"
-                  :class="projectScoreTone(row)"
-                >
-                  <div class="result-facts">
-                    <span
-                      >{{ t("workflowBatch.participationStatus")
-                      }}<b>{{
-                        participationLabels[row.participationStatus]
-                      }}</b></span
-                    >
-                    <span
-                      >{{ t("workflowBatch.passingThreshold")
-                      }}<b>{{ row.passScore }}</b></span
-                    >
-                    <span
-                      >{{ t("workflowBatch.labAttempt")
-                      }}<b>{{ row.attemptNumber }}</b></span
-                    >
-                    <span
-                      >{{ t("workflowBatch.submissionStatus")
-                      }}<b>{{
-                        row.isLate
-                          ? t("experimentGradeTemplate.late")
-                          : row.submittedAt
-                            ? t("experimentGradeTemplate.submitted")
-                            : t("experimentGradeTemplate.notRecorded")
-                      }}</b></span
-                    >
-                  </div>
-                  <div class="result-rubric">
-                    <div
-                      v-for="item in row.items"
-                      :key="item.experimentGradeItemId"
-                    >
-                      <span>{{ item.name }} · {{ item.weight }}%</span>
-                      <b>{{ item.score ?? "—" }}</b>
-                      <small v-if="item.comment">{{ item.comment }}</small>
-                    </div>
-                  </div>
-                  <p v-if="row.safetyViolation" class="safety-alert">
-                    {{
-                      t(
-                        "workflowBatch.aSafetyViolationWasRecordedThisLabReceivesZeroUnderTheRules",
-                      )
-                    }}
-                  </p>
-                  <p v-if="row.teacherComment" class="teacher-comment">
-                    {{ row.teacherComment }}
-                  </p>
-                </div>
-              </template>
-            </el-table-column>
-            <el-table-column
-              :label="t('batchBusiness.labProject')"
-              min-width="220"
-            >
-              <template #default="{ row }">
-                <div class="student-grade-project">
-                  <b>{{ row.projectCode }} · {{ row.projectName }}</b>
-                  <small
-                    >{{ modeLabels[row.arrangementMode] }} ·
-                    {{
-                      t("experimentGradeTemplate.contributionWeightWeight", {
-                        weight: row.contributionWeight,
-                      })
-                    }}</small
-                  >
-                </div>
-              </template>
-            </el-table-column>
-            <el-table-column
-              :label="t('workflowBatch.componentScores')"
-              min-width="300"
-            >
-              <template #default="{ row }">
-                <div class="rubric-inline">
-                  <span
-                    v-for="item in row.items"
-                    :key="item.experimentGradeItemId"
-                  >
-                    {{ item.name }} <b>{{ item.score ?? "—" }}</b>
-                  </span>
-                </div>
-              </template>
-            </el-table-column>
-            <el-table-column
-              :label="t('workflowBatch.participationStatus')"
-              width="100"
-              align="center"
-            >
-              <template #default="{ row }">{{
-                participationLabels[row.participationStatus]
-              }}</template>
-            </el-table-column>
-            <el-table-column
-              :label="t('workflowBatch.projectScore')"
-              width="100"
-              align="center"
-            >
-              <template #default="{ row }">
-                <strong class="project-total" :class="projectScoreTone(row)">{{
-                  row.totalScore ?? "—"
-                }}</strong>
-              </template>
-            </el-table-column>
-            <el-table-column
-              :label="t('businessLabels.result')"
-              width="88"
-              align="center"
-            >
-              <template #default="{ row }">
-                <el-tag
-                  v-if="row.totalScore != null"
-                  :type="row.isPassed ? 'success' : 'danger'"
-                  size="small"
-                >
-                  {{
-                    row.isPassed
-                      ? t("experimentGradeTemplate.passed")
-                      : t("experimentGradeTemplate.notPassed")
-                  }}
-                </el-tag>
-                <span v-else class="table-muted">{{
-                  t("workflowBatch.incomplete")
-                }}</span>
-              </template>
-            </el-table-column>
-          </el-table>
-        </article>
-        <el-empty
-          v-if="!loading && !studentResults.length"
-          :description="t('workflowBatch.noPublishedLabGrades')"
-        />
-      </section>
-    </template>
+    <StudentExperimentResults
+      v-if="isStudent"
+      :loading="loading"
+      :student-results="studentResults"
+      :participation-labels="participationLabels"
+      :mode-labels="modeLabels"
+    />
 
     <template v-else>
       <section class="grade-toolbar">
@@ -697,7 +457,7 @@ onMounted(async () => {
                   type="primary"
                   text
                   :icon="EditPen"
-                  @click="openDetail(row.sheet.id)"
+                  @click="workbench?.openDetail(row.sheet.id)"
                   >{{ t("workflowBatch.openGradeSheet") }}</el-button
                 >
                 <el-button
@@ -706,7 +466,7 @@ onMounted(async () => {
                   text
                   :icon="Plus"
                   :disabled="row.taskStatus !== 'Published'"
-                  @click="schemeEditor?.openCreate({ id: row.id, name: row.name })"
+                  @click="workbench?.openCreate({ id: row.id, name: row.name })"
                   >{{ t("workflowBatch.createGradeSheet") }}</el-button
                 >
               </template>
@@ -732,203 +492,15 @@ onMounted(async () => {
       />
     </template>
 
-    <ExperimentSchemeDialog ref="schemeEditor" :load="load" :load-detail="loadDetail" />
-
-    <el-drawer
-      v-model="detailDrawer"
-      :title="t('workflowBatch.labGradingWorkspace')"
-      size="94%"
-      class="experiment-grade-drawer"
-    >
-      <div v-if="!detail && detailLoading" v-loading="true" class="grade-workbench"></div>
-      <div v-else-if="!detail"><el-button @click="loadDetail">{{ t("common.reload") }}</el-button></div>
-      <div v-else v-loading="detailLoading || reviewing || saving" class="grade-workbench">
-        <header class="workbench-head">
-          <div>
-            <span
-              >{{ detail.projectCode }} ·
-              {{ modeLabels[detail.arrangementMode] }}</span
-            >
-            <h3>{{ detail.projectName }}</h3>
-            <p>
-              {{ detail.courseCode }} · {{ detail.courseName }} ·
-              {{ detail.termName }}
-            </p>
-            <p class="project-schedule">{{ projectScheduleLabel(detail) }}</p>
-          </div>
-          <div class="workbench-status">
-            <el-tag :type="statusTypes[detail.status] as any" effect="dark">{{
-              statusLabels[detail.status]
-            }}</el-tag>
-            <small>{{
-              t("experimentGradeTemplate.weightValuePassingThresholdScore", {
-                weight: t("workflowBatch.projectContributionWeight"),
-                value: detail.contributionWeight,
-                score: detail.passScore,
-              })
-            }}</small>
-          </div>
-        </header>
-
-        <section class="workbench-metrics">
-          <div>
-            <span>{{ t("eventAnalytics.students") }}</span
-            ><b>{{ detail.recordTotal }}</b>
-          </div>
-          <div>
-            <span>{{ t("workflowBatch.pageAverage") }}</span
-            ><b>{{ detailAverage }}</b>
-          </div>
-          <div>
-            <span>{{ t("workflowBatch.passedOnThisPage") }}</span
-            ><b>{{ detailPassed }}</b>
-          </div>
-          <div>
-            <span>{{ t("workflowBatch.scoringItems") }}</span
-            ><b>{{ detail.items.length }}</b>
-          </div>
-        </section>
-
-        <div class="record-toolbar">
-          <el-input
-            v-model="recordKeyword"
-            clearable
-            :placeholder="t('workflowBatch.searchStudentNumberNameOrClass')"
-            @keyup.enter="
-              recordPage = 1;
-              loadDetail();
-            "
-            @clear="
-              recordPage = 1;
-              loadDetail();
-            "
-          />
-          <el-button
-            @click="
-              recordPage = 1;
-              loadDetail();
-            "
-            >{{ t("businessLabels.search") }}</el-button
-          >
-          <el-button
-            v-if="detail.canEdit"
-            :icon="Refresh"
-            @click="syncParticipants"
-            >{{ t("workflowBatch.syncParticipants") }}</el-button
-          >
-          <el-button
-            v-if="detail.canEdit"
-            :icon="Setting"
-            @click="detail && schemeEditor?.openSettings(detail)"
-            >{{ t("workflowBatch.scoringRubric") }}</el-button
-          >
-        </div>
-
-        <ExperimentRecordTable
-          v-model="detail.records"
-          :items="detail.items"
-          :pass-score="detail.passScore"
-          :can-edit="!!detail.canEdit"
-          :participation-labels="participationLabels"
-        />
-
-        <el-pagination
-          v-model:current-page="recordPage"
-          v-model:page-size="recordPageSize"
-          :total="detail.recordTotal"
-          :page-sizes="[20, 50, 100]"
-          layout="total, sizes, prev, pager, next"
-          @current-change="loadDetail"
-          @size-change="
-            recordPage = 1;
-            loadDetail();
-          "
-        />
-
-        <input
-          ref="importFileInput"
-          type="file"
-          accept=".xlsx"
-          style="display: none"
-          @change="handleImport"
-        />
-
-        <footer class="workbench-actions">
-          <div>
-            <b v-if="detail.reviewComment">{{
-              t("experimentGradeTemplate.reviewCommentComment", {
-                comment: detail.reviewComment,
-              })
-            }}</b>
-            <span>{{
-              t("experimentGradeTemplate.offeringCollegeCollege", {
-                college: detail.courseCollegeName,
-              })
-            }}</span>
-            <small v-if="detail.canEdit" class="autosave-state">
-              {{
-                autoSaveState === "saving"
-                  ? t("experimentGradeTemplate.autosaving")
-                  : autoSaveState === "saved"
-                    ? t("experimentGradeTemplate.autosaved")
-                    : autoSaveState === "error"
-                      ? t("experimentGradeTemplate.autosaveFailedSaveManually")
-                      : t(
-                          "experimentGradeTemplate.autosavesAfterOneMinuteOfInactivity",
-                        )
-              }}
-            </small>
-          </div>
-          <div>
-            <el-button
-              text
-              type="primary"
-              @click="
-                $router.push({
-                  path: '/approvals',
-                  query: {
-                    progressType: 'ExperimentGradeSheet',
-                    progressId: detail.id,
-                  },
-                })
-              "
-              >{{ t("approvalProgress.title") }}</el-button
-            >
-            <el-button
-              v-if="detail.canEdit"
-              :icon="Download"
-              @click="downloadTemplate"
-              >{{ t("businessLabels.downloadTemplate") }}</el-button
-            >
-            <el-button
-              v-if="detail.canEdit"
-              :icon="Upload"
-              :loading="saving"
-              :disabled="autoSaving || detailLoading"
-              @click="chooseImportFile"
-              >{{ t("courses.excelImport") }}</el-button
-            >
-            <el-button
-              v-if="detail.canEdit"
-              :icon="EditPen"
-              :loading="saving || autoSaving"
-              @click="saveRecords()"
-              >{{ t("workflowBatch.saveThisPage") }}</el-button
-            >
-            <ExperimentReviewActions
-              v-model:busy="reviewing"
-              :sheet-id="detail.id"
-              :can-edit="detail.canEdit"
-              :can-review="detail.canReview"
-              :can-publish="detail.canPublish"
-              :disabled="saving || autoSaving || detailLoading"
-              :before-submit="beforeSubmit"
-              :refresh="refreshSheet"
-            />
-          </div>
-        </footer>
-      </div>
-    </el-drawer>
+    <ExperimentGradeWorkbench
+      ref="workbench"
+      :load="load"
+      :project-schedule-label="projectScheduleLabel"
+      :mode-labels="modeLabels"
+      :status-labels="statusLabels"
+      :status-types="statusTypes"
+      :participation-labels="participationLabels"
+    />
   </main>
   <CustomExportDialog ref="exportDialog" :hint="t('gradesScript.teachingClassExportHint')" @export="exportCourseScores" />
 </template>
@@ -1099,294 +671,6 @@ onMounted(async () => {
   align-items: center;
   gap: 7px;
 }
-.student-course-results {
-  display: grid;
-  gap: 12px;
-  min-height: 180px;
-}
-.student-course-result {
-  overflow: hidden;
-  border: 1px solid #cfdee3;
-  background: var(--surface);
-}
-.student-course-head {
-  min-height: 76px;
-  padding: 11px 14px 11px 18px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 18px;
-  border-left: 5px solid var(--grade-blue);
-  background: #edf4f6;
-}
-.student-course-head > div:first-child {
-  min-width: 0;
-}
-.student-course-head span {
-  color: #617b87;
-  font:
-    700 10px/1.3 Consolas,
-    monospace;
-  letter-spacing: 0.05em;
-}
-.student-course-head h3 {
-  margin: 4px 0;
-  color: var(--grade-ink);
-  font-size: 16px;
-}
-.student-course-head p {
-  margin: 0;
-  color: #647b85;
-  font-size: 11px;
-}
-.course-score-seal {
-  min-width: 132px;
-  display: grid;
-  grid-template-columns: auto auto;
-  align-items: center;
-  gap: 2px 12px;
-  padding: 7px 11px;
-  border-left: 1px solid #cbdade;
-  text-align: right;
-}
-.course-score-seal span {
-  grid-column: 1;
-  color: #59717d;
-  font: 600 11px/1.2 inherit;
-  letter-spacing: 0;
-}
-.course-score-seal strong {
-  grid-column: 2;
-  grid-row: 1 / span 2;
-  color: #768b94;
-  font:
-    750 28px/1 Consolas,
-    monospace;
-}
-.course-score-seal.has-score strong {
-  color: var(--grade-teal);
-}
-.course-score-seal small {
-  grid-column: 1;
-  color: var(--muted);
-  font-size: 10px;
-}
-.student-grade-table {
-  --el-table-border-color: var(--table-border);
-  --el-table-header-bg-color: var(--table-header-surface);
-  width: 100%;
-}
-.student-grade-table :deep(th.el-table__cell) {
-  padding: 7px 0;
-  color: var(--table-header-text);
-  background: var(--table-header-surface);
-  font-size: 12px;
-}
-.student-grade-table :deep(td.el-table__cell) {
-  padding: 8px 0;
-}
-.student-grade-project {
-  display: grid;
-  gap: 3px;
-}
-.student-grade-project b {
-  color: var(--grade-ink);
-  font-size: 12px;
-}
-.student-grade-project small {
-  color: #6a8089;
-  font-size: 10px;
-}
-.rubric-inline {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 10px;
-}
-.rubric-inline span {
-  color: #6a7f88;
-  font-size: 10px;
-}
-.rubric-inline b {
-  color: #294e5d;
-  font-size: 11px;
-}
-.project-total {
-  font:
-    750 15px/1 Consolas,
-    monospace;
-  color: #74858c;
-}
-.project-total.is-passed {
-  color: var(--grade-teal);
-}
-.project-total.is-failed {
-  color: #b5543d;
-}
-.student-grade-detail {
-  padding: 12px 16px 14px;
-  background: #f7faf9;
-}
-.result-facts {
-  padding: 12px 18px;
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 8px;
-  background: #f5f8f8;
-}
-.result-facts span {
-  display: grid;
-  gap: 3px;
-  color: #758991;
-  font-size: 10px;
-}
-.result-facts b {
-  color: #365762;
-  font-size: 12px;
-}
-.result-rubric {
-  padding: 14px 18px;
-  display: grid;
-  gap: 8px;
-}
-.result-rubric > div {
-  padding: 8px 10px;
-  display: grid;
-  grid-template-columns: 1fr auto;
-  gap: 4px 10px;
-  border-left: 3px solid #9cb6bb;
-  background: #f7f9f9;
-}
-.result-rubric span {
-  color: #58727c;
-  font-size: 12px;
-}
-.result-rubric b {
-  color: var(--grade-ink);
-}
-.result-rubric small {
-  grid-column: 1 / -1;
-  color: var(--muted);
-}
-.safety-alert,
-.teacher-comment {
-  margin: 0 18px 15px;
-  padding: 10px 12px;
-  font-size: 12px;
-}
-.safety-alert {
-  color: #8e382b;
-  background: #fff0ed;
-}
-.teacher-comment {
-  color: #49686e;
-  background: #eef6f4;
-}
-:global(.experiment-grade-drawer .el-drawer__body) {
-  padding: 0;
-}
-.grade-workbench {
-  min-height: 100%;
-  display: grid;
-  align-content: start;
-  gap: 15px;
-  background: #f4f7f8;
-}
-.workbench-head {
-  padding: 18px 22px;
-  display: flex;
-  justify-content: space-between;
-  gap: 20px;
-  border-bottom: 1px solid #d9e3e6;
-  background: var(--surface);
-}
-.workbench-head span {
-  color: #5d7c89;
-  font:
-    700 10px/1.3 Consolas,
-    monospace;
-}
-.workbench-head h3 {
-  margin: 5px 0;
-  color: var(--grade-ink);
-  font-size: 21px;
-}
-.workbench-head p {
-  margin: 0;
-  color: var(--muted);
-}
-.workbench-status {
-  display: grid;
-  justify-items: end;
-  align-content: center;
-  gap: 8px;
-}
-.workbench-status :deep(.el-tag) {
-  font-weight: 700;
-  letter-spacing: 0.02em;
-}
-.workbench-status small {
-  color: #43596c;
-  font-size: 12px;
-  font-weight: 600;
-}
-.workbench-metrics {
-  margin: 0 18px;
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  border: 1px solid #d9e4e6;
-  background: var(--surface);
-}
-.workbench-metrics div {
-  padding: 12px 16px;
-  display: grid;
-  gap: 3px;
-  border-right: 1px solid #e2e9eb;
-}
-.workbench-metrics div:last-child {
-  border-right: 0;
-}
-.workbench-metrics span {
-  color: var(--muted);
-  font-size: 11px;
-}
-.workbench-metrics b {
-  color: var(--grade-ink);
-  font-size: 20px;
-}
-.record-toolbar {
-  margin: 0 18px;
-  display: flex;
-  gap: 8px;
-}
-.record-toolbar .el-input {
-  max-width: 320px;
-}
-.grade-workbench > .el-pagination {
-  margin: 0 18px;
-  justify-content: flex-end;
-}
-.workbench-actions {
-  padding: 15px 20px;
-  display: flex;
-  justify-content: space-between;
-  gap: 14px;
-  border-top: 1px solid #d9e3e6;
-  background: var(--surface);
-}
-.workbench-actions > div {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-}
-.workbench-actions b {
-  color: #a24f36;
-  font-size: 12px;
-}
-.workbench-actions span {
-  color: var(--muted);
-  font-size: 12px;
-}
 @media (max-width: 980px) {
   .grade-course-head {
     align-items: flex-start;
@@ -1417,42 +701,6 @@ onMounted(async () => {
   .course-rollup {
     align-self: flex-start;
     text-align: left;
-  }
-  .student-result-grid {
-    grid-template-columns: 1fr;
-  }
-  .student-result-card > header {
-    align-items: stretch;
-    flex-direction: column;
-  }
-  .score-seal {
-    width: auto;
-    padding-top: 12px;
-    grid-template-columns: auto auto;
-    gap: 8px;
-    border-top: 1px solid var(--line);
-    border-left: 0;
-  }
-  .result-facts {
-    grid-template-columns: repeat(2, 1fr);
-  }
-  .workbench-head,
-  .workbench-actions {
-    align-items: stretch;
-    flex-direction: column;
-  }
-  .workbench-status {
-    justify-items: start;
-  }
-  .workbench-metrics {
-    grid-template-columns: repeat(2, 1fr);
-  }
-  .record-toolbar {
-    flex-wrap: wrap;
-  }
-  .record-toolbar .el-input {
-    max-width: none;
-    flex: 1 1 100%;
   }
 }
 </style>

@@ -100,8 +100,14 @@ test('timetable places overlapping lessons side by side and exports the selected
   expect(widths[0]).toBeCloseTo(widths[1], 0)
   expect(widths[2]).toBeGreaterThan(widths[0] * 1.9)
   expect(widths[3]).toBeCloseTo(widths[2], 0)
+  await expect(blocks.first()).toHaveCSS('grid-row-start', '2')
+  await expect(blocks.first()).toHaveCSS('grid-row-end', 'span 2')
   await page.getByText('日视图', { exact: true }).click()
-  await expect(page.locator('.day-course-block')).toHaveCount(3)
+  const daily = page.locator('.day-course-block')
+  await expect(daily).toHaveCount(3)
+  await expect(daily.first()).toHaveCSS('grid-row-start', '1')
+  await expect(daily.first()).toHaveCSS('grid-row-end', 'span 2')
+  await expect(daily.first()).toHaveCSS('grid-column-start', '2')
   const panel = page.locator('.batch-export-panel')
   await panel.getByRole('button', { name: '全选筛选结果' }).click()
   await panel.getByRole('button', { name: '批量导出 Excel' }).click()
@@ -199,4 +205,60 @@ test('publication requires confirmation and isolates progress by plan', async ({
   await expect(publish).toBeEnabled()
   await expect(page.locator('.auto-schedule-progress')).toHaveCount(0)
   expect(writes).toEqual(['/api/schedules/plans/one/publish'])
+})
+
+test('timetable queries once per resource and ignores a superseded class response', async ({ page }) => {
+  await moduleSession(page, 'SuperAdmin')
+  const root = '**/api/timetables/'
+  const options = { classes: [{ id: 'class', name: 'A', code: 'A', grade: 2026 }], colleges: [], majors: [], terms: [term] }
+  await page.route(root + 'options', route => route.fulfill({ json: options }))
+  await page.route(root + 'management/options?*', route => route.fulfill({ json: {
+    ...options, teachers: [{ id: 'teacher', teacherNumber: 'T', name: 'Teacher' }],
+    campuses: [], buildings: [], classrooms: [], plans: [{ id: 'v1', status: 'Published', version: 'V1' }],
+  } }))
+  const gate = Promise.withResolvers<void>()
+  const done = Promise.withResolvers<void>()
+  const queries: string[] = []
+  await page.route(root + 'management/query?*', async route => {
+    const params = new URL(route.request().url()).searchParams
+    const id = params.get('resourceId')
+    queries.push(id + ':' + params.get('schedulePlanId'))
+    if (id === 'class') await gate.promise
+    try {
+      await route.fulfill({ json: {
+        term: { ...term, startDate: '2024-01-01', endDate: '2024-02-01' }, subject: { name: id },
+        slots: [], examEntries: [], experimentEntries: [], flexibleCourses: [],
+        entries: [{ id, dayOfWeek: 1, startPeriod: 1, periodCount: 2, courseName: 'Course ' + id,
+          startWeek: 1, endWeek: 4, weekPattern: 'All', teacherNames: [] }],
+      } })
+    } finally {
+      if (id === 'class') done.resolve()
+    }
+  })
+  await page.goto('/class-timetable')
+  await expect.poll(() => queries).toEqual(['class:v1'])
+  await page.locator('.resource-type-tabs label').nth(1).click()
+  await expect(page.locator('.course-block')).toContainText('Course teacher')
+  gate.resolve()
+  await done.promise
+  await page.waitForLoadState('networkidle')
+  await expect(page.locator('.course-block')).toContainText('Course teacher')
+  expect(queries).toEqual(['class:v1', 'teacher:v1'])
+})
+
+test('overview sorts exams by date and retains flexible courses', async ({ page }) => {
+  await moduleSession(page, 'Student')
+  await page.route('**/api/timetables/options', route => route.fulfill({ json: { terms: [term], classes: [], colleges: [], majors: [] } }))
+  await page.route('**/api/timetables/mine?*', route => route.fulfill({ json: {
+    term: { ...term, startDate: '2026-03-02', totalWeeks: 16 }, subject: { name: 'Design' },
+    entries: [], slots: [], experimentEntries: [],
+    flexibleCourses: [{ id: 'studio', courseName: 'Studio', teacherNames: ['Lee'], startWeek: 1, endWeek: 4, weeklyHours: 2, totalHours: 8 }],
+    examEntries: ['2026-03-16', '2026-03-09'].map(examDate => ({
+      id: examDate, courseName: examDate, examDate, dayOfWeek: 1, startPeriod: 1, periodCount: 2, teacherNames: [],
+    })),
+  } }))
+  await page.goto('/my-timetable')
+  await page.locator('.timetable-toolbar .el-radio-button').first().click()
+  await expect(page.locator('.exam-summary strong')).toHaveText(['2026-03-09', '2026-03-16'])
+  await expect(page.locator('.flexible-course-list')).toContainText('Studio')
 })

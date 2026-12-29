@@ -1,17 +1,18 @@
 <script setup lang="ts">
+import AttendanceTaskList from "../components/AttendanceTaskList.vue";
+import { useAttendanceSelection } from "../composables/useAttendanceSelection";
+import AttendanceRecordTable from "../components/AttendanceRecordTable.vue";
+import AttendanceSheetDialog from "../components/AttendanceSheetDialog.vue";
 import { getDisplayLocale } from "../../../i18n";
-import { formatServerTime, serverUtcTime, useCheckInClock } from "../composables/useCheckInClock";
+import { serverUtcTime, useCheckInClock } from "../composables/useCheckInClock";
 import { useI18n } from "vue-i18n";
 const { t } = useI18n();
-import { Capacitor } from "@capacitor/core";
-import { Geolocation } from "@capacitor/geolocation";
-import { computed, onMounted, ref } from "vue";
+import { computed, ref } from "vue";
 import {
   Check,
   Clock,
   Download,
   Grid,
-  Location,
   Plus,
   Refresh,
   Search,
@@ -25,53 +26,26 @@ import { downloadApiFile, importExcel } from "../../../api/excel";
 import {
   academicTermLabel,
   academicTermOptionClass,
-  defaultAcademicTermId,
 } from "../../../utils/academicTerms";
 
-const loading = ref(false);
-const detailLoading = ref(false);
-const terms = ref<any[]>([]);
-const tasks = ref<any[]>([]);
-const sheets = ref<any[]>([]);
-const selectedTask = ref<any>(null);
-const selectedSheet = ref<any>(null);
-const sheetDetail = ref<any>(null);
-const createDialog = ref(false);
+const {
+  loading, detailLoading, terms, tasks,
+  sheets, selectedTask, selectedSheet, sheetDetail,
+  termId, taskKeyword, taskClassKeyword, taskPage,
+  taskPageSize, taskTotal, sheetKeyword, sheetStatus,
+  sheetMethod, sheetPage, sheetPageSize, sheetTotal,
+  studentKeyword, classFilter, attentionFilter, changeTaskPage,
+  loadTasks, selectTask, resetTaskFilters, resetSheetFilters,
+  loadSheets, selectSheet,
+} = useAttendanceSelection();
+
+const sheetEditor = ref<InstanceType<typeof AttendanceSheetDialog>>();
 const eligibilityDialog = ref(false);
 const eligibilityRows = ref<any[]>([]);
 const qrDialog = ref<InstanceType<typeof CheckInQrDialog>>();
-const createSubmitting = ref(false);
-const teacherLocationLoading = ref(false);
-const isNativeApp = Capacitor.isNativePlatform();
 const { now, remainingTime } = useCheckInClock();
 const fileInput = ref<HTMLInputElement>();
-const termId = ref<string>();
-const taskKeyword = ref("");
-const taskClassKeyword = ref("");
-const taskPage = ref(1);
-const taskPageSize = 12;
-const taskTotal = ref(0);
-const sheetKeyword = ref("");
-const sheetStatus = ref<string>();
-const sheetMethod = ref<string>();
-const sheetPage = ref(1);
-const sheetPageSize = 12;
-const sheetTotal = ref(0);
 const activeMode = ref<"rollcall" | "statistics">("rollcall");
-const studentKeyword = ref("");
-const classFilter = ref("");
-const attentionFilter = ref("");
-const createForm = ref({
-  name: "",
-  attendanceDate: "",
-  periodCount: 1,
-  checkInMethod: "Manual",
-  checkInDurationMinutes: 15,
-  targetLatitude: null as number | null,
-  targetLongitude: null as number | null,
-  locationRadiusMeters: 100,
-  locationAccuracyMeters: null as number | null,
-});
 
 const statusOptions = computed(() => [
   { value: "Present", label: t("teacherAttendanceScript.present") },
@@ -92,111 +66,6 @@ const statusLabels = computed<Record<string, string>>(() =>
     statusOptions.value.map((item) => [item.value, item.label]),
   ),
 );
-
-async function loadTasks(resetPage = false) {
-  loading.value = true;
-  try {
-    if (resetPage) taskPage.value = 1;
-    const response = (
-      await http.get("/attendance/my-tasks", {
-        params: {
-          academicTermId: termId.value || undefined,
-          keyword: taskKeyword.value.trim() || undefined,
-          classKeyword: taskClassKeyword.value.trim() || undefined,
-          page: taskPage.value,
-          pageSize: taskPageSize,
-        },
-      })
-    ).data;
-    tasks.value = response.items;
-    taskTotal.value = response.total;
-    const preferred =
-      tasks.value.find((item: any) => item.id === selectedTask.value?.id) ??
-      tasks.value[0];
-    if (preferred) await selectTask(preferred);
-    else {
-      selectedTask.value = null;
-      sheets.value = [];
-      sheetTotal.value = 0;
-    }
-  } catch (error) {
-    ElMessage.error(apiErrorMessage(error));
-  } finally {
-    loading.value = false;
-  }
-}
-
-async function selectTask(task: any) {
-  selectedTask.value = task;
-  selectedSheet.value = null;
-  sheetDetail.value = null;
-  studentKeyword.value = "";
-  classFilter.value = "";
-  attentionFilter.value = "";
-  sheetPage.value = 1;
-  sheetKeyword.value = "";
-  sheetStatus.value = undefined;
-  sheetMethod.value = undefined;
-  await loadSheets();
-}
-
-function resetTaskFilters() {
-  taskKeyword.value = "";
-  taskClassKeyword.value = "";
-  termId.value = defaultAcademicTermId(terms.value);
-  loadTasks(true);
-}
-
-function resetSheetFilters() {
-  sheetKeyword.value = "";
-  sheetStatus.value = undefined;
-  sheetMethod.value = undefined;
-  loadSheets(true);
-}
-
-async function loadSheets(resetPage = false) {
-  if (!selectedTask.value) return;
-  try {
-    if (resetPage) sheetPage.value = 1;
-    const response = (
-      await http.get("/attendance/sheets", {
-        params: {
-          teachingTaskId: selectedTask.value.id,
-          keyword: sheetKeyword.value.trim() || undefined,
-          status: sheetStatus.value,
-          checkInMethod: sheetMethod.value,
-          page: sheetPage.value,
-          pageSize: sheetPageSize,
-        },
-      })
-    ).data;
-    sheets.value = response.items;
-    sheetTotal.value = response.total;
-    if (
-      !sheets.value.some((sheet: any) => sheet.id === selectedSheet.value?.id)
-    ) {
-      selectedSheet.value = null;
-      sheetDetail.value = null;
-    }
-  } catch (error) {
-    sheets.value = [];
-    sheetTotal.value = 0;
-    ElMessage.error(apiErrorMessage(error));
-  }
-}
-
-async function selectSheet(sheet: any) {
-  selectedSheet.value = sheet;
-  detailLoading.value = true;
-  try {
-    sheetDetail.value = (await http.get(`/attendance/sheets/${sheet.id}`)).data;
-  } catch (error) {
-    sheetDetail.value = null;
-    ElMessage.error(apiErrorMessage(error));
-  } finally {
-    detailLoading.value = false;
-  }
-}
 
 async function loadEligibility() {
   try {
@@ -228,166 +97,15 @@ async function changePeriodCount() {
   } catch (error) { if (error !== 'cancel' && error !== 'close') ElMessage.error(apiErrorMessage(error)); }
 }
 
-function openCreate() {
-  createForm.value = {
-    name: "",
-    attendanceDate: new Date().toISOString().slice(0, 10),
-    periodCount: 1,
-    checkInMethod: "Manual",
-    checkInDurationMinutes: 15,
-    targetLatitude: null,
-    targetLongitude: null,
-    locationRadiusMeters: 100,
-    locationAccuracyMeters: null,
-  };
-  createDialog.value = true;
-}
-
-async function captureTeacherLocation() {
-  if (isNativeApp) {
-    teacherLocationLoading.value = true;
-    try {
-      let permission = await Geolocation.checkPermissions();
-      if (permission.location !== "granted") {
-        permission = await Geolocation.requestPermissions({
-          permissions: ["location"],
-        });
-      }
-      if (permission.location !== "granted") {
-        throw Object.assign(new Error("permission denied"), { code: 1 });
-      }
-      const position = await Geolocation.getCurrentPosition({
-        enableHighAccuracy: true,
-        timeout: 12000,
-        maximumAge: 0,
-      });
-      applyTeacherLocation(position);
-      return true;
-    } catch (error: any) {
-      const message =
-        error?.code === 1
-          ? t(
-              "teacherAttendanceScript.locationAccessWasDeniedAllowPreciseLocationForThisAppInSystemSettings",
-            )
-          : t(
-              "teacherAttendanceScript.locationIsUnavailableCheckYourPhoneSLocationServicesAndTryAgain",
-            );
-      ElMessage.error(message);
-      return false;
-    } finally {
-      teacherLocationLoading.value = false;
-    }
-  }
-  if (!navigator.geolocation) {
-    ElMessage.error(
-      t(
-        "teacherAttendanceScript.locationIsUnavailableOnThisComputerUseTheTeacherMobileAppToStartLocationCheckIn",
-      ),
-    );
-    return false;
-  }
-  teacherLocationLoading.value = true;
-  try {
-    const position = await new Promise<GeolocationPosition>(
-      (resolve, reject) => {
-        navigator.geolocation.getCurrentPosition(resolve, reject, {
-          enableHighAccuracy: true,
-          timeout: 12000,
-          maximumAge: 0,
-        });
-      },
-    );
-    applyTeacherLocation(position);
-    return true;
-  } catch (error: any) {
-    const message =
-      error?.code === 1
-        ? t(
-            "teacherAttendanceScript.locationAccessWasDeniedAllowThisSiteToUseLocationInYourBrowser",
-          )
-        : error?.code === 3
-          ? t(
-              "teacherAttendanceScript.locationRequestTimedOutMoveToALocationWithABetterSignalAndTryAgain",
-            )
-          : t(
-              "teacherAttendanceScript.locationIsUnavailableCheckYourSystemLocationServices",
-            );
-    ElMessage.error(message);
-    return false;
-  } finally {
-    teacherLocationLoading.value = false;
-  }
-}
-
-function applyTeacherLocation(position: {
-  coords: { latitude: number; longitude: number; accuracy: number };
-}) {
-  createForm.value.targetLatitude = Number(position.coords.latitude.toFixed(7));
-  createForm.value.targetLongitude = Number(
-    position.coords.longitude.toFixed(7),
-  );
-  createForm.value.locationAccuracyMeters = Math.round(
-    position.coords.accuracy,
-  );
-  ElMessage.success(t("attendanceBatch.teacherPhoneLocationObtained"));
-}
-
-async function createSheet() {
-  if (!createForm.value.name.trim()) {
-    ElMessage.warning(t("attendanceBatch.enterAnAttendanceSheetName"));
-    return;
-  }
-  if (
-    createForm.value.checkInMethod === "Location" &&
-    (createForm.value.targetLatitude === null ||
-      createForm.value.targetLongitude === null) &&
-    !(await captureTeacherLocation())
-  )
-    return;
-  createSubmitting.value = true;
-  try {
-    const { data } = await http.post("/attendance/sheets", {
-      teachingTaskId: selectedTask.value.id,
-      name: createForm.value.name,
-      attendanceDate: new Date(createForm.value.attendanceDate).toISOString(),
-      periodCount: createForm.value.periodCount,
-      checkInMethod: createForm.value.checkInMethod,
-      checkInDurationMinutes:
-        createForm.value.checkInMethod === "Manual"
-          ? null
-          : createForm.value.checkInDurationMinutes,
-      targetLatitude:
-        createForm.value.checkInMethod === "Location"
-          ? createForm.value.targetLatitude
-          : null,
-      targetLongitude:
-        createForm.value.checkInMethod === "Location"
-          ? createForm.value.targetLongitude
-          : null,
-      locationRadiusMeters:
-        createForm.value.checkInMethod === "Location"
-          ? createForm.value.locationRadiusMeters
-          : null,
-    });
-    createDialog.value = false;
-    ElMessage.success(
-      createForm.value.checkInMethod === "Manual"
-        ? t("teacherAttendanceScript.attendanceSheetCreated")
-        : t("teacherAttendanceScript.checkInStarted"),
-    );
-    await selectTask(selectedTask.value);
-    const createdSheet = sheets.value.find(
-      (sheet: any) => sheet.id === data.id,
-    );
-    if (createdSheet) {
-      await selectSheet(createdSheet);
-      if (data.checkInMethod === "QrCode") await qrDialog.value?.show();
-    }
-  } catch (error) {
-    ElMessage.error(apiErrorMessage(error));
-  } finally {
-    createSubmitting.value = false;
-  }
+async function onSheetCreated(data: { id: string; checkInMethod: string }) {
+  const task = selectedTask.value;
+  await selectTask(task);
+  if (selectedTask.value?.id !== task.id) return;
+  const sheet = sheets.value.find((item) => item.id === data.id);
+  if (!sheet) return;
+  await selectSheet(sheet);
+  if (data.checkInMethod === "QrCode" && selectedSheet.value?.id === data.id)
+    await qrDialog.value?.show();
 }
 
 function isOnlineMethod(method: string | number) {
@@ -422,20 +140,6 @@ function remainingLabel(sheet: { checkInEndsAt?: string }) {
   return time
     ? t("teacherAttendanceScript.countdown", time)
     : t("teacherAttendanceScript.checkInHasEnded");
-}
-
-const riskLabels = computed<Record<string, string>>(() => ({
-  SharedDevice: t("teacherAttendanceScript.sharedDevice"),
-  HighFrequency: t("teacherAttendanceScript.frequentAttempts"),
-  RepeatedFailures: t("teacherAttendanceScript.repeatedFailures"),
-  MissingDeviceId: t("teacherAttendanceScript.missingDeviceID"),
-}));
-
-function devicePlatformLabel(value: string | null | undefined) {
-  if (value === "android") return "Android App";
-  if (value === "ios") return "iOS App";
-  if (value === "web") return t("teacherAttendanceScript.browser");
-  return value || t("teacherAttendanceScript.unknownDevice");
 }
 
 async function closeCheckIn() {
@@ -566,27 +270,6 @@ function isDraft(status: string | number) {
   return normalizeStatus(status) === "Draft" || status === 1;
 }
 
-function batchStatus(status: string) {
-  if (!sheetDetail.value?.sheet?.records) return;
-  sheetDetail.value.sheet.records.forEach((record: any) => {
-    record.status = status;
-  });
-}
-
-function countStatus(status: string) {
-  return (
-    sheetDetail.value?.sheet?.records?.filter(
-      (record: any) => normalizeStatus(record.status) === status,
-    ).length ?? 0
-  );
-}
-
-onMounted(async () => {
-  terms.value = (await http.get("/base-data/terms")).data;
-  termId.value = defaultAcademicTermId(terms.value);
-  await loadTasks();
-});
-
 </script>
 
 <template>
@@ -664,56 +347,15 @@ onMounted(async () => {
       :class="{ 'statistics-mode': activeMode === 'statistics' }"
       v-loading="loading"
     >
-      <aside class="attendance-task-list">
-        <button
-          v-for="task in tasks"
-          :key="task.id"
-          type="button"
-          :class="{
-            active: selectedTask?.id === task.id,
-            'is-archived': task.status === 'Closed',
-          }"
-          @click="selectTask(task)"
-        >
-          <span>{{ task.courseCode }} · {{ task.taskNumber }}</span>
-          <b>{{ task.courseName }}</b>
-          <small>{{
-            t(
-              "teacherAttendanceTemplate.termStudentsStudentsSheetsAttendanceSheetsArchived",
-              {
-                term: task.termName,
-                students: task.studentCount,
-                sheets: task.sheetCount,
-                archived:
-                  task.status === "Closed"
-                    ? t("teacherAttendanceTemplate.archived")
-                    : "",
-              },
-            )
-          }}</small>
-        </button>
-        <el-empty
-          v-if="!tasks.length"
-          :description="
-            t('attendanceBatch.noTeachingClassesAreAvailableForAttendance')
-          "
-        />
-        <el-pagination
-          v-if="taskTotal > taskPageSize"
-          small
-          background
-          layout="prev, pager, next"
-          :current-page="taskPage"
-          :page-size="taskPageSize"
-          :total="taskTotal"
-          @current-change="
-            (page: number) => {
-              taskPage = page;
-              loadTasks();
-            }
-          "
-        />
-      </aside>
+      <AttendanceTaskList
+        :tasks="tasks"
+        :selected-task="selectedTask"
+        :task-total="taskTotal"
+        :task-page="taskPage"
+        :task-page-size="taskPageSize"
+        @select="selectTask"
+        @page="changeTaskPage"
+      />
 
       <template v-if="activeMode === 'rollcall'">
         <main class="attendance-detail">
@@ -735,7 +377,7 @@ onMounted(async () => {
                 type="primary"
                 :icon="Plus"
                 :disabled="selectedTask.status !== 'Published'"
-                @click="openCreate"
+                @click="sheetEditor?.open()"
                 >{{ t("attendanceBatch.newAttendanceSheet") }}</el-button
               >
             </header>
@@ -1002,159 +644,15 @@ onMounted(async () => {
               }}
             </p>
           </div>
-          <div v-if="sheetDetail.canEdit" class="batch-row">
-            <span>{{ t("attendanceBatch.setInBulk") }}</span>
-            <el-button size="small" @click="batchStatus('Present')">{{
-              t("attendanceBatch.markAllPresent")
-            }}</el-button>
-            <el-button size="small" @click="batchStatus('Absent')">{{
-              t("attendanceBatch.markAllAbsent")
-            }}</el-button>
-            <el-button size="small" @click="batchStatus('Late')">{{
-              t("attendanceBatch.markAllLate")
-            }}</el-button>
-            <small>{{
-              t(
-                "teacherAttendanceTemplate.presentPresentAbsentAbsentLateLateLeaveLeaveExemptExcused",
-                {
-                  present: countStatus("Present"),
-                  absent: countStatus("Absent"),
-                  late: countStatus("Late"),
-                  leave: countStatus("Leave"),
-                  excused: countStatus("Excused"),
-                },
-              )
-            }}</small>
-          </div>
-          <el-table
-            :data="sheetDetail.sheet.records"
-            class="data-table"
-            size="small"
-          >
-            <el-table-column
-              :label="t('businessLabels.studentNumber')"
-              width="120"
-            >
-              <template #default="{ row }"
-                ><span class="registry-number">{{
-                  row.studentNumber
-                }}</span></template
-              >
-            </el-table-column>
-            <el-table-column :label="t('businessLabels.name')" min-width="110">
-              <template #default="{ row }">
-                <span>{{ row.name }}</span>
-                <el-tag
-                  v-if="row.isExempt"
-                  size="small"
-                  type="success"
-                  class="student-flag"
-                  >{{ t("attendanceBatch.exempt") }}</el-tag
-                >
-                <el-tag
-                  v-if="row.isDeferred"
-                  size="small"
-                  type="warning"
-                  class="student-flag"
-                  >{{ t("studentCurriculum.examStatuses.Deferred") }}</el-tag
-                >
-              </template>
-            </el-table-column>
-            <el-table-column
-              :label="t('businessLabels.attendance')"
-              width="110"
-            >
-              <template #default="{ row }">
-                <el-select
-                  v-if="sheetDetail.canEdit"
-                  v-model="row.status"
-                  size="small"
-                >
-                  <el-option
-                    v-for="option in statusOptions"
-                    :key="option.value"
-                    :label="option.label"
-                    :value="option.value"
-                  />
-                </el-select>
-                <span v-else>{{ statusLabel(row.status) }}</span>
-              </template>
-            </el-table-column>
-            <el-table-column
-              v-if="isOnlineMethod(sheetDetail.sheet.checkInMethod)"
-              :label="t('attendanceBatch.selfCheckIn')"
-              min-width="250"
-            >
-              <template #default="{ row }">
-                <div v-if="row.checkInAt" class="record-check-in">
-                  <b>{{ methodLabel(row.checkedInMethod) }}</b>
-                  <span>{{ formatServerTime(row.checkInAt) }}</span>
-                  <small v-if="row.checkInDistanceMeters !== null">
-                    {{
-                      t("teacherAttendanceTemplate.distanceMFromCheckInPoint", {
-                        distance: Math.round(row.checkInDistanceMeters),
-                      })
-                    }}
-                  </small>
-                  <small v-if="row.checkInAudit">
-                    {{ devicePlatformLabel(row.checkInAudit.devicePlatform) }}
-                    {{
-                      t("teacherAttendanceTemplate.deviceDevice", {
-                        device:
-                          row.checkInAudit.deviceCode ||
-                          t("teacherAttendanceTemplate.unknown"),
-                      })
-                    }}
-                  </small>
-                  <small v-if="row.checkInAudit?.ipAddress">
-                    {{ t('displayLabels.ip') }} {{ row.checkInAudit.ipAddress }}
-                    <template v-if="row.checkInAudit.sameIpStudentCount > 1">
-                      {{
-                        t(
-                          "teacherAttendanceTemplate.countStudentsShareThisIP",
-                          { count: row.checkInAudit.sameIpStudentCount },
-                        )
-                      }}
-                    </template>
-                  </small>
-                  <div v-if="row.riskFlags?.length" class="check-in-risks">
-                    <el-tag
-                      v-for="flag in row.riskFlags"
-                      :key="flag"
-                      size="small"
-                      type="danger"
-                      >{{ riskLabels[flag] || flag }}</el-tag
-                    >
-                  </div>
-                  <small v-if="row.failedAttemptCount">
-                    {{
-                      t(
-                        "teacherAttendanceTemplate.attemptsAttemptsFailedFailed",
-                        {
-                          attempts: row.attemptCount,
-                          failed: row.failedAttemptCount,
-                        },
-                      )
-                    }}
-                  </small>
-                </div>
-                <span v-else class="muted-cell">{{
-                  t("attendanceBatch.notCheckedIn")
-                }}</span>
-              </template>
-            </el-table-column>
-            <el-table-column :label="t('businessLabels.notes')" min-width="120">
-              <template #default="{ row }">
-                <el-input
-                  v-if="sheetDetail.canEdit"
-                  v-model="row.notes"
-                  size="small"
-                  maxlength="300"
-                />
-                <span v-else>{{ row.notes || "—" }}</span>
-              </template>
-            </el-table-column>
-          </el-table>
+          <AttendanceRecordTable
+            v-model:records="sheetDetail.sheet.records"
+            :can-edit="sheetDetail.canEdit"
+            :online="isOnlineMethod(sheetDetail.sheet.checkInMethod)"
+            :status-options="statusOptions"
+            :normalize-status="normalizeStatus"
+            :status-label="statusLabel"
+            :method-label="methodLabel"
+          />
         </aside>
       </template>
 
@@ -1180,158 +678,13 @@ onMounted(async () => {
         <el-table-column :label="t('businessLabels.actions')" width="180"><template #default="{ row }"><el-button v-if="row.eligibleForReview && row.cancelled !== true" link type="danger" @click="reviewEligibility(row, true)">{{ t('examEligibility.cancel') }}</el-button><el-button v-if="row.eligibleForReview || row.cancelled === true" link type="primary" @click="reviewEligibility(row, false)">{{ t('examEligibility.restore') }}</el-button></template></el-table-column>
       </el-table>
     </el-dialog>
-    <el-dialog
-      v-model="createDialog"
-      :title="t('batchBusiness.startClassroomAttendance')"
-      width="620px"
-    >
-      <el-form label-position="top">
-        <el-form-item :label="t('batchBusiness.attendanceName')" required>
-          <el-input
-            v-model="createForm.name"
-            :placeholder="
-              t('teacherAttendanceTemplate.forExampleWeek3RollCall')
-            "
-            maxlength="120"
-          />
-        </el-form-item>
-        <el-form-item :label="t('batchBusiness.attendanceDate')" required>
-          <el-date-picker
-            v-model="createForm.attendanceDate"
-            value-format="YYYY-MM-DD"
-            class="full-width"
-          />
-        </el-form-item>
-        <el-form-item :label="t('examEligibility.periods')" required>
-          <el-input-number v-model="createForm.periodCount" :min="1" :max="24" />
-        </el-form-item>
-        <el-form-item :label="t('batchBusiness.checkInMethod')" required>
-          <div class="method-options">
-            <button
-              v-for="method in [
-                {
-                  value: 'Manual',
-                  icon: Check,
-                  name: t('teacherAttendanceTemplate.teacherRollCall'),
-                  hint: t(
-                    'teacherAttendanceTemplate.confirmIndividuallyChangesAreAllowed',
-                  ),
-                },
-                {
-                  value: 'QrCode',
-                  icon: Grid,
-                  name: t('teacherAttendanceTemplate.qrCheckIn'),
-                  hint: t(
-                    'teacherAttendanceTemplate.displayAQRCodeForStudentsToSignIn',
-                  ),
-                },
-                {
-                  value: 'Location',
-                  icon: Location,
-                  name: t('teacherAttendanceTemplate.locationCheckIn'),
-                  hint: t(
-                    'teacherAttendanceTemplate.checkInWithinTheSpecifiedRadius',
-                  ),
-                },
-              ]"
-              :key="method.value"
-              type="button"
-              :class="{ active: createForm.checkInMethod === method.value }"
-              @click="createForm.checkInMethod = method.value"
-            >
-              <el-icon><component :is="method.icon" /></el-icon>
-              <b>{{ method.name }}</b>
-              <span>{{ method.hint }}</span>
-            </button>
-          </div>
-        </el-form-item>
-        <div
-          v-if="createForm.checkInMethod !== 'Manual'"
-          class="online-settings"
-        >
-          <el-form-item :label="t('batchBusiness.checkInDuration')" required>
-            <el-input-number
-              v-model="createForm.checkInDurationMinutes"
-              :min="1"
-              :max="180"
-              :step="5"
-              controls-position="right"
-            />
-            <span class="field-unit">{{ t("workflowBatch.minutes") }}</span>
-          </el-form-item>
-          <template v-if="createForm.checkInMethod === 'Location'">
-            <el-form-item :label="t('batchBusiness.validRadius')" required>
-              <el-input-number
-                v-model="createForm.locationRadiusMeters"
-                :min="20"
-                :max="1000"
-                :step="10"
-                controls-position="right"
-              />
-              <span class="field-unit">{{
-                t("teacherAttendanceTemplate.m")
-              }}</span>
-            </el-form-item>
-            <div class="location-anchor">
-              <div>
-                <Location />
-                <p>
-                  <b>{{
-                    t(
-                      "teacherAttendanceTemplate.useTheTeacherSCurrentLocationAsTheCheckInPoint",
-                    )
-                  }}</b>
-                  <span v-if="createForm.targetLatitude !== null">
-                    {{
-                      t(
-                        "teacherAttendanceTemplate.locatedAccuracyApproximatelyAccuracyM",
-                        { accuracy: createForm.locationAccuracyMeters },
-                      )
-                    }}
-                  </span>
-                  <span v-else>
-                    {{
-                      isNativeApp
-                        ? t(
-                            "teacherAttendanceTemplate.allowPreciseLocationAccessBeforeCreating",
-                          )
-                        : t(
-                            "teacherAttendanceTemplate.ifThisComputerHasNoLocationServiceUseTheTeacherMobileApp",
-                          )
-                    }}
-                  </span>
-                </p>
-              </div>
-              <el-button
-                :loading="teacherLocationLoading"
-                @click="captureTeacherLocation"
-                >{{
-                  createForm.targetLatitude === null
-                    ? t("teacherAttendanceTemplate.getLocation")
-                    : t("teacherAttendanceTemplate.refreshLocation")
-                }}</el-button
-              >
-            </div>
-          </template>
-        </div>
-      </el-form>
-      <template #footer>
-        <el-button @click="createDialog = false">{{
-          t("businessLabels.cancel")
-        }}</el-button>
-        <el-button
-          type="primary"
-          :loading="createSubmitting"
-          @click="createSheet"
-          >{{
-            createForm.checkInMethod === "Manual"
-              ? t("teacherAttendanceTemplate.createAttendanceSheet")
-              : t("teacherAttendanceTemplate.startCheckInNow")
-          }}</el-button
-        >
-      </template>
-    </el-dialog>
-
+    <AttendanceSheetDialog
+      v-if="selectedTask"
+      :key="selectedTask.id"
+      ref="sheetEditor"
+      :task-id="selectedTask.id"
+      @created="onSheetCreated"
+    />
     <CheckInQrDialog
       ref="qrDialog"
       :sheet="sheetDetail?.sheet"
@@ -1372,49 +725,6 @@ onMounted(async () => {
 }
 .attendance-workspace.statistics-mode {
   grid-template-columns: 260px minmax(0, 1fr);
-}
-.attendance-task-list {
-  border-right: 1px solid var(--line);
-  overflow-y: auto;
-  max-height: 720px;
-}
-.attendance-task-list button {
-  display: grid;
-  gap: 3px;
-  width: 100%;
-  padding: 12px 14px;
-  border: none;
-  border-bottom: 1px solid var(--line);
-  background: none;
-  cursor: pointer;
-  text-align: left;
-  transition: background 0.15s;
-}
-.attendance-task-list button:hover {
-  background: var(--surface-muted);
-}
-.attendance-task-list button.active {
-  padding-left: 11px;
-  color: var(--indigo);
-  background: var(--selection-surface);
-  border-left: 3px solid var(--selection-border);
-}
-.attendance-task-list button.is-archived {
-  color: var(--muted);
-  background: var(--surface-muted);
-}
-.attendance-task-list button > span {
-  color: #00665e;
-  font:
-    700 10px/1.2 Consolas,
-    monospace;
-}
-.attendance-task-list button > b {
-  font-size: 13px;
-}
-.attendance-task-list button > small {
-  color: var(--muted);
-  font-size: 10px;
 }
 .attendance-detail {
   display: flex;
@@ -1457,7 +767,6 @@ onMounted(async () => {
 .attendance-sheet-filters .el-select {
   width: 115px;
 }
-.attendance-task-list :deep(.el-pagination),
 .attendance-detail :deep(.el-pagination) {
   justify-content: center;
   padding: 10px;
@@ -1619,155 +928,11 @@ onMounted(async () => {
 .check-in-console > p svg {
   width: 12px;
 }
-.batch-row {
-  padding: 8px 14px;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  border-bottom: 1px solid var(--line);
-  background: var(--surface);
-}
-.batch-row > span {
-  font-size: 11px;
-  color: var(--muted);
-}
-.batch-row > small {
-  margin-left: auto;
-  font-size: 10px;
-  color: var(--muted);
-}
-.student-flag {
-  margin-left: 4px;
-}
-.record-check-in {
-  display: grid;
-  gap: 1px;
-  line-height: 1.25;
-}
-.record-check-in b {
-  color: #176b87;
-  font-size: 10px;
-}
-.record-check-in span,
-.record-check-in small,
-.muted-cell {
-  color: var(--muted);
-  font-size: 10px;
-}
-.check-in-risks {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-  margin-top: 3px;
-}
-.check-in-risks :deep(.el-tag) {
-  height: 19px;
-  font-size: 9px;
-}
 .risk-summary {
   color: #ffdbb0 !important;
   font-weight: 700;
 }
-.full-width {
-  width: 100%;
-}
-
-.method-options {
-  width: 100%;
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 8px;
-}
-.method-options > button {
-  min-width: 0;
-  padding: 13px 10px;
-  display: grid;
-  grid-template-columns: 28px minmax(0, 1fr);
-  gap: 2px 7px;
-  color: var(--indigo);
-  text-align: left;
-  border: 1px solid #d8dee7;
-  background: white;
-  cursor: pointer;
-}
-.method-options > button:hover {
-  border-color: #87aeb9;
-}
-.method-options > button.active {
-  color: var(--indigo);
-  border-color: var(--selection-border);
-  box-shadow: inset 0 -3px var(--selection-border);
-  background: var(--selection-surface);
-}
-.method-options .el-icon {
-  grid-row: 1 / 3;
-  width: 28px;
-  height: 28px;
-  color: #176b87;
-  font-size: 19px;
-  background: #e7f2f4;
-}
-.method-options b {
-  font-size: 12px;
-}
-.method-options span {
-  overflow: hidden;
-  color: var(--text-subtle);
-  font-size: 9px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.online-settings {
-  padding: 13px 15px;
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 0 16px;
-  border: 1px solid var(--line);
-  background: var(--surface-muted);
-}
-.online-settings :deep(.el-form-item) {
-  margin-bottom: 10px;
-}
-.field-unit {
-  margin-left: 8px;
-  color: var(--muted);
-  font-size: 11px;
-}
-.location-anchor {
-  grid-column: 1 / -1;
-  padding-top: 10px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 14px;
-  border-top: 1px solid var(--line);
-}
-.location-anchor > div {
-  min-width: 0;
-  display: flex;
-  align-items: center;
-  gap: 9px;
-}
-.location-anchor svg {
-  width: 22px;
-  color: #176b87;
-  flex: 0 0 auto;
-}
-.location-anchor p {
-  margin: 0;
-  display: grid;
-}
-.location-anchor b {
-  color: var(--text-secondary);
-  font-size: 11px;
-}
-.location-anchor span {
-  color: var(--muted);
-  font-size: 9px;
-}
-
 @media (prefers-reduced-motion: reduce) {
-  .attendance-task-list button,
   .attendance-sheet-list > button {
     transition: none;
   }
@@ -1777,11 +942,6 @@ onMounted(async () => {
   .attendance-workspace,
   .attendance-workspace.statistics-mode {
     grid-template-columns: 1fr;
-  }
-  .attendance-task-list {
-    max-height: 200px;
-    border-right: none;
-    border-bottom: 1px solid var(--line);
   }
   .attendance-detail {
     border-right: none;
@@ -1816,26 +976,6 @@ onMounted(async () => {
   }
   .mode-switch {
     margin-left: auto;
-  }
-  .method-options {
-    grid-template-columns: 1fr;
-  }
-  .method-options > button {
-    grid-template-columns: 32px minmax(0, 1fr);
-  }
-  .online-settings {
-    grid-template-columns: 1fr;
-  }
-  .location-anchor {
-    align-items: flex-start;
-  }
-  .batch-row {
-    align-items: flex-start;
-    flex-wrap: wrap;
-  }
-  .batch-row > small {
-    width: 100%;
-    margin-left: 0;
   }
 }
 </style>

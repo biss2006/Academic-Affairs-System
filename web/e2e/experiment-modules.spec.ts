@@ -275,6 +275,7 @@ for (const edit of [true, false]) {
     const confirm = (name: string) => page.locator('.el-message-box').getByRole('button', { name }).click()
     const score = work.locator('[data-score-grid] input')
     await expect(work.locator('.record-total')).toHaveText('70')
+    await expect(work.locator('.workbench-metrics b')).toHaveText(['1', '70.0', '1', '1'])
     if (edit) {
       await score.fill('86')
       await score.blur()

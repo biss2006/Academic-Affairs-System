@@ -47,3 +47,25 @@ test('student navigates from curriculum to a simulation and applies the next ter
   await expect.poll(() => simulations.at(-1)).toEqual({ terms: [{ semester: 2, courseIds: ['lab'] }] })
   await expect(page.locator('.scheduled-courses')).toContainText('实践课')
 })
+
+test('curriculum creation submits the selected major and draft fields once', async ({ page }) => {
+  await moduleSession(page, 'SuperAdmin')
+  await page.route('**/api/curriculum-plans/filter-options', route => route.fulfill({ json: {
+    colleges: [], majors: [{ id: 'cs', name: 'Computer Science' }], grades: [],
+  } }))
+  await page.route('**/api/curriculum-plans?*', route => route.fulfill({ json: { items: [], total: 0 } }))
+  const writes: unknown[] = []
+  await page.route('**/api/curriculum-plans', route => {
+    writes.push(route.request().postDataJSON())
+    return route.fulfill({ json: { id: 'new' } })
+  })
+  await page.goto('/curriculum')
+  await page.getByRole('button', { name: '新建方案' }).click()
+  const dialog = page.getByRole('dialog')
+  await dialog.locator('.el-select').click()
+  await page.getByRole('option', { name: 'Computer Science' }).click()
+  await dialog.locator('.el-form-item').nth(1).locator('input').fill('New draft')
+  await dialog.locator('.el-dialog__footer .el-button--primary').click()
+  await expect(dialog).toBeHidden()
+  expect(writes).toEqual([expect.objectContaining({ majorId: 'cs', name: 'New draft', totalCredits: 160 })])
+})

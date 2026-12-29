@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import ExamRosterDrawer from "../components/ExamRosterDrawer.vue";
+import ExamSignInExport from "../components/ExamSignInExport.vue";
 import { useExamDisplay } from "../../../utils/examDisplay";
 import { useI18n } from "vue-i18n";
 const { t } = useI18n();
@@ -14,7 +16,6 @@ import {
 } from "@element-plus/icons-vue";
 import http, { apiErrorMessage } from "../../../api/http";
 import { useExamArrangementPolling } from "../../../utils/examArrangementPolling";
-import { downloadApiFile } from "../../../api/excel";
 import { useAuthStore } from "../../../stores/auth";
 import ExamPlanDialog from "../components/ExamPlanDialog.vue";
 import { loadExamResources } from "../examResources";
@@ -56,32 +57,13 @@ const { arrangementJob, arrangementJobRunning, arrangementProgress,
     else ElMessage.error(job.errorMessage || t("examsScript.examSchedulingFailed"));
   },
 });
-const exportLoading = ref(false);
-const exportJob = ref<any | null>(null);
-const exportDialog = ref(false);
-const exportForm = reactive({
-  dateRange: [] as string[],
-  buildingId: "",
-  classroomId: "",
-  keyword: "",
-});
-let exportPollTimer: ReturnType<typeof setTimeout> | null = null;
-const exportJobRunning = computed(() =>
-  ["Queued", "Running"].includes(exportJob.value?.status),
-);
-const exportClassrooms = computed(() =>
-  rooms.value.filter(
-    (room: any) =>
-      !exportForm.buildingId || room.buildingId === exportForm.buildingId,
-  ),
-);
+const signInExport = ref<InstanceType<typeof ExamSignInExport>>();
 const removeLoading = ref(false);
 const deletePlanLoading = ref(false);
 const planEditor = ref<InstanceType<typeof ExamPlanDialog>>();
 const sessionEditor = ref<InstanceType<typeof ExamSessionDialog>>();
 const teachers = ref<Invigilator[]>([]);
-const rosterDrawer = ref(false);
-const roster = ref<any | null>(null);
+const roster = ref<InstanceType<typeof ExamRosterDrawer>>();
 const selectedSessionIds = ref<string[]>([]);
 const sessionFilter = reactive({ keyword: "", allocation: "" });
 const statusLabels = computed<Record<string, string>>(() => ({
@@ -136,8 +118,6 @@ async function load() {
 }
 async function selectPlan(id: string) {
   stopArrangementPolling();
-  stopExportPolling();
-  exportJob.value = null;
   sessionPage.value = 1;
   selectedSessionIds.value = [];
   await loadSelectedPlan(id);
@@ -372,103 +352,6 @@ async function deleteDraftPlan() {
     deletePlanLoading.value = false;
   }
 }
-function openExportDialog() {
-  Object.assign(exportForm, {
-    dateRange: [],
-    buildingId: "",
-    classroomId: "",
-    keyword: "",
-  });
-  exportDialog.value = true;
-}
-function changeExportBuilding() {
-  if (
-    !exportClassrooms.value.some(
-      (room: any) => room.id === exportForm.classroomId,
-    )
-  ) {
-    exportForm.classroomId = "";
-  }
-}
-async function exportSignInSheets() {
-  if (!selected.value) return;
-  exportLoading.value = true;
-  try {
-    const res = await http.post(
-      `/exams/plans/${selected.value.id}/sign-in-export`,
-      {
-        startDate: exportForm.dateRange?.[0] || undefined,
-        endDate: exportForm.dateRange?.[1] || undefined,
-        buildingId: exportForm.buildingId || undefined,
-        classroomId: exportForm.classroomId || undefined,
-        keyword: exportForm.keyword.trim() || undefined,
-      },
-    );
-    exportJob.value = {
-      id: res.data.jobId,
-      planId: selected.value.id,
-      status: res.data.status,
-      currentStep: t("examsScript.waitingForBackgroundGeneration"),
-    };
-    exportDialog.value = false;
-    ElMessage.success(res.data.message);
-    scheduleExportPoll(true);
-  } catch (error) {
-    ElMessage.error(apiErrorMessage(error));
-  } finally {
-    exportLoading.value = false;
-  }
-}
-function scheduleExportPoll(notifyTerminal: boolean) {
-  stopExportPolling();
-  exportPollTimer = setTimeout(() => pollExportJob(notifyTerminal), 2000);
-}
-async function pollExportJob(notifyTerminal: boolean) {
-  if (!exportJob.value?.id) return;
-  const jobId = exportJob.value.id;
-  const planId = selected.value?.id;
-  try {
-    const { data: job } = await http.get(`/exams/sign-in-exports/${jobId}`);
-    if (selected.value?.id !== planId || exportJob.value?.id !== jobId) return;
-    exportJob.value = job;
-    if (["Queued", "Running"].includes(job.status)) {
-      scheduleExportPoll(notifyTerminal);
-      return;
-    }
-    stopExportPolling();
-    if (job.status === "Succeeded") {
-      await downloadApiFile(
-        `/exams/sign-in-exports/${jobId}/download`,
-        job.fileName || t("examsScript.signFile"),
-      );
-      if (notifyTerminal)
-        ElMessage.success(t("examsScript.examRoomSignInSheetsExported"));
-    } else if (notifyTerminal) {
-      ElMessage.error(
-        job.errorMessage || t("examsScript.examRoomSignInSheetExportFailed"),
-      );
-    }
-  } catch {
-    if (selected.value?.id === planId && exportJob.value?.id === jobId) {
-      scheduleExportPoll(notifyTerminal);
-    }
-  }
-}
-function stopExportPolling() {
-  if (exportPollTimer) {
-    clearTimeout(exportPollTimer);
-    exportPollTimer = null;
-  }
-}
-async function showRoster(row: any) {
-  try {
-    roster.value = (await http.get(`/exams/sessions/${row.id}/roster`)).data;
-    rosterDrawer.value = true;
-  } catch (error) {
-    ElMessage.error(apiErrorMessage(error));
-  }
-}
-
 onMounted(async () => {
   try {
     if (isManager.value) {
@@ -485,7 +368,6 @@ onMounted(async () => {
 });
 onBeforeUnmount(() => {
   stopArrangementPolling();
-  stopExportPolling();
 });
 </script>
 
@@ -560,9 +442,9 @@ onBeforeUnmount(() => {
           <div class="exam-actions">
             <el-button
               :icon="Download"
-              :loading="exportLoading"
+              :loading="signInExport?.exportLoading"
               :disabled="planSessionTotal === 0"
-              @click="openExportDialog"
+              @click="signInExport?.open()"
               >{{ t("examsTemplate.exportExamSignInSheets") }}</el-button
             >
             <el-button
@@ -652,43 +534,13 @@ onBeforeUnmount(() => {
             />
           </template>
         </el-alert>
-        <el-alert
-          v-if="exportJob"
-          :title="
-            exportJob.status === 'Failed'
-              ? t('examsTemplate.signInSheetExportFailed')
-              : exportJob.status === 'Succeeded'
-                ? t('examsTemplate.signInSheetExportCompleted')
-                : t('examsTemplate.generatingExamSignInSheets')
-          "
-          :type="
-            exportJob.status === 'Failed'
-              ? 'error'
-              : exportJob.status === 'Succeeded'
-                ? 'success'
-                : 'info'
-          "
-          :closable="false"
-          show-icon
-          style="margin-bottom: 16px"
-        >
-          <template #default>
-            <p>
-              {{
-                exportJob.errorMessage ||
-                exportJob.currentStep ||
-                t("examsTemplate.waitingForTheBackgroundTask")
-              }}
-            </p>
-            <el-progress
-              v-if="exportJobRunning"
-              :percentage="exportJob.status === 'Running' ? 60 : 10"
-              :show-text="false"
-              :stroke-width="6"
-              :indeterminate="exportJob.status === 'Running'"
-            />
-          </template>
-        </el-alert>
+        <ExamSignInExport
+          ref="signInExport"
+          :key="selected.id"
+          :plan-id="selected.id"
+          :rooms="rooms"
+          :buildings="buildings"
+        />
         <div class="exam-filter-bar">
           <el-input
             v-model="sessionFilter.keyword"
@@ -837,7 +689,7 @@ onBeforeUnmount(() => {
               >
             </div>
             <div class="exam-row-actions">
-              <el-button link type="primary" @click="showRoster(session)">{{
+              <el-button link type="primary" @click="roster?.open(session.id)">{{
                 t("batchBusiness.candidateList")
               }}</el-button>
               <el-button
@@ -928,94 +780,6 @@ onBeforeUnmount(() => {
     </section>
 
     <!-- Plan Dialog -->
-    <el-dialog
-      v-model="exportDialog"
-      :title="t('examsTemplate.exportExamSignInSheets')"
-      width="680px"
-    >
-      <el-alert
-        :title="
-          t(
-            'examsTemplate.combineFiltersToChooseRoomsWithNoFiltersAllSignInSheetsInTheCurrentPlanAreExported',
-          )
-        "
-        type="info"
-        :closable="false"
-        show-icon
-        style="margin-bottom: 18px"
-      />
-      <el-form label-position="top">
-        <el-form-item :label="t('businessLabels.examDate')">
-          <el-date-picker
-            v-model="exportForm.dateRange"
-            type="daterange"
-            value-format="YYYY-MM-DD"
-            :range-separator="t('examsTemplate.to')"
-            :start-placeholder="t('businessLabels.startDate')"
-            :end-placeholder="t('businessLabels.endDate')"
-            clearable
-          />
-        </el-form-item>
-        <div class="form-grid">
-          <el-form-item :label="t('businessLabels.building')">
-            <el-select
-              v-model="exportForm.buildingId"
-              clearable
-              :placeholder="t('examsTemplate.allTeachingBuildings')"
-              @change="changeExportBuilding"
-            >
-              <el-option
-                v-for="x in buildings"
-                :key="x.id"
-                :label="x.name"
-                :value="x.id"
-              />
-            </el-select>
-          </el-form-item>
-          <el-form-item :label="t('batchBusiness.examRoom')">
-            <el-select
-              v-model="exportForm.classroomId"
-              clearable
-              filterable
-              :placeholder="t('examsTemplate.allExamRooms')"
-            >
-              <el-option
-                v-for="x in exportClassrooms"
-                :key="x.id"
-                :label="`${x.buildingName} · ${x.name}`"
-                :value="x.id"
-              />
-            </el-select>
-          </el-form-item>
-        </div>
-        <el-form-item :label="t('examsTemplate.courseOrTeachingClass')">
-          <el-input
-            v-model="exportForm.keyword"
-            clearable
-            maxlength="100"
-            :placeholder="
-              t(
-                'examsTemplate.enterCourseNameCourseNumberOrTeachingClassNumber',
-              )
-            "
-            @keyup.enter="exportSignInSheets"
-          />
-        </el-form-item>
-      </el-form>
-      <template #footer>
-        <el-button @click="exportDialog = false">{{
-          t("businessLabels.cancel")
-        }}</el-button>
-        <el-button
-          type="primary"
-          :loading="exportLoading"
-          @click="exportSignInSheets"
-        >
-          {{ t("examsTemplate.startExport") }}
-        </el-button>
-      </template>
-    </el-dialog>
-
     <ExamPlanDialog v-if="isManager" ref="planEditor" :terms="terms" :reload="load" />
     <ExamSessionDialog
       v-if="isManager && selected"
@@ -1031,43 +795,7 @@ onBeforeUnmount(() => {
     />
 
     <!-- Roster Drawer -->
-    <el-drawer
-      v-model="rosterDrawer"
-      :title="t('batchBusiness.candidateList')"
-      size="560px"
-    >
-      <el-table v-if="roster" :data="roster.students">
-        <el-table-column
-          prop="buildingName"
-          :label="t('businessLabels.building')"
-          width="110"
-        />
-        <el-table-column
-          prop="classroomName"
-          :label="t('batchBusiness.examRoom')"
-          width="90"
-        />
-        <el-table-column
-          prop="seatNumber"
-          :label="t('batchBusiness.seatNumber')"
-          width="80"
-        />
-        <el-table-column
-          prop="studentNumber"
-          :label="t('businessLabels.studentNumber')"
-          width="130"
-        />
-        <el-table-column
-          prop="name"
-          :label="t('businessLabels.name')"
-          width="90"
-        />
-        <el-table-column
-          prop="className"
-          :label="t('businessLabels.administrativeClass')"
-        />
-      </el-table>
-    </el-drawer>
+    <ExamRosterDrawer ref="roster" :key="'roster-' + selected?.id" />
   </div>
 </template>
 

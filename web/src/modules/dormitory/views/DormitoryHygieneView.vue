@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { wait } from "../wait";
+import StudentHygieneCalculator from "../components/StudentHygieneCalculator.vue";
+import HygieneCalculationPanel from "../components/HygieneCalculationPanel.vue";
 import CustomExportDialog from "../../../components/CustomExportDialog.vue";
 import { useRoute, useRouter } from "vue-router";
 import { getDisplayLocale } from "../../../i18n";
@@ -88,20 +89,7 @@ const transferForm = reactive({
 const checkInDateForm = reactive({ checkInDate: localDateValue() });
 const applicationForm = reactive({ type: 1, reason: "" }),
   finalForm = reactive({ approved: true, targetBedId: "", comment: "" });
-const terms = ref<any[]>([]),
-  calculationTermId = ref(""),
-  calculationBatchIds = ref<string[]>([]),
-  calculationOptions = ref<any[]>([]),
-  calculations = ref<any[]>([]),
-  selectedCalculation = ref<any>(),
-  calculationResults = ref<any[]>([]),
-  calculationResultPage = ref(1),
-  calculationResultTotal = ref(0);
-const calculationPage = ref(1),
-  calculationPageSize = ref(20),
-  calculationTotal = ref(0);
-const studentTermId = ref(""),
-  studentBatchIds = ref<string[]>([]);
+const terms = ref<any[]>([]);
 const housingFile = ref<HTMLInputElement>();
 const pageTitle = computed(() =>
   isStudent.value
@@ -140,32 +128,6 @@ const pageDescription = computed(() =>
           ),
         } as Record<string, string>
       )[activeTab.value] ?? t("dormScript.housingServices")),
-);
-const studentTermScores = computed(() => {
-  const term = terms.value.find((x) => x.id === studentTermId.value);
-  return term
-    ? mine.scores.filter(
-        (x) =>
-          x.inspectionDate >= term.startDate &&
-          x.inspectionDate <= term.endDate,
-      )
-    : [];
-});
-const studentCalculatorScores = computed(() =>
-  studentTermScores.value.filter((x) =>
-    studentBatchIds.value.includes(x.dormitoryHygieneBatchId),
-  ),
-);
-const studentCalculatorAverage = computed(() =>
-  studentCalculatorScores.value.length
-    ? studentCalculatorScores.value.reduce(
-        (sum: number, x: any) => sum + Number(x.totalScore),
-        0,
-      ) / studentCalculatorScores.value.length
-    : null,
-);
-const studentCalculatorViolations = computed(
-  () => studentCalculatorScores.value.filter((x) => x.isViolation).length,
 );
 const gender = (v: any) =>
     (
@@ -231,7 +193,6 @@ async function load() {
       mine.room = h.data.room;
       mine.scores = h.data.scores ?? [];
       myApplications.value = a.data ?? [];
-      resetStudentCalculator();
     } else {
       const tasks = [
         loadOverview(),
@@ -239,7 +200,6 @@ async function load() {
         loadApps(),
         loadTerms(),
       ];
-      if (canManage.value) tasks.push(loadCalculations());
       await Promise.all(tasks);
     }
   });
@@ -247,19 +207,6 @@ async function load() {
 }
 async function loadTerms() {
   terms.value = (await http.get("/base-data/terms")).data ?? [];
-  const preferred =
-    terms.value.find((x) => x.isCurrent) ??
-    terms.value.find((x) => x.isEnabled) ??
-    terms.value[0];
-  if (preferred) {
-    if (!calculationTermId.value) calculationTermId.value = preferred.id;
-    if (!studentTermId.value) studentTermId.value = preferred.id;
-  }
-}
-function resetStudentCalculator() {
-  studentBatchIds.value = studentTermScores.value.map(
-    (x) => x.dormitoryHygieneBatchId,
-  );
 }
 async function loadOverview() {
   overview.value = (await http.get<HousingOverview>("/dormitory-services/overview")).data;
@@ -428,102 +375,12 @@ async function finalReview() {
     ElMessage.success(t("dormScript.finalReviewCompleted"));
   });
 }
-async function loadCalculationOptions() {
-  if (!calculationTermId.value) return;
-  const { data } = await http.get(
-    `/dormitory-hygiene/calculations/options/${calculationTermId.value}`,
-  );
-  calculationOptions.value = data.batches ?? [];
-  calculationBatchIds.value = calculationOptions.value.map((x) => x.id);
-}
-async function loadCalculations(page = calculationPage.value) {
-  calculationPage.value = page;
-  const { data } = await http.get("/dormitory-hygiene/calculations", {
-    params: { page, pageSize: calculationPageSize.value },
-  });
-  calculations.value = data.items ?? [];
-  calculationTotal.value = data.total ?? 0;
-}
-const calculationStatus = (v: any) =>
-  (
-    ({
-      1: t("dormScript.queued"),
-      2: t("dormScript.calculating"),
-      3: t("dormScript.completed2"),
-      4: t("dormScript.failed"),
-    }) as Record<number, string>
-  )[enumCode(v, { Queued: 1, Running: 2, Succeeded: 3, Failed: 4 })] ??
-  t("dormScript.unknown");
-async function openCalculation(x: any, pageOrColumn: any = 1) {
-  const page = typeof pageOrColumn === "number" ? pageOrColumn : 1;
-  calculationResultPage.value = page;
-  const { data } = await http.get(`/dormitory-hygiene/calculations/${x.id}`, {
-    params: { page, pageSize: 50 },
-  });
-  selectedCalculation.value = data.calculation;
-  calculationResults.value = data.results.items ?? [];
-  calculationResultTotal.value = data.results.total ?? 0;
-}
-async function startCalculation() {
-  if (!calculationTermId.value)
-    return ElMessage.warning(t("businessLabels.selectTerm"));
-  if (!calculationBatchIds.value.length)
-    return ElMessage.warning(t("dormScript.selectAtLeastOneInspectionBatch"));
-  saving.value = true;
-  await safe(async () => {
-    const { data } = await http.post("/dormitory-hygiene/calculations", {
-      academicTermId: calculationTermId.value,
-      batchIds: calculationBatchIds.value,
-    });
-    ElMessage.success(t("dormScript.summaryJobQueued"));
-    let completed = false;
-    for (let attempt = 0; attempt < 300; attempt++) {
-      await wait(1000);
-      const detail = (
-        await http.get(`/dormitory-hygiene/calculations/${data.id}`, {
-          params: { page: 1, pageSize: 50 },
-        })
-      ).data;
-      selectedCalculation.value = detail.calculation;
-      calculationResults.value = detail.results.items ?? [];
-      calculationResultTotal.value = detail.results.total ?? 0;
-      const status = enumCode(detail.calculation.status, {
-        Queued: 1,
-        Running: 2,
-        Succeeded: 3,
-        Failed: 4,
-      });
-      if (status === 3) {
-        completed = true;
-        ElMessage.success(t("dormScript.termAverageHygieneScoresSaved"));
-        break;
-      }
-      if (status === 4)
-        throw new Error(
-          detail.calculation.errorMessage ||
-            t("dormScript.summaryCalculationFailed"),
-        );
-    }
-    if (!completed)
-      throw new Error(
-        t(
-          "dormScript.calculationIsStillRunningCheckTheCalculationHistoryLater",
-        ),
-      );
-    await loadCalculations();
-  });
-  saving.value = false;
-}
 watch(
   () => props.section,
   (x) => {
     if (x) activeTab.value = x;
   },
 );
-watch(calculationTermId, () => {
-  if (canManage.value) safe(loadCalculationOptions);
-});
-watch(studentTermId, resetStudentCalculator);
 onMounted(load);
 </script>
 
@@ -615,67 +472,7 @@ onMounted(load);
           ></el-table
         >
       </section>
-      <section class="panel calculator">
-        <div class="title">
-          <div>
-            <h2>{{ t("dormTemplate.termHygieneAverageCalculator") }}</h2>
-            <p>
-              {{
-                t(
-                  "dormTemplate.calculatedOnlyInThisBrowserAndNotSavedExcludeInspectionBatchesAsNeeded",
-                )
-              }}
-            </p>
-          </div>
-          <div class="calculator-result">
-            <b>{{
-              studentCalculatorAverage === null
-                ? "—"
-                : studentCalculatorAverage.toFixed(2)
-            }}</b
-            ><span>{{ t("courseStats.average") }}</span>
-          </div>
-        </div>
-        <div class="filters">
-          <el-select
-            v-model="studentTermId"
-            :placeholder="t('batchBusiness.selectTerm')"
-            ><el-option
-              v-for="term in terms"
-              :key="term.id"
-              :label="term.name"
-              :value="term.id" /></el-select
-          ><el-select
-            v-model="studentBatchIds"
-            multiple
-            collapse-tags
-            collapse-tags-tooltip
-            :placeholder="t('batchBusiness.selectBatchesToInclude')"
-            ><el-option
-              v-for="score in studentTermScores"
-              :key="score.dormitoryHygieneBatchId"
-              :label="
-                t('dormTemplate.nameDateScorePoints', {
-                  name: score.batchName,
-                  date: fmt(score.inspectionDate),
-                  score: score.totalScore,
-                })
-              "
-              :value="score.dormitoryHygieneBatchId"
-          /></el-select>
-        </div>
-        <p>
-          {{
-            t(
-              "dormTemplate.includesCountBatchesAndViolationsViolationsScoresAroundTransfersAndCheckoutAreMatchedToAccommodationHistoryOnTheInspectionDate",
-              {
-                count: studentCalculatorScores.length,
-                violations: studentCalculatorViolations,
-              },
-            )
-          }}
-        </p>
-      </section>
+      <StudentHygieneCalculator :terms="terms" :scores="mine.scores" :fmt="fmt" />
       <section class="cards">
         <article v-for="x in mine.scores" :key="x.id">
           <div class="score-head">
@@ -914,169 +711,8 @@ onMounted(load);
           @current-change="loadApps"
         />
       </section>
-      <template v-else
-        ><section v-if="canManage" class="panel calculator">
-          <div class="title">
-            <div>
-              <h2>{{ t("dormTemplate.termHygieneAverageCalculator2") }}</h2>
-              <p>
-                {{
-                  t(
-                    "dormTemplate.selectPublishedBatchesTheBackgroundCalculationUsesAccommodationHistoryOnEachInspectionDateAndSavesTraceableResultsForAssessment",
-                  )
-                }}
-              </p>
-            </div>
-            <el-button
-              type="primary"
-              :loading="saving"
-              @click="startCalculation"
-              >{{ t("dormTemplate.startBackgroundCalculation") }}</el-button
-            >
-          </div>
-          <div class="filters">
-            <el-select
-              v-model="calculationTermId"
-              :placeholder="t('batchBusiness.selectTerm')"
-              ><el-option
-                v-for="term in terms"
-                :key="term.id"
-                :label="term.name"
-                :value="term.id" /></el-select
-            ><el-select
-              v-model="calculationBatchIds"
-              multiple
-              collapse-tags
-              collapse-tags-tooltip
-              :placeholder="t('batchBusiness.selectBatchesToInclude')"
-              ><el-option
-                v-for="batch in calculationOptions"
-                :key="batch.id"
-                :label="
-                  t('dormTemplateCounts.nameDateCountRooms', {
-                    name: batch.name,
-                    date: fmt(batch.inspectionDate),
-                    count: batch.scoreCount,
-                  })
-                "
-                :value="batch.id"
-            /></el-select>
-          </div>
-          <el-table
-            :data="calculations"
-            @row-click="(row) => openCalculation(row)"
-            ><el-table-column
-              prop="termName"
-              :label="t('businessLabels.term')"
-            /><el-table-column :label="t('batchBusiness.batch')"
-              ><template #default="{ row }">{{
-                t("dormTemplateCounts.count", { count: row.selectedBatchCount })
-              }}</template></el-table-column
-            ><el-table-column :label="t('batchBusiness.student')"
-              ><template #default="{ row }"
-                >{{ row.studentCount }} {{ t("graduationAudits.people")
-                }}<span v-if="row.studentWithoutScoreCount">{{
-                  t("dormTemplateCounts.countStudentsWithoutScores", {
-                    count: row.studentWithoutScoreCount,
-                  })
-                }}</span></template
-              ></el-table-column
-            ><el-table-column :label="t('businessLabels.status')"
-              ><template #default="{ row }"
-                ><el-tag
-                  :type="
-                    enumCode(row.status, {
-                      Queued: 1,
-                      Running: 2,
-                      Succeeded: 3,
-                      Failed: 4,
-                    }) === 3
-                      ? 'success'
-                      : enumCode(row.status, {
-                            Queued: 1,
-                            Running: 2,
-                            Succeeded: 3,
-                            Failed: 4,
-                          }) === 4
-                        ? 'danger'
-                        : 'warning'
-                  "
-                  >{{ calculationStatus(row.status) }}</el-tag
-                ></template
-              ></el-table-column
-            ><el-table-column :label="t('repairManagement.completedAt')"
-              ><template #default="{ row }">{{
-                fmt(row.completedAt)
-              }}</template></el-table-column
-            ></el-table
-          ><el-pagination
-            class="student-pagination"
-            background
-            :current-page="calculationPage"
-            :page-size="calculationPageSize"
-            :total="calculationTotal"
-            layout="total, prev, pager, next"
-            @current-change="loadCalculations"
-          />
-        </section>
-        <section v-if="canManage && selectedCalculation" class="panel">
-          <div class="title">
-            <div>
-              <h2>
-                {{
-                  t("dormTemplate.nameSummaryResults", {
-                    name: selectedCalculation.termName,
-                  })
-                }}
-              </h2>
-              <p>
-                {{
-                  t(
-                    "dormTemplate.includesCountBatchesMissingScoresMeanTheStudentWasHousedThatDayButNoScoreWasEnteredForThatRoomInThatBatch",
-                    { count: selectedCalculation.selectedBatchCount },
-                  )
-                }}
-              </p>
-            </div>
-            <el-tag>{{ calculationStatus(selectedCalculation.status) }}</el-tag>
-          </div>
-          <el-alert
-            v-if="selectedCalculation.errorMessage"
-            type="error"
-            :title="selectedCalculation.errorMessage"
-            show-icon
-          /><el-table :data="calculationResults"
-            ><el-table-column :label="t('batchBusiness.student')"
-              ><template #default="{ row }"
-                ><b>{{ row.name }}</b
-                ><small class="block"
-                  >{{ row.studentNumber }} · {{ row.majorName }} ·
-                  {{ row.className }}</small
-                ></template
-              ></el-table-column
-            ><el-table-column :label="t('courseStats.average')"
-              ><template #default="{ row }"
-                ><b>{{ row.averageScore ?? "—" }}</b></template
-              ></el-table-column
-            ><el-table-column
-              prop="includedScoreCount"
-              :label="t('batchBusiness.includedCount')" /><el-table-column
-              prop="missingScoreCount"
-              :label="t('batchBusiness.missingCount')" /><el-table-column
-              prop="violationCount"
-              :label="t('batchBusiness.violationCount')" /></el-table
-          ><el-pagination
-            class="student-pagination"
-            background
-            :current-page="calculationResultPage"
-            :page-size="50"
-            :total="calculationResultTotal"
-            layout="total, prev, pager, next"
-            @current-change="
-              (page) => openCalculation(selectedCalculation, page)
-            "
-          />
-        </section>
+      <template v-else>
+        <HygieneCalculationPanel v-if="canManage" :terms="terms" :fmt="fmt" />
         <HygieneScoresPanel :buildings="buildings" :safe="safe" :can-manage="canManage" :fmt="fmt" :grade-label="gradeLabel" />
       </template>
     </template>
@@ -1283,27 +919,6 @@ onMounted(load);
 }
 .score-head h3 {
   margin: 4px 0;
-}
-.calculator {
-  border-color: #c7dfd4;
-  background: linear-gradient(135deg, #fff, #f3faf6);
-}
-.calculator .filters .el-select:last-child {
-  flex: 1;
-  min-width: 320px;
-}
-.calculator-result {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-}
-.calculator-result b {
-  font-size: 34px;
-  color: #24624f;
-}
-.calculator-result span {
-  font-size: 12px;
-  color:var(--muted);
 }
 @media (max-width: 850px) {
   .cards {

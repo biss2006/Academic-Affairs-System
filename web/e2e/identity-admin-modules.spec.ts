@@ -34,3 +34,40 @@ test('an administrator without user management permission returns to the dashboa
   await page.goto('/users')
   await expect(page).toHaveURL(/\/dashboard$/)
 })
+
+test('role editing blocks incomplete assignments and preserves the next counselor’s classes', async ({ page }) => {
+  await moduleSession(page, 'SuperAdmin', undefined, ['identity.users.manage'])
+  await page.route('**/api/licenses/status', route => route.fulfill({ json: { isLicensed: true } }))
+  const items = ['Alex', 'Blair'].map(id => ({
+    id, userName: id, displayName: id, isEnabled: true, roles: ['Counselor'], collegeId: 'college',
+  }))
+  await page.route('**/api/users?*', route => route.fulfill({ json: { items, total: items.length } }))
+  await page.route('**/api/users/roles', route => route.fulfill({ json: [
+    { name: 'Counselor', dataScope: 'Class', description: 'Advisor', permissions: [] },
+  ] }))
+  await page.route('**/api/users/counselor-class-options*', route => route.fulfill({ json: { items: [] } }))
+  await page.route('**/api/users/Alex/counselor-classes', route => route.fulfill({ status: 503, json: {} }))
+  await page.route('**/api/users/Blair/counselor-classes', route => route.fulfill({ json: [
+    { id: 'class-b', name: 'Studio B', grade: 2026, majorName: 'Design' },
+  ] }))
+  const writes: unknown[] = []
+  await page.route('**/api/users/Blair/roles', route => {
+    writes.push(route.request().postDataJSON())
+    return route.fulfill({ status: 204 })
+  })
+  await page.goto('/users')
+  const edit = page.getByRole('button', { name: '调整角色' })
+  const dialog = page.getByRole('dialog')
+  const save = dialog.getByRole('button', { name: '保存角色' })
+  const failed = page.waitForResponse('**/api/users/Alex/counselor-classes')
+  await edit.first().click()
+  await failed
+  await expect(save).toBeDisabled()
+  await dialog.locator('.el-dialog__footer button').first().click()
+  await expect(dialog).toBeHidden()
+  await edit.last().click()
+  await save.click()
+  await expect.poll(() => writes).toEqual([expect.objectContaining({
+    roles: ['Counselor'], counselorClassIds: ['class-b'],
+  })])
+})
