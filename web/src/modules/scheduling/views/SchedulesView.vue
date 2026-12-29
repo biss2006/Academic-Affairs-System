@@ -2,6 +2,10 @@
 import SchedulePlanDialogs from "../components/SchedulePlanDialogs.vue";
 import ConstraintDialogs from "../components/ConstraintDialogs.vue";
 import { useAutoSchedule } from "../composables/useAutoSchedule";
+import { useSchedulePublication } from "../composables/useSchedulePublication";
+import SchedulePeriods from "../components/SchedulePeriods.vue";
+import ScheduleOptimization from "../components/ScheduleOptimization.vue";
+import type { SchedulePeriod } from "../types/period";
 import { useI18n } from "vue-i18n";
 const { t } = useI18n();
 import { computed, onBeforeUnmount, onMounted, reactive, ref } from "vue";
@@ -28,12 +32,11 @@ const tasks = ref<any[]>([]);
 const classrooms = ref<any[]>([]);
 const campuses = ref<any[]>([]);
 const buildings = ref<any[]>([]);
-const timeSlots = ref<any[]>([]);
+const timeSlots = ref<SchedulePeriod[]>([]);
 const constraints = ref<any[]>([]);
 const loading = ref(false);
 const detailLoading = ref(false);
 const constraintEditor = ref<InstanceType<typeof ConstraintDialogs>>();
-const publishJob = ref<any | null>(null);
 const planEditor = ref<InstanceType<typeof SchedulePlanDialogs>>();
 const entryDialog = ref(false);
 const settingsDrawer = ref(false);
@@ -42,85 +45,9 @@ const editingEntryId = ref("");
 const keyword = ref("");
 const termId = ref<string | undefined>();
 const entryForm = reactive<Record<string, any>>({});
-const optimizationSettings = reactive({
-  teacherSameDayWeight: 120,
-  classSameDayWeight: 100,
-  classGapWeight: 240,
-  consecutiveClassWeight: 60,
-  earlyPeriodPenalty: 30,
-  latePeriodPenalty: 30,
-  roomCapacityWasteWeight: 1,
-  coursePreferenceWeight: 180,
-  teacherGapWeight: 90,
-  dailyOverloadWeight: 180,
-  crossCampusTransferWeight: 400,
-  longBreakWeight: 350,
-  dailyPeriodTarget: 6,
-  classConsecutivePeriodTarget: 4,
-  crossCampusTransferMinutes: 30,
-  longBreakMinutes: 60,
-  geneticPopulationSize: 32,
-  geneticGenerationCount: 80,
-  geneticMutationRatePercent: 12,
-});
-const schedulingPreferenceFields = [
-  {
-    field: "teacherGapWeight",
-    label: "schedulesTemplate.teacherGapPenalty",
-    hint: "schedulesTemplate.teacherGapHint",
-    threshold: null,
-  },
-  {
-    field: "consecutiveClassWeight",
-    label: "schedulesTemplate.classConsecutiveCoursePenalty",
-    hint: "schedulesTemplate.classConsecutiveCourseHint",
-    threshold: {
-      field: "classConsecutivePeriodTarget",
-      label: "schedulesTemplate.classConsecutivePeriodTarget",
-      min: 2,
-      max: 30,
-      defaultValue: 4,
-    },
-  },
-  {
-    field: "dailyOverloadWeight",
-    label: "schedulesTemplate.dailyOverloadPenalty",
-    hint: "schedulesTemplate.dailyOverloadHint",
-    threshold: {
-      field: "dailyPeriodTarget",
-      label: "schedulesTemplate.dailyPeriodTarget",
-      min: 2,
-      max: 30,
-      defaultValue: 6,
-    },
-  },
-  {
-    field: "crossCampusTransferWeight",
-    label: "schedulesTemplate.crossCampusTransferPenalty",
-    hint: "schedulesTemplate.crossCampusTransferHint",
-    threshold: {
-      field: "crossCampusTransferMinutes",
-      label: "schedulesTemplate.crossCampusTransferMinutes",
-      min: 1,
-      max: 1440,
-      defaultValue: 30,
-    },
-  },
-  {
-    field: "longBreakWeight",
-    label: "schedulesTemplate.longBreakPenalty",
-    hint: "schedulesTemplate.longBreakHint",
-    threshold: {
-      field: "longBreakMinutes",
-      label: "schedulesTemplate.longBreakMinutes",
-      min: 1,
-      max: 1440,
-      defaultValue: 60,
-    },
-  },
-] as const;
-const optimizationSaving = ref(false);
-const optimizationLoadedTermId = ref<string>();
+const optimizationSettings = ref<Record<string, number>>({});
+const settingsTermId = ref<string>();
+const settingsFailed = ref(false);
 let schedulingSettingsRequest = 0;
 const constraintFilters = reactive({
   keyword: "",
@@ -129,7 +56,6 @@ const constraintFilters = reactive({
   classroomMode: undefined as string | undefined,
   constraintState: undefined as string | undefined,
 });
-let publishPollTimer: ReturnType<typeof setTimeout> | undefined;
 
 const weekdays = computed(() => [
   { value: 1, label: t("schedulesScript.monday") },
@@ -168,44 +94,13 @@ const { autoJob, autoLoading, autoProgress, autoProgressStatus, autoStatusText,
     if (summary && selected.value?.id === planId) summary.entryCount = selected.value.entries.length;
   },
 );
-const publishLoading = computed(
-  () =>
-    publishJob.value?.status === "Queued" ||
-    publishJob.value?.status === "Running",
-);
+const {
+  publishJob, publishLoading, publishProgress, publishProgressStatus, publishStatusText,
+  clearPublishPoll, resumePublish, publishPlan,
+} = useSchedulePublication(() => selected.value?.id, () => loadPlans());
 const scheduleJobLoading = computed(
   () => autoLoading.value || publishLoading.value,
 );
-const publishProgress = computed(() => {
-  if (!publishJob.value?.totalSteps) return 0;
-  return Math.min(
-    100,
-    Math.round(
-      (publishJob.value.completedSteps / publishJob.value.totalSteps) * 100,
-    ),
-  );
-});
-const publishProgressStatus = computed(() => {
-  if (publishJob.value?.status === "Succeeded") return "success";
-  if (publishJob.value?.status === "Failed") return "exception";
-  return undefined;
-});
-const publishStatusText = computed(() => {
-  if (!publishJob.value) return "";
-  if (publishJob.value.status === "Queued")
-    return t("schedulesScript.publicationQueuedForBackgroundChecks");
-  if (publishJob.value.status === "Running") {
-    return (
-      publishJob.value.currentStep ||
-      t("schedulesScript.checkingAndPublishingTheTimetable")
-    );
-  }
-  if (publishJob.value.status === "Succeeded")
-    return t("schedulesScript.checksPassedTimetablePublished");
-  return (
-    publishJob.value.errorMessage || t("schedulesScript.timetableCheckFailed")
-  );
-});
 const selectedTaskConstraint = computed(() =>
   constraints.value.find((item) => item.id === entryForm.teachingTaskId),
 );
@@ -318,9 +213,16 @@ function timeLabel(period: number) {
 }
 
 async function loadSchedulingSettings() {
+  if (disposed) return;
   const selectedTerm = termId.value;
   const request = ++schedulingSettingsRequest;
-  optimizationLoadedTermId.value = undefined;
+  if (settingsTermId.value !== selectedTerm) {
+    timeSlots.value = [];
+    constraints.value = [];
+    tasks.value = [];
+  }
+  settingsTermId.value = undefined;
+  settingsFailed.value = false;
   if (!selectedTerm) return;
   try {
     const [timeRes, constraintRes, optimizationRes] = await Promise.all([
@@ -341,83 +243,25 @@ async function loadSchedulingSettings() {
     tasks.value = constraintRes.data.filter(
       (item: any) => item.schedulingMode === "Standard",
     );
-    Object.assign(optimizationSettings, optimizationRes.data);
-    optimizationLoadedTermId.value = selectedTerm;
+    optimizationSettings.value = optimizationRes.data;
+    settingsTermId.value = selectedTerm;
   } catch (error) {
-    if (request === schedulingSettingsRequest)
+    if (request === schedulingSettingsRequest) {
+      settingsFailed.value = true;
       ElMessage.error(apiErrorMessage(error));
-  }
-}
-
-async function saveOptimizationSettings() {
-  const selectedTerm = termId.value;
-  if (
-    !selectedTerm ||
-    optimizationLoadedTermId.value !== selectedTerm ||
-    optimizationSaving.value
-  )
-    return;
-  try {
-    optimizationSaving.value = true;
-    const { data } = await http.put(
-      `/schedules/optimization-settings/${selectedTerm}`,
-      { ...optimizationSettings },
-    );
-    if (termId.value !== selectedTerm) return;
-    Object.assign(optimizationSettings, data);
-    ElMessage.success(t("schedulesScript.automaticSchedulingStrategySaved"));
-  } catch (error) {
-    ElMessage.error(apiErrorMessage(error));
-  } finally {
-    optimizationSaving.value = false;
+    }
   }
 }
 
 async function changeTerm() {
+  detailRequest++;
+  detailLoading.value = false;
+  clearAutoSchedulePoll();
+  autoJob.value = null;
+  clearPublishPoll();
+  selected.value = null;
+  plans.value = [];
   await Promise.all([loadPlans(false), loadSchedulingSettings()]);
-}
-
-function initializeTimeSlots() {
-  const defaults = [
-    ["08:00", "08:45"],
-    ["08:55", "09:40"],
-    ["10:00", "10:45"],
-    ["10:55", "11:40"],
-    ["14:00", "14:45"],
-    ["14:55", "15:40"],
-    ["16:00", "16:45"],
-    ["16:55", "17:40"],
-    ["19:00", "19:45"],
-    ["19:55", "20:40"],
-  ];
-  timeSlots.value = defaults.map(([startsAt, endsAt], index) => ({
-    periodNumber: index + 1,
-    name: t('businessDefaults.schedules.period', { number: index + 1 }),
-    startsAt,
-    endsAt,
-    isEnabled: true,
-  }));
-}
-
-function addTimeSlot() {
-  const last = timeSlots.value.at(-1);
-  timeSlots.value.push({
-    periodNumber: (last?.periodNumber ?? 0) + 1,
-    name: t('businessDefaults.schedules.period', { number: (last?.periodNumber ?? 0) + 1 }),
-    startsAt: "08:00",
-    endsAt: "08:45",
-    isEnabled: true,
-  });
-}
-
-async function saveTimeSlots() {
-  try {
-    await http.put(`/schedules/time-slots/${termId.value}`, timeSlots.value);
-    ElMessage.success(t("schedulesScript.teachingTimeSlotsSaved"));
-    await loadSchedulingSettings();
-  } catch (error) {
-    ElMessage.error(apiErrorMessage(error));
-  }
 }
 
 function resetConstraintFilters() {
@@ -435,65 +279,21 @@ function openManualHandling() {
   settingsDrawer.value = true;
 }
 
-function clearPublishPoll() {
-  if (publishPollTimer) clearTimeout(publishPollTimer);
-  publishPollTimer = undefined;
-}
-
-function schedulePublishPoll(jobId: string, planId: string) {
-  clearPublishPoll();
-  publishPollTimer = setTimeout(() => pollPublishJob(jobId, planId), 1000);
-}
-
-async function pollPublishJob(jobId: string, planId: string) {
-  try {
-    const { data } = await http.get(`/schedules/publish-jobs/${jobId}`);
-    if (selected.value?.id !== planId) return;
-    publishJob.value = data;
-    if (data.status === "Queued" || data.status === "Running") {
-      schedulePublishPoll(jobId, planId);
-      return;
-    }
-    clearPublishPoll();
-    if (data.status === "Succeeded") {
-      ElMessage.success(
-        t("schedulesScript.timetableChecksPassedAndItWasPublished"),
-      );
-      await loadPlans();
-    } else {
-      ElMessage.error(
-        data.errorMessage ||
-          t(
-            "schedulesScript.timetableChecksFailedAdjustTheScheduleAndTryAgain",
-          ),
-      );
-    }
-  } catch {
-    if (selected.value?.id === planId) {
-      schedulePublishPoll(jobId, planId);
-    }
-  }
-}
-
-async function resumePublish(planId: string) {
-  clearPublishPoll();
-  publishJob.value = null;
-  const { data } = await http.get(`/schedules/plans/${planId}/publish-job`);
-  if (selected.value?.id !== planId || !data) return;
-  publishJob.value = data;
-  if (data.status === "Queued" || data.status === "Running") {
-    schedulePublishPoll(data.id, planId);
-  }
-}
+let plansRequest = 0;
+let detailRequest = 0;
 
 async function loadPlans(keepSelection = true) {
+  if (disposed) return;
+  const request = ++plansRequest;
   loading.value = true;
   try {
-    plans.value = (
+    const response = (
       await http.get("/schedules/plans", {
         params: { academicTermId: termId.value },
       })
     ).data;
+    if (request !== plansRequest) return;
+    plans.value = response;
     const id =
       keepSelection && selected.value ? selected.value.id : plans.value[0]?.id;
     if (id && plans.value.some((item) => item.id === id)) {
@@ -503,19 +303,22 @@ async function loadPlans(keepSelection = true) {
       clearAutoSchedulePoll();
       autoJob.value = null;
       clearPublishPoll();
-      publishJob.value = null;
     }
   } catch (error) {
-    ElMessage.error(apiErrorMessage(error));
+    if (request === plansRequest) ElMessage.error(apiErrorMessage(error));
   } finally {
-    loading.value = false;
+    if (request === plansRequest) loading.value = false;
   }
 }
 
 async function loadDetail(id: string, resumeJob = true) {
+  if (disposed) return;
+  const request = ++detailRequest;
   detailLoading.value = true;
   try {
-    selected.value = (await http.get(`/schedules/plans/${id}`)).data;
+    const { data } = await http.get(`/schedules/plans/${id}`);
+    if (request !== detailRequest) return;
+    selected.value = data;
     if (resumeJob && selected.value.status === "Draft") {
       await Promise.all([resumeAutoSchedule(id), resumePublish(id)]);
     } else if (resumeJob) {
@@ -524,43 +327,15 @@ async function loadDetail(id: string, resumeJob = true) {
       await resumePublish(id);
     }
   } catch (error) {
-    ElMessage.error(apiErrorMessage(error));
+    if (request === detailRequest) ElMessage.error(apiErrorMessage(error));
   } finally {
-    detailLoading.value = false;
+    if (request === detailRequest) detailLoading.value = false;
   }
 }
 
 async function refreshPlans(id?: string) {
   await loadPlans(false);
   if (id && selected.value?.id !== id) await loadDetail(id);
-}
-
-async function publishPlan() {
-  try {
-    await ElMessageBox.confirm(
-      t(
-        "schedulesScript.allInstructorClassAndRoomConflictsWillBeCheckedPublishingLocksThisVersionAndReplacesThePreviousTimetableARevisionCanBeCreatedAfterward",
-      ),
-      t("schedulesScript.publishTimetable"),
-      {
-        type: "warning",
-        confirmButtonText: t("schedulesScript.checkAndPublish"),
-        cancelButtonText: t("schedulesScript.cancel"),
-      },
-    );
-    const planId = selected.value.id;
-    const { data } = await http.post(`/schedules/plans/${planId}/publish`);
-    publishJob.value = data;
-    ElMessage.success(
-      t(
-        "schedulesScript.checkAndPublicationJobSubmittedProgressIsAvailableHere",
-      ),
-    );
-    schedulePublishPoll(data.id, planId);
-  } catch (error: any) {
-    if (error !== "cancel" && error !== "close")
-      ElMessage.error(apiErrorMessage(error));
-  }
 }
 
 async function deletePlan() {
@@ -757,6 +532,7 @@ async function deleteEntry(entry: any) {
   }
 }
 
+let disposed = false;
 onMounted(async () => {
   const [termRes, classroomRes, campusRes, buildingRes] = await Promise.all([
     http.get("/base-data/terms"),
@@ -764,6 +540,7 @@ onMounted(async () => {
     http.get("/base-data/campuses"),
     http.get("/base-data/buildings"),
   ]);
+  if (disposed) return;
   terms.value = termRes.data;
   classrooms.value = classroomRes.data.filter((item: any) => item.isEnabled);
   campuses.value = campusRes.data.filter((item: any) => item.isEnabled);
@@ -773,8 +550,11 @@ onMounted(async () => {
 });
 
 onBeforeUnmount(() => {
+  disposed = true;
   clearAutoSchedulePoll();
-  clearPublishPoll();
+  schedulingSettingsRequest++;
+  plansRequest++;
+  detailRequest++;
 });
 </script>
 
@@ -1270,280 +1050,31 @@ onBeforeUnmount(() => {
       size="760px"
       class="schedule-settings-drawer"
     >
-      <el-tabs v-model="settingsTab">
+      <el-button v-if="settingsFailed" @click="loadSchedulingSettings">{{ t("common.reload") }}</el-button>
+      <el-tabs v-else v-model="settingsTab" v-loading="!!termId && settingsTermId !== termId">
         <el-tab-pane
           :label="t('schedulesTemplate.periodTimetable')"
           name="time"
         >
-          <div class="settings-lead">
-            <div>
-              <b>{{ t("schedulesTemplate.periodTimetable") }}</b>
-              <span>{{
-                t(
-                  "schedulesTemplate.periodStartAndEndTimesAndAvailabilityForThisTermAutomaticSchedulingUsesEnabledPeriodsOnly",
-                )
-              }}</span>
-            </div>
-            <div>
-              <el-button
-                v-if="!timeSlots.length"
-                @click="initializeTimeSlots"
-                >{{ t("schedulesTemplate.loadStandardPeriods") }}</el-button
-              >
-              <el-button @click="addTimeSlot">{{
-                t("schedulesTemplate.addPeriod")
-              }}</el-button>
-              <el-button type="primary" @click="saveTimeSlots">{{
-                t("schedulesTemplate.saveTimetable")
-              }}</el-button>
-            </div>
-          </div>
-          <el-table :data="timeSlots" class="settings-table">
-            <el-table-column :label="t('attendanceBatch.period')" width="100">
-              <template #default="{ row }"
-                ><el-input-number
-                  v-model="row.periodNumber"
-                  :min="1"
-                  :max="30"
-                  controls-position="right"
-              /></template>
-            </el-table-column>
-            <el-table-column :label="t('baseData.name')" min-width="130">
-              <template #default="{ row }"
-                ><el-input v-model="row.name"
-              /></template>
-            </el-table-column>
-            <el-table-column :label="t('schedulesTemplate.start')" width="130">
-              <template #default="{ row }"
-                ><el-time-select
-                  v-model="row.startsAt"
-                  start="06:00"
-                  step="00:05"
-                  end="23:00"
-              /></template>
-            </el-table-column>
-            <el-table-column :label="t('schedulesTemplate.end')" width="130">
-              <template #default="{ row }"
-                ><el-time-select
-                  v-model="row.endsAt"
-                  start="06:00"
-                  step="00:05"
-                  end="23:00"
-              /></template>
-            </el-table-column>
-            <el-table-column
-              :label="t('schedulesTemplate.availableForScheduling')"
-              width="90"
-            >
-              <template #default="{ row }"
-                ><el-switch v-model="row.isEnabled"
-              /></template>
-            </el-table-column>
-            <el-table-column width="60">
-              <template #default="{ $index }"
-                ><el-button
-                  link
-                  type="danger"
-                  @click="timeSlots.splice($index, 1)"
-                  >{{ t("businessLabels.remove") }}</el-button
-                ></template
-              >
-            </el-table-column>
-          </el-table>
+          <SchedulePeriods
+            v-if="termId && settingsTermId === termId"
+            :key="termId"
+            v-model="timeSlots"
+            :term-id="termId"
+            :reload="loadSchedulingSettings"
+          />
         </el-tab-pane>
 
         <el-tab-pane
           :label="t('schedulesTemplate.automaticSchedulingOptimization')"
           name="optimization"
         >
-          <div class="settings-lead">
-            <div>
-              <b>{{ t("schedulesTemplate.geneticAlgorithmStrategy") }}</b>
-              <span>{{
-                t(
-                  "schedulesTemplate.theGeneticAlgorithmSearchesForAGlobalScheduleWhileHonoringHardConstraintsHigherWeightsDiscourageTheCorrespondingSituationSetTo0ToDisableAPreference",
-                )
-              }}</span>
-            </div>
-            <el-button
-              type="primary"
-              :loading="optimizationSaving"
-              :disabled="!termId || optimizationLoadedTermId !== termId"
-              @click="saveOptimizationSettings"
-            >
-              {{ t("schedulesTemplate.saveOptimizationSettings") }}
-            </el-button>
-          </div>
-          <el-alert
-            :title="
-              t(
-                'schedulesTemplate.theseSettingsApplyOnlyToFutureAutomaticSchedulingJobsAndDoNotChangeGeneratedOrPublishedSchedules',
-              )
-            "
-            type="info"
-            :closable="false"
-            show-icon
+          <ScheduleOptimization
+            v-if="termId && settingsTermId === termId"
+            :key="termId"
+            :settings="optimizationSettings"
+            :term-id="termId"
           />
-          <el-form
-            label-position="top"
-            class="optimization-form"
-            :disabled="optimizationSaving || !termId || optimizationLoadedTermId !== termId"
-          >
-            <div class="form-grid">
-              <el-form-item
-                :label="t('schedulesTemplate.instructorSameDayPenalty')"
-              >
-                <el-input-number
-                  v-model="optimizationSettings.teacherSameDayWeight"
-                  :min="0"
-                  :max="10000"
-                />
-                <small class="field-hint">{{
-                  t(
-                    "schedulesTemplate.preferSpreadingAnInstructorSClassesAcrossDays",
-                  )
-                }}</small>
-              </el-form-item>
-              <el-form-item :label="t('schedulesTemplate.classSameDayPenalty')">
-                <el-input-number
-                  v-model="optimizationSettings.classSameDayWeight"
-                  :min="0"
-                  :max="10000"
-                />
-                <small class="field-hint">{{
-                  t(
-                    "schedulesTemplate.avoidConcentratingAnAdministrativeClassSCoursesOnOneDay",
-                  )
-                }}</small>
-              </el-form-item>
-              <el-form-item :label="t('schedulesTemplate.classGapPenalty')">
-                <el-input-number
-                  v-model="optimizationSettings.classGapWeight"
-                  :min="0"
-                  :max="10000"
-                />
-                <small class="field-hint">{{
-                  t(
-                    "schedulesTemplate.classGapHint",
-                  )
-                }}</small>
-              </el-form-item>
-              <template
-                v-for="{ field, label, hint, threshold } in schedulingPreferenceFields"
-                :key="field"
-              >
-                <el-form-item :label="t(label)">
-                  <el-input-number
-                    v-model="optimizationSettings[field]"
-                    :min="0"
-                    :max="10000"
-                  />
-                  <small class="field-hint">{{ t(hint) }}</small>
-                </el-form-item>
-                <el-form-item v-if="threshold" :label="t(threshold.label)">
-                  <el-input-number
-                    v-model="optimizationSettings[threshold.field]"
-                    :min="threshold.min"
-                    :max="threshold.max"
-                    :precision="0"
-                    :value-on-clear="threshold.defaultValue"
-                  />
-                </el-form-item>
-              </template>
-              <el-form-item :label="t('schedulesTemplate.firstPeriodPenalty')">
-                <el-input-number
-                  v-model="optimizationSettings.earlyPeriodPenalty"
-                  :min="0"
-                  :max="10000"
-                />
-                <small class="field-hint">{{
-                  t(
-                    "schedulesTemplate.reduceTheLikelihoodOfUsingTheFirstPeriodWhenAlternativesExist",
-                  )
-                }}</small>
-              </el-form-item>
-              <el-form-item :label="t('schedulesTemplate.lastPeriodPenalty')">
-                <el-input-number
-                  v-model="optimizationSettings.latePeriodPenalty"
-                  :min="0"
-                  :max="10000"
-                />
-                <small class="field-hint">{{
-                  t(
-                    "schedulesTemplate.reduceTheLikelihoodOfUsingTheLastPeriodWhenAlternativesExist",
-                  )
-                }}</small>
-              </el-form-item>
-              <el-form-item
-                :label="t('schedulesTemplate.classroomCapacitySurplusWeight')"
-              >
-                <el-input-number
-                  v-model="optimizationSettings.roomCapacityWasteWeight"
-                  :min="0"
-                  :max="10000"
-                />
-                <small class="field-hint">{{
-                  t(
-                    "schedulesTemplate.preferAvailableClassroomsWhoseCapacityBetterFitsTheClassSize",
-                  )
-                }}</small>
-              </el-form-item>
-              <el-form-item
-                :label="t('schedulesTemplate.coursePreferenceWeight')"
-              >
-                <el-input-number
-                  v-model="optimizationSettings.coursePreferenceWeight"
-                  :min="0"
-                  :max="10000"
-                />
-                <small class="field-hint">{{
-                  t("schedulesTemplate.preferConfiguredCourseDaysAndPeriods")
-                }}</small>
-              </el-form-item>
-              <el-form-item
-                :label="t('schedulesTemplate.geneticAlgorithmPopulationSize')"
-              >
-                <el-input-number
-                  v-model="optimizationSettings.geneticPopulationSize"
-                  :min="12"
-                  :max="64"
-                />
-                <small class="field-hint">{{
-                  t(
-                    "schedulesTemplate.numberOfCandidatesPerGenerationHigherValuesBroadenTheSearchAndIncreaseRuntime",
-                  )
-                }}</small>
-              </el-form-item>
-              <el-form-item
-                :label="t('schedulesTemplate.geneticAlgorithmGenerations')"
-              >
-                <el-input-number
-                  v-model="optimizationSettings.geneticGenerationCount"
-                  :min="12"
-                  :max="160"
-                />
-                <small class="field-hint">{{
-                  t(
-                    "schedulesTemplate.moreGenerationsCanImproveTheScheduleButIncreaseRuntime",
-                  )
-                }}</small>
-              </el-form-item>
-              <el-form-item
-                :label="t('schedulesTemplate.geneticAlgorithmMutationRate')"
-              >
-                <el-input-number
-                  v-model="optimizationSettings.geneticMutationRatePercent"
-                  :min="1"
-                  :max="50"
-                />
-                <small class="field-hint">{{
-                  t(
-                    "schedulesTemplate.percentageOfSessionsRandomlyChangedPerGenerationToEscapeLocalOptima",
-                  )
-                }}</small>
-              </el-form-item>
-            </div>
-          </el-form>
         </el-tab-pane>
 
         <el-tab-pane

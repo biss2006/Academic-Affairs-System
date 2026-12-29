@@ -111,3 +111,92 @@ test('timetable places overlapping lessons side by side and exports the selected
   await page.locator('.resource-type-tabs label').nth(1).click()
   await expect(panel.getByRole('button', { name: '批量导出 PDF' })).toBeDisabled()
 })
+
+test('only the selected term can populate and save schedule settings', async ({ page }) => {
+  await moduleSession(page, 'SuperAdmin')
+  const root = '**/api/schedules/'
+  const { promise: pending, resolve: release } = Promise.withResolvers<void>()
+  const writes: unknown[] = []
+  await page.route('**/api/base-data/terms', route => route.fulfill({ json: [term, { id: 'fall', name: '秋季学期' }] }))
+  await page.route(root + 'plans?*', route => route.fulfill({ json: [] }))
+  await page.route(root + 'time-slots/fall', route => {
+    writes.push(route.request().postDataJSON())
+    return route.fulfill({ status: 204 })
+  })
+  await page.route(root + 'optimization-settings?*', async route => {
+    const spring = route.request().url().includes('academicTermId=spring')
+    if (spring) await pending
+    await route.fulfill({ json: { teacherSameDayWeight: spring ? 40 : 77 } })
+  })
+  await page.route(root + 'optimization-settings/fall', route => {
+    const payload = route.request().postDataJSON()
+    writes.push(payload)
+    return route.fulfill({ json: payload })
+  })
+  const first = page.waitForRequest('**/optimization-settings?academicTermId=spring')
+  await page.goto('/schedules')
+  await first
+  const drawer = page.locator('.schedule-settings-drawer')
+  try {
+    await page.locator('.schedule-toolbar .el-select').click()
+    await page.getByRole('option', { name: /秋季学期/ }).click()
+    await page.getByRole('button', { name: '排课规则与作息' }).click()
+    await drawer.getByRole('tab', { name: '自动排课优化' }).click()
+    await expect(drawer.locator('.optimization-form input').first()).toHaveValue('77')
+  } finally {
+    release()
+  }
+  await drawer.getByRole('button', { name: '保存优化策略' }).click()
+  await expect.poll(() => writes).toEqual([expect.objectContaining({ teacherSameDayWeight: 77 })])
+  await drawer.getByRole('tab', { name: '上课时间表' }).click()
+  await drawer.getByRole('button', { name: '载入常用作息' }).click()
+  await drawer.getByRole('button', { name: '保存时间表' }).click()
+  await expect.poll(() => writes).toHaveLength(2)
+  expect(writes[1]).toHaveLength(10)
+  expect(writes[1]).toContainEqual(expect.objectContaining({ periodNumber: 1, startsAt: '08:00' }))
+})
+
+test('publication requires confirmation and isolates progress by plan', async ({ page }) => {
+  await moduleSession(page, 'SuperAdmin')
+  const root = '**/api/schedules/'
+  const plans = ['one', 'two'].map(id => ({ id, name: id, version: id, status: 'Draft', entries: [] }))
+  const writes: string[] = []
+  const { promise: pending, resolve: release } = Promise.withResolvers<void>()
+  await page.route('**/api/base-data/terms', route => route.fulfill({ json: [term] }))
+  await page.route(root + 'plans?*', route => route.fulfill({ json: plans }))
+  for (const plan of plans) {
+    await page.route(root + 'plans/' + plan.id, route => route.fulfill({ json: plan }))
+  }
+  await page.route(root + 'plans/*/auto-schedule-job', route => route.fulfill({ status: 204 }))
+  await page.route(root + 'plans/*/publish-job', route => route.fulfill({ status: 204 }))
+  await page.route(root + 'plans/*/publish', route => {
+    writes.push(new URL(route.request().url()).pathname)
+    return route.fulfill({ json: { id: 'job', status: 'Queued' } })
+  })
+  await page.route(root + 'publish-jobs/job', async route => {
+    await pending
+    await route.fulfill({ json: { id: 'job', status: 'Failed', errorMessage: 'Old plan' } })
+  })
+  await page.goto('/schedules')
+  const publish = page.getByRole('button', { name: '发布课表', exact: true })
+  const box = page.locator('.el-message-box')
+  await publish.click()
+  await box.getByRole('button', { name: '取消' }).click()
+  expect(writes).toEqual([])
+  await publish.click()
+  const poll = page.waitForRequest(root + 'publish-jobs/job')
+  await box.getByRole('button', { name: '检查并发布' }).click()
+  await poll
+  const finished = page.waitForResponse(root + 'publish-jobs/job')
+  try {
+    await expect(page.locator('.auto-schedule-progress.is-queued')).toBeVisible()
+    await page.locator('.schedule-version-strip button').last().click()
+    await expect(page.locator('.schedule-version-strip .active')).toContainText('two')
+  } finally {
+    release()
+  }
+  await finished
+  await expect(publish).toBeEnabled()
+  await expect(page.locator('.auto-schedule-progress')).toHaveCount(0)
+  expect(writes).toEqual(['/api/schedules/plans/one/publish'])
+})
