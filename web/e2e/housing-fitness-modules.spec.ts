@@ -185,3 +185,49 @@ test('published hygiene batch accepts a room score but cannot be deleted', async
   await expect(dialog).toBeHidden()
   expect(writes).toEqual([{ scores: [expect.objectContaining({ dormitoryRoomId: 'r1', floorScore: 17, safetyScore: 20 })] }])
 })
+
+test('fitness publication uses the selected batch summary and ignores late records', async ({ page }) => {
+  await moduleSession(page, 'PhysicalEducationAdmin', 'mingxu.physical-fitness')
+  const batches = ['Spring', 'Fall'].map(name => ({ id: name, name, status: 'Draft', testDate: '2026-03-01' }))
+  const writes: string[] = []
+  const { promise: pending, resolve: release } = Promise.withResolvers<void>()
+  await page.route('**/physical-fitness/batches?*', route => route.fulfill({ json: { items: batches } }))
+  await page.route('**/batches/*/record-filter-options', route =>
+    route.fulfill({ json: { grades: [], colleges: [], majors: [], classes: [] } }))
+  await page.route('**/batches/*/records*', async route => {
+    const spring = route.request().url().includes('/Spring/')
+    if (spring) await pending
+    await route.fulfill({ json: {
+      batch: batches[spring ? 0 : 1], page: { items: [] },
+      summary: {
+        totalCount: spring ? 99 : 5, scoredCount: 4, passRate: 75,
+        gradeDistribution: [{ grade: 'Good', count: 3 }, { grade: 'Fail', count: 1 }],
+        statusDistribution: [{ status: 'Normal', count: 4 }, { status: 'Missing', count: 1 }],
+      },
+    } })
+  })
+  await page.route('**/batches/*/publish', route => {
+    writes.push(new URL(route.request().url()).pathname)
+    return route.fulfill({ status: 204 })
+  })
+  await page.goto('/physical-fitness')
+  const first = page.waitForRequest('**/Spring/records*')
+  await page.locator('.batch-name').getByText('Spring', { exact: true }).click()
+  await first
+  try {
+    await page.getByRole('row').filter({ hasText: 'Fall' }).getByRole('button').press('Enter')
+    await expect(page.locator('.grade-bars')).toContainText('75%')
+  } finally {
+    release()
+  }
+  await expect(page.locator('.summary-grid strong').last()).toHaveText('2')
+  await page.getByRole('button', { name: '发布结果' }).click()
+  const dialog = page.getByRole('dialog')
+  await expect(dialog).toContainText('5 条记录，其中 4 条已计分、1 条为特殊状态')
+  await dialog.getByRole('button', { name: '取消' }).click()
+  expect(writes).toEqual([])
+  await page.getByRole('button', { name: '发布结果' }).click()
+  await dialog.getByRole('button', { name: '确认发布' }).click()
+  await expect(dialog).toBeHidden()
+  expect(writes).toEqual(['/api/physical-fitness/batches/Fall/publish'])
+})

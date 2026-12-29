@@ -71,3 +71,25 @@ export function genderCode(value: EnumValue) {
 export function itemValue(row: { items?: Item[] }, code: number) {
   return row.items?.find((item) => itemCode(item.itemCode) === code)?.value;
 }
+
+type Distribution = { status?: EnumValue; grade?: EnumValue; count: number };
+export type BatchSummary = {
+  totalCount: number;
+  scoredCount: number;
+  averageScore?: number;
+  highestScore?: number;
+  passCount: number;
+  passRate?: number;
+  statusDistribution: Distribution[];
+  gradeDistribution: Distribution[];
+};
+
+export function scoreText(value: number | undefined) {
+  return value == null ? "—" : Number(value).toFixed(1);
+}
+
+export function specialRecordCount(summary?: BatchSummary) {
+  return (summary?.statusDistribution ?? [])
+    .filter((item) => statusCode(item.status) !== 1)
+    .reduce((sum, item) => sum + item.count, 0);
+}
