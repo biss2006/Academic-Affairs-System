@@ -231,3 +231,82 @@ test('fitness publication uses the selected batch summary and ignores late recor
   await expect(dialog).toBeHidden()
   expect(writes).toEqual(['/api/physical-fitness/batches/Fall/publish'])
 })
+
+test('hygiene polling refreshes history without replacing a manually selected result', async ({ page }) => {
+  await moduleSession(page, 'DormitoryAdmin', 'mingxu.campus-services')
+  const root = '**/api/dormitory-hygiene/calculations'
+  const old = { id: 'old', termName: 'Previous', selectedBatchCount: 1, status: 'Succeeded' }
+  const current = { ...old, id: 'current', termName: 'Current' }
+  const writes: unknown[] = []
+  const gate = Promise.withResolvers<void>()
+  let finished = false
+  await page.route('**/api/base-data/terms', route => route.fulfill({ json: [{ id: 'term', name: 'Spring', isCurrent: true }] }))
+  await page.route(root + '/options/term', route => route.fulfill({ json: {
+    batches: [{ id: 'batch', name: 'Inspection A', inspectionDate: '2026-03-01', scoreCount: 1 }],
+  } }))
+  await page.route(root + '?*', route => route.fulfill({ json: {
+    items: finished ? [current, old] : [old], total: finished ? 2 : 1,
+  } }))
+  await page.route(root, route => {
+    writes.push(route.request().postDataJSON())
+    return route.fulfill({ json: { id: 'current' } })
+  })
+  await page.route(root + '/old?*', route => route.fulfill({ json: {
+    calculation: old, results: { items: [{ name: 'Old student', averageScore: 80 }], total: 1 },
+  } }))
+  await page.route(root + '/current?*', async route => {
+    await gate.promise
+    finished = true
+    await route.fulfill({ json: { calculation: current, results: { items: [], total: 0 } } })
+  })
+  await page.goto('/dormitory-hygiene-scores')
+  const panel = page.locator('.calculator')
+  await expect(panel.locator('.filters')).toContainText('Inspection A')
+  await panel.getByRole('button', { name: '提交后台计算' }).click()
+  await expect.poll(() => writes).toEqual([{ academicTermId: 'term', batchIds: ['batch'] }])
+  await panel.getByText('Previous').click()
+  await expect(page.getByText('Old student')).toBeVisible()
+  gate.resolve()
+  await expect(panel.getByText('Current')).toBeVisible()
+  await expect(page.getByText('Old student')).toBeVisible()
+})
+
+test('student hygiene calculator includes both term boundaries and excludes other terms', async ({ page }) => {
+  await moduleSession(page, 'Student', 'mingxu.campus-services')
+  await page.route('**/api/base-data/terms', route => route.fulfill({ json: [
+    { id: 'term', name: 'Spring', isCurrent: true, startDate: '2026-03-01', endDate: '2026-06-30' },
+    { id: 'empty', name: 'Winter', startDate: '2026-12-01', endDate: '2026-12-31' },
+  ] }))
+  await page.route('**/api/dormitory-hygiene/mine', route => route.fulfill({ json: {
+    scores: ['2026-03-01', '2026-06-30', '2026-07-01'].map((inspectionDate, i) => ({
+      id: String(i), dormitoryHygieneBatchId: String(i), batchName: 'Batch ' + i,
+      inspectionDate, totalScore: [80, 90, 60][i], grade: 'Good', isViolation: false,
+    })),
+  } }))
+  await page.goto('/dormitory-services')
+  const average = page.locator('.calculator-result b')
+  await expect(average).toHaveText('85.00')
+  await page.locator('.calculator .el-select').first().click()
+  await page.getByRole('option', { name: 'Winter' }).click()
+  await expect(average).toHaveText('—')
+})
+
+test('fitness record expansion shows endurance time and special reasons separately', async ({ page }) => {
+  await moduleSession(page, 'PhysicalEducationAdmin', 'mingxu.physical-fitness')
+  const batch = { id: 'spring', name: 'Spring', status: 'Draft', testDate: '2026-03-01' }
+  await page.route('**/api/physical-fitness/batches?*', route => route.fulfill({ json: { items: [batch] } }))
+  await page.route('**/batches/spring/record-filter-options', route =>
+    route.fulfill({ json: { grades: [], colleges: [], majors: [], classes: [] } }))
+  await page.route('**/batches/spring/records?*', route => route.fulfill({ json: { batch, page: { items: [
+    { id: 'a', name: 'Alex', status: 'Normal', totalScore: 0, items: [{ itemCode: 'EnduranceRun', value: 245 }] },
+    { id: 'b', name: 'Blair', status: 'Missing', specialReason: 'Missed assessment', items: [] },
+  ] } } }))
+  await page.goto('/physical-fitness')
+  await page.locator('.batch-name').first().click()
+  const table = page.locator('.records-panel')
+  await expect(table.locator('.table-score b')).toHaveText('0.0')
+  await table.locator('.el-table__expand-icon').first().click()
+  await expect(table.locator('.detail-items')).toContainText('4′05″')
+  await table.locator('.el-table__expand-icon').last().click()
+  await expect(table.locator('.record-detail .el-alert')).toContainText('Missed assessment')
+})

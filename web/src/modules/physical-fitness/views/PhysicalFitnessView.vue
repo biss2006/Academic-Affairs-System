@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import FitnessRecordTable from "../components/FitnessRecordTable.vue";
 import { useFitnessDisplay } from "../composables/useFitnessDisplay";
 import StudentFitnessResults from "../components/StudentFitnessResults.vue";
 import CustomExportDialog from '../../../components/CustomExportDialog.vue'
@@ -7,7 +8,7 @@ import { useI18n } from "vue-i18n";
 const { t } = useI18n();
 import { computed, onMounted, ref } from "vue";
 import FitnessRecordDialog from "../components/FitnessRecordDialog.vue";
-import { batchCode, genderCode, gradeCode, itemCode, statusCode, type EnumValue, type Item, type RecordRow } from "../records";
+import { batchCode, genderCode, type EnumValue, type RecordRow } from "../records";
 import { ElMessage, ElMessageBox } from "element-plus";
 import {
   Download,
@@ -23,7 +24,7 @@ import { useAuthStore } from "../../../stores/auth";
 
 import FitnessStatistics from "../components/FitnessStatistics.vue";
 import FitnessPublishDialog from "../components/FitnessPublishDialog.vue";
-import { scoreText, type BatchSummary } from "../records";
+import type { BatchSummary } from "../records";
 
 const auth = useAuthStore();
 const roles = computed(() => auth.user?.roles ?? []);
@@ -69,7 +70,7 @@ const recordEditor = ref<InstanceType<typeof FitnessRecordDialog>>();
 const publishDialog = ref(false);
 const saving = ref(false);
 
-const { statusLabels, gradeLabels, itemLabels, statusType, gradeType, duration, formatDate } = useFitnessDisplay();
+const { statusLabels, gradeLabels, formatDate } = useFitnessDisplay();
 const recordMajors = computed(() =>
   recordFilterOptions.value.majors.filter(
     (item: any) =>
@@ -257,7 +258,9 @@ function editRecord(id: string) {
   const record = records.value.find(row => row.id === id);
   if (record) recordEditor.value?.editRecord(record);
 }
-async function removeRecord(row: any) {
+async function removeRecord(id: string) {
+  const row = records.value.find(record => record.id === id);
+  if (!row) return;
   try {
     await ElMessageBox.confirm(
       t("physicalFitnessScript.deleteQuestion", { name: row.name }),
@@ -642,126 +645,14 @@ onMounted(() => load());
               t("businessLabels.exportFiltered")
             }}</el-button>
           </div>
-          <el-table
-            :data="records"
-            v-loading="loading"
-            row-key="id"
-            :empty-text="t('batchBusiness.noRecordsMatchTheFilters')"
-            ><el-table-column type="expand"
-              ><template #default="{ row }"
-                ><div class="record-detail">
-                  <div class="detail-meta">
-                    <span
-                      ><small>{{ t("businessLabels.college") }}</small
-                      >{{ row.collegeName }}</span
-                    ><span
-                      ><small>{{
-                        t("businessLabels.administrativeClass")
-                      }}</small
-                      >{{ row.className }}</span
-                    ><span
-                      ><small>{{ t("batchBusiness.yearGender") }}</small
-                      >{{
-                        t("fitnessTemplate.universityYearGradeGender", {
-                          grade: row.gradeLevel,
-                          gender: genderLabel(row.gender),
-                        })
-                      }}</span
-                    ><span v-if="row.notes"
-                      ><small>{{ t("businessLabels.notes") }}</small
-                      >{{ row.notes }}</span
-                    >
-                  </div>
-                  <div v-if="statusCode(row.status) === 1" class="detail-items">
-                    <article
-                      v-for="item in row.items.filter(
-                        (x: Item) => itemCode(x.itemCode) >= 3,
-                      )"
-                      :key="itemCode(item.itemCode)"
-                    >
-                      <span>{{ itemLabels[itemCode(item.itemCode)] }}</span
-                      ><b>{{
-                        itemCode(item.itemCode) === 9
-                          ? duration(item.value)
-                          : `${item.value} ${item.unit}`
-                      }}</b
-                      ><small>{{
-                        t("fitnessTemplate.scoreScoreWeightedWeighted", {
-                          score: scoreText(item.score),
-                          weighted: scoreText(item.weightedScore),
-                        })
-                      }}</small>
-                    </article>
-                  </div>
-                  <el-alert
-                    v-else
-                    :closable="false"
-                    :title="
-                      row.specialReason ||
-                      t('fitnessTemplate.noSpecialStatusExplanationProvided')
-                    "
-                    type="warning"
-                    show-icon
-                  /></div></template></el-table-column
-            ><el-table-column
-              :label="t('batchBusiness.student')"
-              min-width="180"
-              fixed
-              ><template #default="{ row }"
-                ><div class="student-cell">
-                  <b>{{ row.name }}</b
-                  ><small>{{ row.studentNumber }}</small>
-                </div></template
-              ></el-table-column
-            ><el-table-column
-              prop="className"
-              :label="t('businessLabels.administrativeClass')"
-              min-width="170"
-              show-overflow-tooltip
-            /><el-table-column :label="t('businessLabels.status')" width="100"
-              ><template #default="{ row }"
-                ><el-tag :type="statusType(row.status)" effect="plain">{{
-                  statusLabels[statusCode(row.status)]
-                }}</el-tag></template
-              ></el-table-column
-            ><el-table-column
-              :label="t('batchBusiness.standardBonus')"
-              width="130"
-              ><template #default="{ row }"
-                ><span v-if="row.standardScore != null"
-                  >{{ scoreText(row.standardScore) }}
-                  <small class="plus-score"
-                    >+ {{ scoreText(row.bonusScore) }}</small
-                  ></span
-                ><span v-else>—</span></template
-              ></el-table-column
-            ><el-table-column
-              :label="t('batchBusiness.overallScore')"
-              width="155"
-              ><template #default="{ row }"
-                ><div v-if="row.totalScore != null" class="table-score">
-                  <b>{{ scoreText(row.totalScore) }}</b
-                  ><el-tag size="small" :type="gradeType(row.grade)">{{
-                    gradeLabels[gradeCode(row.grade)]
-                  }}</el-tag>
-                </div>
-                <span v-else>—</span></template
-              ></el-table-column
-            ><el-table-column
-              v-if="canManage"
-              :label="t('businessLabels.actions')"
-              width="130"
-              fixed="right"
-              ><template #default="{ row }"
-                ><el-button link type="primary" @click="editRecord(row.id)">{{
-                  t("businessLabels.edit")
-                }}</el-button
-                ><el-button link type="danger" @click="removeRecord(row)">{{
-                  t("businessLabels.delete")
-                }}</el-button></template
-              ></el-table-column
-            ></el-table
-          >
+          <FitnessRecordTable
+            :records="records"
+            :loading="loading"
+            :can-manage="canManage"
+            :gender-label="genderLabel"
+            @edit="editRecord"
+            @remove="removeRecord"
+          />
           <div v-if="recordCursors.length || recordHasMore" class="pager">
             <el-button
               :disabled="!recordCursors.length"
@@ -943,13 +834,10 @@ onMounted(() => load());
   border-top: 1px solid #edf2f1;
 }
 .batch-name b,
-.batch-name small,
-.student-cell b,
-.student-cell small {
+.batch-name small {
   display: block;
 }
-.batch-name small,
-.student-cell small {
+.batch-name small {
   margin-top: 4px;
   color: var(--muted);
   font-size: 12px;
@@ -992,60 +880,7 @@ onMounted(() => load());
   color: var(--muted);
   font-size: 12px;
 }
-.record-detail {
-  padding: 6px 30px 18px;
-}
-.detail-meta {
-  display: flex;
-  gap: 28px;
-  flex-wrap: wrap;
-  margin-bottom: 15px;
-}
-.detail-meta span {
-  font-size: 13px;
-}
-.detail-meta small {
-  display: block;
-  color: var(--muted);
-  font-size: 10px;
-}
-.detail-items {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(120px, 1fr));
-  gap: 8px;
-}
-.detail-items article {
-  padding: 10px 12px;
-  border: 1px solid #e4eeec;
-  border-radius: var(--radius-control);
-  background: #fbfdfc;
-}
-.detail-items span,
-.detail-items small,
-.detail-items b {
-  display: block;
-}
-.detail-items span,
-.detail-items small {
-  color: var(--muted);
-  font-size: 11px;
-}
-.detail-items b {
-  margin: 4px 0;
-  font-size: 14px;
-}
-.plus-score {
-  color: var(--teal);
-}
-.table-score {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
 @media (max-width: 1000px) {
-  .detail-items {
-    grid-template-columns: repeat(2, 1fr);
-  }
   .workflow-strip article {
     min-width: 0;
   }
@@ -1077,17 +912,6 @@ onMounted(() => load());
   .actions {
     justify-content: flex-start;
     margin-top: 14px;
-  }
-  .detail-items {
-    grid-template-columns: 1fr 1fr;
-  }
-}
-@media (max-width: 480px) {
-  .detail-items {
-    grid-template-columns: 1fr;
-  }
-  .record-detail {
-    padding: 6px 16px 16px;
   }
 }
 </style>

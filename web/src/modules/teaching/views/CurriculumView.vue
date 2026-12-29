@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import CurriculumPlanDialogs from "../components/CurriculumPlanDialogs.vue";
 import CurriculumModuleDialogs from "../components/CurriculumModuleDialogs.vue";
 import { useI18n } from "vue-i18n";
 import CourseGroupDialog from "../components/CourseGroupDialog.vue";
@@ -28,13 +29,10 @@ const majors = ref<any[]>([]);
 const grades = ref<number[]>([]);
 const courses = ref<any[]>([]);
 const courseGroups = ref<CourseGroup[]>([]);
-const planDialog = ref(false);
+const planEditor = ref<InstanceType<typeof CurriculumPlanDialogs>>();
 const moduleEditor = ref<InstanceType<typeof CurriculumModuleDialogs>>();
-const cloneDialog = ref(false);
 const groupEditor = ref<InstanceType<typeof CourseGroupDialog>>();
 const detailView = ref<"structure" | "semester">("structure");
-const editingPlanId = ref("");
-const editingPlanStatus = ref("");
 const query = reactive({
   page: 1,
   pageSize: 20,
@@ -44,8 +42,6 @@ const query = reactive({
   effectiveGrade: undefined as number | undefined,
   status: undefined as string | undefined,
 });
-const planForm = reactive<Record<string, any>>({});
-const cloneForm = reactive<Record<string, any>>({});
 const { cursors, nextCursor, hasMore, nextPage, previousPage, resetCursor } =
   useCursorPaging(query, loading, () => loadPlans(false));
 
@@ -67,7 +63,6 @@ const canManageCourseGroups = computed(
       (role) => role === "SuperAdmin" || role === "AcademicAdmin",
     ) ?? false,
 );
-const availableMajors = computed(() => majors.value);
 const filteredMajors = computed(() =>
   query.collegeId
     ? majors.value.filter((item) => item.collegeId === query.collegeId)
@@ -89,9 +84,6 @@ const maintenanceScope = computed(() =>
 const isDraft = computed(() => selected.value?.status === "Draft");
 const isPublished = computed(() => selected.value?.status === "Published");
 const canEdit = computed(() => isDraft.value || isPublished.value);
-const isEditingPublished = computed(
-  () => editingPlanStatus.value === "Published",
-);
 const configuredCredits = computed(
   () =>
     selected.value?.modules.reduce(
@@ -205,23 +197,8 @@ function changeCollege() {
   }
 }
 
-function openPlan(row?: any) {
-  editingPlanId.value = row?.id ?? "";
-  editingPlanStatus.value = row?.status ?? "";
-  Object.keys(planForm).forEach((key) => delete planForm[key]);
-  Object.assign(planForm, {
-    majorId: row?.majorId,
-    name: row?.name ?? "",
-    version: row?.version ?? t('businessDefaults.curriculum.version', { year: new Date().getFullYear() }),
-    effectiveGrade: row?.effectiveGrade ?? new Date().getFullYear(),
-    totalCredits: row?.totalCredits ?? 160,
-    description: row?.description ?? "",
-  });
-  planDialog.value = true;
-}
-
-async function confirmPublishedChange(action: string) {
-  if (!isPublished.value) return true;
+async function confirmPublishedChange(action: string, published = isPublished.value) {
+  if (!published) return true;
   try {
     await ElMessageBox.confirm(
       t("curriculumScript.publishedChange", { action }),
@@ -235,61 +212,6 @@ async function confirmPublishedChange(action: string) {
     return true;
   } catch {
     return false;
-  }
-}
-
-async function savePlan() {
-  if (
-    !planForm.majorId ||
-    !planForm.name?.trim() ||
-    !planForm.version?.trim()
-  ) {
-    ElMessage.warning(t("curriculumScript.enterTheMajorPlanNameAndVersion"));
-    return;
-  }
-  if (
-    editingPlanId.value &&
-    !(await confirmPublishedChange(t("curriculumScript.planDetails")))
-  )
-    return;
-  try {
-    if (editingPlanId.value) {
-      await http.put(`/curriculum-plans/${editingPlanId.value}`, planForm);
-    } else {
-      await http.post("/curriculum-plans", planForm);
-    }
-    ElMessage.success(
-      editingPlanId.value
-        ? t("curriculumScript.planDetailsUpdated")
-        : t("curriculumScript.draftCurriculumCreated"),
-    );
-    planDialog.value = false;
-    await loadPlans(false);
-  } catch (error) {
-    ElMessage.error(apiErrorMessage(error));
-  }
-}
-
-function openClone() {
-  Object.assign(cloneForm, {
-    name: selected.value.name,
-    version: t('businessDefaults.curriculum.version', { year: new Date().getFullYear() }),
-    effectiveGrade: Math.max(
-      new Date().getFullYear(),
-      selected.value.effectiveGrade + 1,
-    ),
-  });
-  cloneDialog.value = true;
-}
-
-async function clonePlan() {
-  try {
-    await http.post(`/curriculum-plans/${selected.value.id}/clone`, cloneForm);
-    ElMessage.success(t("curriculumScript.copiedToANewDraftVersion"));
-    cloneDialog.value = false;
-    await loadPlans(false);
-  } catch (error) {
-    ElMessage.error(apiErrorMessage(error));
   }
 }
 
@@ -421,7 +343,7 @@ onMounted(async () => {
           @click="groupEditor?.openCourseGroups()"
           >{{ t("batchBusiness.courseGroup") }}</el-button
         >
-        <el-button type="primary" :icon="Plus" @click="openPlan()">{{
+        <el-button type="primary" :icon="Plus" @click="planEditor?.openPlan()">{{
           t("workflowBatch.newPlan")
         }}</el-button>
       </div>
@@ -608,10 +530,10 @@ onMounted(async () => {
               </p>
             </div>
             <div class="plan-actions">
-              <el-button v-if="canEdit" @click="openPlan(selected)">{{
+              <el-button v-if="canEdit" @click="planEditor?.openPlan(selected)">{{
                 t("businessLabels.edit")
               }}</el-button>
-              <el-button :icon="CopyDocument" @click="openClone">{{
+              <el-button :icon="CopyDocument" @click="planEditor?.openClone(selected)">{{
                 t("curriculumTemplate.reviseAndCreateDraft")
               }}</el-button>
               <el-button
@@ -911,120 +833,12 @@ onMounted(async () => {
       </main>
     </div>
 
-    <el-dialog
-      v-model="planDialog"
-      :title="
-        editingPlanId
-          ? t('curriculumTemplate.editCurriculum')
-          : t('curriculumTemplate.newCurriculum')
-      "
-      width="620px"
-    >
-      <el-alert
-        v-if="isEditingPublished"
-        type="warning"
-        show-icon
-        :closable="false"
-        :title="
-          t(
-            'curriculumTemplate.changesToAPublishedPlanTakeEffectImmediatelyMajorEnrollmentYearAndVersionAreLockedCopyItToANewVersionToChangeThem',
-          )
-        "
-      />
-      <el-form label-position="top">
-        <el-form-item :label="t('batchBusiness.applicableMajor')" required>
-          <el-select
-            v-model="planForm.majorId"
-            filterable
-            :disabled="isEditingPublished"
-            ><el-option
-              v-for="item in availableMajors"
-              :key="item.id"
-              :label="item.name"
-              :value="item.id"
-          /></el-select>
-        </el-form-item>
-        <el-form-item :label="t('batchBusiness.planName2')" required
-          ><el-input v-model="planForm.name"
-        /></el-form-item>
-        <div class="form-grid">
-          <el-form-item :label="t('batchBusiness.version')" required
-            ><el-input
-              v-model="planForm.version"
-              :disabled="isEditingPublished"
-          /></el-form-item>
-          <el-form-item
-            :label="t('batchBusiness.applicableEnrollmentYear')"
-            required
-            ><el-input-number
-              v-model="planForm.effectiveGrade"
-              :min="2000"
-              :max="2200"
-              :disabled="isEditingPublished"
-          /></el-form-item>
-        </div>
-        <el-form-item
-          :label="t('batchBusiness.totalCreditsRequiredForGraduation')"
-          required
-          ><el-input-number
-            v-model="planForm.totalCredits"
-            :min="0.1"
-            :precision="1"
-            :step="0.5"
-        /></el-form-item>
-        <el-form-item :label="t('batchBusiness.planDescription')"
-          ><el-input v-model="planForm.description" type="textarea" :rows="3"
-        /></el-form-item>
-      </el-form>
-      <template #footer
-        ><el-button @click="planDialog = false">{{
-          t("businessLabels.cancel")
-        }}</el-button
-        ><el-button type="primary" @click="savePlan">{{
-          t("businessLabels.save")
-        }}</el-button></template
-      >
-    </el-dialog>
-
-    <el-dialog
-      v-model="cloneDialog"
-      :title="t('batchBusiness.reviseCurriculumAndCreateDraft')"
-      width="520px"
-    >
-      <p class="form-help">
-        {{
-          t(
-            "curriculumTemplate.copyTheEntirePlanToAnIndependentDraftCoursesModulesAndImportedCourseGroupsCanBeRevisedWithoutAffectingTheOriginal",
-          )
-        }}
-      </p>
-      <el-form label-position="top">
-        <el-form-item :label="t('batchBusiness.planName2')" required
-          ><el-input v-model="cloneForm.name"
-        /></el-form-item>
-        <div class="form-grid">
-          <el-form-item :label="t('batchBusiness.newVersion')" required
-            ><el-input v-model="cloneForm.version"
-          /></el-form-item>
-          <el-form-item
-            :label="t('batchBusiness.applicableEnrollmentYear')"
-            required
-            ><el-input-number
-              v-model="cloneForm.effectiveGrade"
-              :min="2000"
-              :max="2200"
-          /></el-form-item>
-        </div>
-      </el-form>
-      <template #footer
-        ><el-button @click="cloneDialog = false">{{
-          t("businessLabels.cancel")
-        }}</el-button
-        ><el-button type="primary" @click="clonePlan">{{
-          t("curriculumTemplate.createRevisionDraft")
-        }}</el-button></template
-      >
-    </el-dialog>
+    <CurriculumPlanDialogs
+      ref="planEditor"
+      :majors="majors"
+      :confirm-published-change="confirmPublishedChange"
+      @saved="loadPlans(false)"
+    />
 
     <CurriculumModuleDialogs
       v-if="selected"
