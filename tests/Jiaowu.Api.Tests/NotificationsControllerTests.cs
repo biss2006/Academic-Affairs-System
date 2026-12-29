@@ -1,3 +1,4 @@
+using Jiaowu.Api.Modules.Notifications.Contracts;
 using System.Globalization;
 using System.Text.Json;
 using Jiaowu.Api.Controllers;
@@ -22,6 +23,64 @@ namespace Jiaowu.Api.Tests;
 
 public sealed class NotificationsControllerTests
 {
+    [Fact]
+    public async Task SelectedAudienceRejectsMixedScopeAndDeduplicatesBeforeDispatch()
+    {
+        await using var fixture = await NotificationFixture.CreateAsync();
+        var controller = new NotificationsController(fixture.Db,
+            new TestDataScope(fixture.Sender.Id, fixture.FirstCollege.Id, SystemRoles.CollegeAdmin));
+        var recipient = fixture.CollegeRecipient.Id;
+        var request = new SendMessageRequest("Title", "<p>Content</p>",
+            RecipientMode: MessageRecipientMode.Selected,
+            RecipientUserIds: [recipient, fixture.OutsideRecipient.Id]);
+        Assert.IsType<BadRequestObjectResult>(await controller.Send(request, default));
+        Assert.False(await fixture.Db.MessageDispatches.AnyAsync());
+        Assert.False(await fixture.Db.Notifications.AnyAsync());
+
+        Assert.IsType<OkObjectResult>(await controller.Send(
+            request with { RecipientUserIds = [recipient, recipient] }, default));
+        Assert.Equal(1, (await fixture.Db.MessageDispatches.SingleAsync()).RecipientCount);
+        Assert.Equal(recipient, (await fixture.Db.Notifications.SingleAsync()).UserId);
+    }
+
+    [Fact]
+    public async Task AnotherUserCannotReadOrDeleteMyPushSubscription()
+    {
+        await using var fixture = await NotificationFixture.CreateAsync();
+        var options = Options.Create(new NotificationDeliveryOptions
+        {
+            WebPush = new WebPushDeliveryOptions { Enabled = true }
+        });
+        NotificationsController For(Guid userId) => new(fixture.Db,
+            new TestDataScope(userId, fixture.FirstCollege.Id), deliveryOptions: options)
+        {
+            ControllerContext = new ControllerContext { HttpContext = new DefaultHttpContext() }
+        };
+        var owner = For(fixture.Sender.Id);
+        var other = For(fixture.CollegeRecipient.Id);
+        var subscription = new SaveWebPushSubscriptionRequest(
+            "https://fcm.googleapis.com/fcm/send/owner", new string('p', 32), new string('a', 16), null);
+        Assert.IsType<OkObjectResult>(await owner.SavePushSubscription(subscription, default));
+        var id = (await fixture.Db.WebPushSubscriptions.SingleAsync()).Id;
+        var preferences = Assert.IsType<OkObjectResult>(await other.GetPreferences(default));
+        Assert.Equal(0, JsonSerializer.SerializeToElement(preferences.Value).GetProperty("Subscriptions").GetArrayLength());
+        Assert.IsType<NotFoundResult>(await other.DeletePushSubscription(id, default));
+        Assert.IsType<NoContentResult>(await owner.DeletePushSubscription(id, default));
+    }
+
+    [Theory]
+    [InlineData("<p>&nbsp;</p>")]
+    [InlineData("<b></b>")]
+    public async Task EmptyRichTextDoesNotCreateADispatch(string body)
+    {
+        await using var fixture = await NotificationFixture.CreateAsync();
+        var controller = new NotificationsController(fixture.Db,
+            new TestDataScope(fixture.Sender.Id, null, SystemRoles.SuperAdmin));
+        var result = await controller.Send(new SendMessageRequest("Title", body), default);
+        Assert.IsType<BadRequestObjectResult>(result);
+        Assert.False(await fixture.Db.MessageDispatches.AnyAsync());
+    }
+
     [Fact]
     public async Task Inbox_localizes_system_templates_and_preserves_literal_messages()
     {
