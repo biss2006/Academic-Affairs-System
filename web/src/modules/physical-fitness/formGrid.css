@@ -1,0 +1,19 @@
+.form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 16px;
+}
+.form-grid.three {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.form-grid :deep(.el-input-number),
+.form-grid :deep(.el-select),
+.form-grid :deep(.el-date-editor) {
+  width: 100%;
+}
+@media (max-width: 760px) {
+  .form-grid,
+  .form-grid.three {
+    grid-template-columns: 1fr;
+  }
+}

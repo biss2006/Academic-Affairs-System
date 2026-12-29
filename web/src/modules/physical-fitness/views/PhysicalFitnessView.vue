@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import CustomExportDialog from '../../../components/CustomExportDialog.vue'
+import FitnessBatchDialog from "../components/FitnessBatchDialog.vue";
 import { getDisplayLocale } from "../../../i18n";
 import { useI18n } from "vue-i18n";
 const { t } = useI18n();
@@ -105,11 +106,6 @@ const recordDialog = ref(false);
 const publishDialog = ref(false);
 const saving = ref(false);
 const studentInfo = ref<any>();
-const batchForm = reactive({
-  name: "",
-  academicYear: currentAcademicYear(),
-  testDate: new Date().toISOString().slice(0, 10),
-});
 const recordForm = reactive(emptyRecord());
 
 const statusLabels = computed<Record<number, string>>(() => ({
@@ -227,11 +223,6 @@ function itemCode(value: EnumValue) {
 }
 function genderCode(value: EnumValue) {
   return enumCode(value, enumMaps.gender);
-}
-function currentAcademicYear() {
-  const now = new Date();
-  const year = now.getMonth() >= 8 ? now.getFullYear() : now.getFullYear() - 1;
-  return `${year}-${year + 1}`;
 }
 function emptyRecord() {
   return {
@@ -464,30 +455,6 @@ async function previousRecords() {
   recordCursors.value.pop();
   recordPage.value--;
   await openBatch(selected.value, false);
-}
-async function createBatch() {
-  if (
-    !batchForm.name.trim() ||
-    !/^\d{4}-\d{4}$/.test(batchForm.academicYear) ||
-    !batchForm.testDate
-  ) {
-    ElMessage.warning(
-      t("physicalFitnessScript.enterTheBatchNameAcademicYearAndTestDate"),
-    );
-    return;
-  }
-  saving.value = true;
-  try {
-    await http.post("/physical-fitness/batches", batchForm);
-    batchDialog.value = false;
-    batchForm.name = "";
-    ElMessage.success(t("physicalFitnessScript.fitnessBatchCreated"));
-    await load(true);
-  } catch (error) {
-    ElMessage.error(apiErrorMessage(error));
-  } finally {
-    saving.value = false;
-  }
 }
 function editRecord(row?: any) {
   Object.assign(recordForm, emptyRecord());
@@ -1403,48 +1370,7 @@ onMounted(() => load());
       />
     </template>
 
-    <el-dialog
-      v-model="batchDialog"
-      :title="t('fitnessTemplate.newFitnessTestBatch')"
-      width="min(520px, 94vw)"
-      ><el-form label-position="top"
-        ><el-form-item :label="t('businessLabels.batchName')" required
-          ><el-input
-            v-model="batchForm.name"
-            :placeholder="
-              t('fitnessTemplate.forExampleFallFitnessTestForThe2026Cohort')
-            "
-            maxlength="150"
-            show-word-limit
-        /></el-form-item>
-        <div class="form-grid">
-          <el-form-item :label="t('baseData.academicYear')" required
-            ><el-input
-              v-model="batchForm.academicYear"
-              placeholder="2026-2027" /></el-form-item
-          ><el-form-item :label="t('batchBusiness.testDate')" required
-            ><el-date-picker
-              v-model="batchForm.testDate"
-              type="date"
-              value-format="YYYY-MM-DD"
-          /></el-form-item>
-        </div>
-        <p class="form-tip">
-          {{
-            t(
-              "fitnessTemplate.newBatchesUseTheCurrentNationalStandardHistoricalResultsRetainTheirOriginalScoringSnapshotWhenStandardsChange",
-            )
-          }}
-        </p></el-form
-      ><template #footer
-        ><el-button @click="batchDialog = false">{{
-          t("businessLabels.cancel")
-        }}</el-button
-        ><el-button type="primary" :loading="saving" @click="createBatch">{{
-          t("fitnessTemplate.createBatch")
-        }}</el-button></template
-      ></el-dialog
-    >
+    <FitnessBatchDialog v-model="batchDialog" v-model:saving="saving" :load="load" />
     <el-dialog
       v-model="recordDialog"
       :title="
@@ -1645,6 +1571,7 @@ onMounted(() => load());
   <CustomExportDialog ref="exportDialog" @export="exportRecords" />
 </template>
 
+<style scoped src="../formGrid.css"></style>
 <style scoped>
 .fitness-page {
   padding-bottom: 48px;
@@ -2252,26 +2179,6 @@ onMounted(() => load());
 .special-note svg {
   width: 16px;
 }
-.form-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0 16px;
-}
-.form-grid.three {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-}
-.form-grid :deep(.el-input-number),
-.form-grid :deep(.el-select),
-.form-grid :deep(.el-date-editor) {
-  width: 100%;
-}
-.form-tip {
-  padding: 11px 13px;
-  background: #eef8f6;
-  border-left: 3px solid var(--teal);
-  color: #42635e;
-  font-size: 13px;
-}
 .student-info {
   display: flex;
   gap: 11px;
@@ -2383,10 +2290,6 @@ onMounted(() => load());
   .metric-grid,
   .detail-items {
     grid-template-columns: 1fr 1fr;
-  }
-  .form-grid,
-  .form-grid.three {
-    grid-template-columns: 1fr;
   }
   .student-card footer {
     flex-wrap: wrap;

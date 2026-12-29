@@ -33,6 +33,9 @@ import http, { apiErrorMessage } from "../../../api/http";
 import { downloadApiFile, importExcel } from "../../../api/excel";
 import { useAuthStore } from "../../../stores/auth";
 import VacantBedPicker from "../../../components/VacantBedPicker.vue";
+import HousingDialogs from "../components/HousingDialogs.vue";
+import type { Building } from "../types/housing";
+import { enumCode } from "../enumCode";
 
 echarts.use([
   BarChart,
@@ -46,33 +49,7 @@ const props = defineProps<{ section?: string }>();
 const route = useRoute();
 const router = useRouter();
 const targetApplicationId = computed(() => typeof route.query.id === 'string' ? route.query.id : undefined);
-type Bed = {
-  id: string;
-  bedNumber: string;
-  isEnabled: boolean;
-  occupant?: any;
-};
-type Room = {
-  id: string;
-  roomNumber: string;
-  floor: number;
-  genderPolicy: number | string;
-  isEnabled: boolean;
-  notes?: string;
-  capacity: number;
-  occupiedCount: number;
-  beds: Bed[];
-};
-type Building = {
-  id: string;
-  code: string;
-  name: string;
-  floorCount: number;
-  genderPolicy: number | string;
-  isEnabled: boolean;
-  notes?: string;
-  rooms: Room[];
-};
+const housing = ref<InstanceType<typeof HousingDialogs>>();
 function localDateValue(date = new Date()) {
   const year = date.getFullYear(),
     month = String(date.getMonth() + 1).padStart(2, "0"),
@@ -118,44 +95,19 @@ const mine = reactive<{ room?: any; scores: any[] }>({ scores: [] });
 const pieEl = ref<HTMLElement>(),
   barEl = ref<HTMLElement>();
 let charts: echarts.ECharts[] = [];
-const buildingDialog = ref(false),
-  roomDialog = ref(false),
-  bedsDialog = ref(false),
-  transferDialog = ref(false),
+const transferDialog = ref(false),
   checkInDateDialog = ref(false),
   applicationDialog = ref(false),
   finalDialog = ref(false);
-const editingBuilding = ref<string>(),
-  editingRoom = ref<string>(),
-  editingBatch = ref<any>(),
-  bedRoom = ref<Room>(),
+const editingBatch = ref<any>(),
   transferStudent = ref<any>(),
   editingOccupant = ref<any>(),
   finalApplication = ref<any>();
-const buildingForm = reactive({
-  code: "",
-  name: "",
-  campusId: null as string | null,
-  floorCount: 6,
-  genderPolicy: 0,
-  isEnabled: true,
-  notes: "",
+const transferForm = reactive({
+  targetBedId: "",
+  transferDate: localDateValue(),
+  reason: "",
 });
-const roomForm = reactive({
-  buildingId: "",
-  roomNumber: "",
-  floor: 1,
-  genderPolicy: 0,
-  bedCount: 4,
-  isEnabled: true,
-  notes: "",
-});
-const bedNumbers = ref<string[]>([]),
-  transferForm = reactive({
-    targetBedId: "",
-    transferDate: localDateValue(),
-    reason: "",
-  });
 const checkInDateForm = reactive({ checkInDate: localDateValue() }),
   allocationCheckInDate = ref(localDateValue());
 const applicationForm = reactive({ type: 1, reason: "" }),
@@ -320,9 +272,7 @@ const studentCalculatorAverage = computed(() =>
 const studentCalculatorViolations = computed(
   () => studentCalculatorScores.value.filter((x) => x.isViolation).length,
 );
-const enumCode = (v: any, map: any) =>
-    typeof v === "number" ? v : (map[v] ?? Number(v)),
-  gender = (v: any) =>
+const gender = (v: any) =>
     (
       ({
         0: t("dormScript.any"),
@@ -488,116 +438,6 @@ function renderCharts() {
     ],
   });
   charts = [p, b];
-}
-function openBuilding(x?: Building) {
-  editingBuilding.value = x?.id;
-  Object.assign(
-    buildingForm,
-    x
-      ? {
-          code: x.code,
-          name: x.name,
-          floorCount: x.floorCount,
-          genderPolicy: enumCode(x.genderPolicy, {
-            Any: 0,
-            Male: 1,
-            Female: 2,
-          }),
-          isEnabled: x.isEnabled,
-          notes: x.notes ?? "",
-        }
-      : {
-          code: "",
-          name: "",
-          floorCount: 6,
-          genderPolicy: 0,
-          isEnabled: true,
-          notes: "",
-        },
-  );
-  buildingDialog.value = true;
-}
-async function saveBuilding() {
-  if (!buildingForm.code.trim() || !buildingForm.name.trim())
-    return ElMessage.warning(t("dormScript.enterTheBuildingCodeAndName"));
-  saving.value = true;
-  await safe(async () => {
-    editingBuilding.value
-      ? await http.put(
-          `/dormitory-services/buildings/${editingBuilding.value}`,
-          buildingForm,
-        )
-      : await http.post("/dormitory-services/buildings", buildingForm);
-    buildingDialog.value = false;
-    ElMessage.success(t("dormScript.buildingSaved"));
-    await refreshHousing();
-  });
-  saving.value = false;
-}
-function openRoom(b: Building, r?: any) {
-  editingRoom.value = r?.id;
-  Object.assign(
-    roomForm,
-    r
-      ? {
-          buildingId: b.id,
-          roomNumber: r.roomNumber,
-          floor: r.floor,
-          genderPolicy: enumCode(r.genderPolicy, {
-            Any: 0,
-            Male: 1,
-            Female: 2,
-          }),
-          bedCount: r.capacity,
-          isEnabled: r.isEnabled,
-          notes: r.notes ?? "",
-        }
-      : {
-          buildingId: b.id,
-          roomNumber: "",
-          floor: 1,
-          genderPolicy: 0,
-          bedCount: 4,
-          isEnabled: true,
-          notes: "",
-        },
-  );
-  roomDialog.value = true;
-}
-async function saveRoom() {
-  if (!roomForm.roomNumber.trim())
-    return ElMessage.warning(t("dormScript.enterTheRoomNumber"));
-  saving.value = true;
-  await safe(async () => {
-    editingRoom.value
-      ? await http.put(
-          `/dormitory-services/rooms/${editingRoom.value}`,
-          roomForm,
-        )
-      : await http.post("/dormitory-services/rooms", roomForm);
-    roomDialog.value = false;
-    ElMessage.success(t("dormScript.roomSaved"));
-    await refreshHousing();
-  });
-  saving.value = false;
-}
-function openBeds(r: any) {
-  bedRoom.value = r;
-  bedNumbers.value = r.beds.map((x: Bed) => x.bedNumber);
-  bedsDialog.value = true;
-}
-async function saveBeds() {
-  if (!bedRoom.value) return;
-  saving.value = true;
-  await safe(async () => {
-    await http.put(`/dormitory-services/rooms/${bedRoom.value!.id}/beds`, {
-      bedNumbers: bedNumbers.value,
-    });
-    bedsDialog.value = false;
-    ElMessage.success(t("dormScript.bedsUpdated"));
-    await refreshHousing();
-  });
-  saving.value = false;
 }
 async function downloadHousingTemplate() {
   await safe(async () =>
@@ -1537,7 +1377,7 @@ onBeforeUnmount(() => {
             /><el-button :icon="Download" @click="openHousingExport">{{
               t("businessLabels.exportAll")
             }}</el-button
-            ><el-button type="primary" @click="openBuilding()">{{
+            ><el-button type="primary" @click="housing?.openBuilding()">{{
               t("dormTemplate.addBuilding")
             }}</el-button>
           </div>
@@ -1556,10 +1396,10 @@ onBeforeUnmount(() => {
               </div></template
             >
             <div class="tools" v-if="canManage">
-              <el-button size="small" @click="openRoom(b)">{{
+              <el-button size="small" @click="housing?.openRoom(b)">{{
                 t("dormTemplate.addRoom")
               }}</el-button
-              ><el-button size="small" @click="openBuilding(b)">{{
+              ><el-button size="small" @click="housing?.openBuilding(b)">{{
                 t("dormTemplate.editBuilding")
               }}</el-button>
             </div>
@@ -1615,10 +1455,10 @@ onBeforeUnmount(() => {
                 ></el-table-column
               ><el-table-column v-if="canManage" width="120"
                 ><template #default="{ row }"
-                  ><el-button link @click="openBeds(row)">{{
+                  ><el-button link @click="housing?.openBeds(b, row.id)">{{
                     t("dormTemplate.bed")
                   }}</el-button
-                  ><el-button link @click="openRoom(b, row)">{{
+                  ><el-button link @click="housing?.openRoom(b, row.id)">{{
                     t("businessLabels.edit")
                   }}</el-button></template
                 ></el-table-column
@@ -2257,104 +2097,7 @@ onBeforeUnmount(() => {
             @current-change="(page) => openBatch(selectedBatch, page)"
           /></section></template
     ></template>
-    <el-dialog
-      v-model="buildingDialog"
-      :title="
-        editingBuilding
-          ? t('dormTemplate.editBuilding')
-          : t('dormTemplate.addBuilding')
-      "
-      width="520"
-      ><el-form label-position="top"
-        ><div class="form-grid">
-          <el-form-item :label="t('baseData.code')"
-            ><el-input v-model="buildingForm.code" /></el-form-item
-          ><el-form-item :label="t('baseData.name')"
-            ><el-input v-model="buildingForm.name" /></el-form-item
-          ><el-form-item :label="t('batchBusiness.numberOfFloors')"
-            ><el-input-number
-              v-model="buildingForm.floorCount"
-              :min="1" /></el-form-item
-          ><el-form-item :label="t('businessLabels.gender')"
-            ><el-select v-model="buildingForm.genderPolicy"
-              ><el-option
-                :label="t('freeClassrooms.unlimited')"
-                :value="0" /><el-option
-                :label="t('batchBusiness.maleStudents')"
-                :value="1" /><el-option
-                :label="t('batchBusiness.femaleStudents')"
-                :value="2" /></el-select
-          ></el-form-item>
-        </div>
-        <el-form-item :label="t('businessLabels.enabled')"
-          ><el-switch
-            v-model="buildingForm.isEnabled" /></el-form-item></el-form
-      ><template #footer
-        ><el-button @click="buildingDialog = false">{{
-          t("businessLabels.cancel")
-        }}</el-button
-        ><el-button type="primary" @click="saveBuilding">{{
-          t("businessLabels.save")
-        }}</el-button></template
-      ></el-dialog
-    >
-    <el-dialog
-      v-model="roomDialog"
-      :title="
-        editingRoom ? t('dormTemplate.editRoom') : t('dormTemplate.addRoom')
-      "
-      width="520"
-      ><el-form label-position="top"
-        ><div class="form-grid">
-          <el-form-item :label="t('batchBusiness.roomNumber')"
-            ><el-input v-model="roomForm.roomNumber" /></el-form-item
-          ><el-form-item :label="t('shared.bed.floor')"
-            ><el-input-number v-model="roomForm.floor" :min="1" /></el-form-item
-          ><el-form-item :label="t('businessLabels.gender')"
-            ><el-select v-model="roomForm.genderPolicy"
-              ><el-option
-                :label="t('batchBusiness.inheritFromBuilding')"
-                :value="0" /><el-option
-                :label="t('batchBusiness.maleStudents')"
-                :value="1" /><el-option
-                :label="t('batchBusiness.femaleStudents')"
-                :value="2" /></el-select></el-form-item
-          ><el-form-item
-            v-if="!editingRoom"
-            :label="t('batchBusiness.numberOfBeds')"
-            ><el-input-number v-model="roomForm.bedCount" :min="1" :max="20"
-          /></el-form-item></div></el-form
-      ><template #footer
-        ><el-button @click="roomDialog = false">{{
-          t("businessLabels.cancel")
-        }}</el-button
-        ><el-button type="primary" @click="saveRoom">{{
-          t("businessLabels.save")
-        }}</el-button></template
-      ></el-dialog
-    >
-    <el-dialog
-      v-model="bedsDialog"
-      :title="t('batchBusiness.bedNumber')"
-      width="520"
-      ><el-select
-        v-model="bedNumbers"
-        multiple
-        filterable
-        allow-create
-        default-first-option
-        ><el-option v-for="x in bedNumbers" :key="x" :label="x" :value="x"
-      /></el-select>
-      <p>{{ t("dormTemplate.occupiedBedsCannotBeDeleted") }}</p>
-      <template #footer
-        ><el-button @click="bedsDialog = false">{{
-          t("businessLabels.cancel")
-        }}</el-button
-        ><el-button type="primary" @click="saveBeds">{{
-          t("businessLabels.save")
-        }}</el-button></template
-      ></el-dialog
-    >
+    <HousingDialogs ref="housing" v-model:saving="saving" :safe="safe" :refresh-housing="refreshHousing" />
     <el-dialog
       v-model="transferDialog"
       :title="t('batchBusiness.transferAccommodation')"
@@ -2589,6 +2332,7 @@ onBeforeUnmount(() => {
   </div>
   <CustomExportDialog ref="exportDialog" @export="exportSelected" />
 </template>
+<style scoped src="../formGrid.css"></style>
 <style scoped>
 .page {
   display: flex;
@@ -2733,11 +2477,6 @@ onBeforeUnmount(() => {
 .score-head h3 {
   margin: 4px 0;
 }
-.form-grid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 10px;
-}
 .calculator {
   border-color: #c7dfd4;
   background: linear-gradient(135deg, #fff, #f3faf6);
@@ -2774,8 +2513,7 @@ onBeforeUnmount(() => {
   }
 }
 @media (max-width: 550px) {
-  .stats,
-  .form-grid {
+  .stats {
     grid-template-columns: 1fr;
   }
   .filters > * {
