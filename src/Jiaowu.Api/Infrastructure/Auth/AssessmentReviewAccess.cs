@@ -1,9 +1,8 @@
 using Jiaowu.Api.Domain.Academic;
 using Jiaowu.Api.Domain.Identity;
-using Jiaowu.Api.Infrastructure.Auth;
 using Jiaowu.Api.Infrastructure.Persistence;
 
-namespace Jiaowu.Api.Modules.Approvals.Application;
+namespace Jiaowu.Api.Infrastructure.Auth;
 
 internal sealed class AssessmentReviewAccess(AppDbContext db, CurrentUserScope current)
 {
