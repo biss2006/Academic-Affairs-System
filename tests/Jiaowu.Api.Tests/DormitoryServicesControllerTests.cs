@@ -1,3 +1,5 @@
+using Jiaowu.Api.Modules.Dormitories.Application.Queries;
+using Jiaowu.Api.Modules.Dormitories.Contracts;
 using System.Text.Json;
 using ClosedXML.Excel;
 using Jiaowu.Api.Controllers;
@@ -31,9 +33,7 @@ public sealed class DormitoryServicesControllerTests
     public async Task AutomaticPreview_PrefersRoomWithSameMajorOccupant()
     {
         await using var fixture = await Fixture.CreateAsync();
-        var controller = new DormitoryServicesController(fixture.Db, fixture.ManagerScope);
-
-        var result = await controller.BuildAutomaticAssignments(
+        var result = await new AutomaticAllocation(fixture.Db).BuildAutomaticAssignments(
             [fixture.UnassignedStudent.Id], [], CancellationToken.None);
         var json = JsonSerializer.Serialize(result);
 
@@ -58,7 +58,7 @@ public sealed class DormitoryServicesControllerTests
         Assert.Contains(fixture.UnassignedStudent.Id.ToString(), batch.RequestPayload);
         Assert.NotNull(result.Value);
 
-        var preview = await controller.BuildAutomaticAssignments(
+        var preview = await new AutomaticAllocation(fixture.Db).BuildAutomaticAssignments(
             [fixture.UnassignedStudent.Id], [], CancellationToken.None);
         batch.Status = DormitoryAllocationBatchStatus.PreviewReady;
         batch.ResultPayload = JsonSerializer.Serialize(preview);
@@ -141,6 +141,22 @@ public sealed class DormitoryServicesControllerTests
         using var optionsJson = JsonDocument.Parse(JsonSerializer.Serialize(options.Value));
         Assert.Equal(2, optionsJson.RootElement.GetProperty("Grades").GetArrayLength());
         Assert.Equal(3, optionsJson.RootElement.GetProperty("Classes").GetArrayLength());
+    }
+
+    [Fact]
+    public async Task CommitAllocation_RejectsDuplicateBedWithoutWritingHistory()
+    {
+        await using var fixture = await Fixture.CreateAsync();
+        var controller = new DormitoryServicesController(fixture.Db, fixture.ManagerScope);
+        var bedId = fixture.SameMajorVacantBed.Id;
+        var result = await controller.CommitAllocation(new CommitDormitoryAllocationRequest(
+            "重复床位", DormitoryAllocationMode.Automatic, new DateOnly(2026, 9, 1), null,
+            [new(fixture.UnassignedStudent.Id, bedId), new(Guid.NewGuid(), bedId)]), CancellationToken.None);
+
+        Assert.IsType<BadRequestObjectResult>(result);
+        Assert.False(await fixture.Db.DormitoryOccupancies.AnyAsync(x => x.DormitoryBedId == bedId));
+        Assert.False(await fixture.Db.DormitoryAllocationBatches.AnyAsync());
+        Assert.False(await fixture.Db.DormitoryStayHistories.AnyAsync(x => x.StudentId == fixture.UnassignedStudent.Id));
     }
 
     [Fact]

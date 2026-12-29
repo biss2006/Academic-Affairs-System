@@ -10,8 +10,8 @@ using Jiaowu.Api.Infrastructure.Exams;
 using Jiaowu.Api.Infrastructure.Grades;
 using Jiaowu.Api.Infrastructure.Persistence;
 using Jiaowu.Api.Modules.Scheduling.Application.Commands;
-using Jiaowu.Api.Controllers;
-using Jiaowu.Api.Infrastructure.Auth;
+using Jiaowu.Api.Modules.Dormitories.Contracts;
+using Jiaowu.Api.Modules.Dormitories.Application.Queries;
 using Jiaowu.Api.Infrastructure.Dormitories;
 using Jiaowu.Api.Infrastructure.Assessments;
 using Microsoft.EntityFrameworkCore;
@@ -224,9 +224,7 @@ public sealed class BackgroundJobRunner(
         await db.SaveChangesAsync(token);
         var payload = JsonSerializer.Deserialize<DormitoryAllocationJobPayload>(batch.RequestPayload ?? "")
             ?? throw new InvalidDataException("宿舍自动分配任务参数无效。");
-        var controller = new DormitoryServicesController(
-            db, services.GetRequiredService<ICurrentUserDataScope>());
-        var result = await controller.BuildAutomaticAssignments(payload.StudentIds, payload.BuildingIds, token);
+        var result = await new AutomaticAllocation(db).BuildAutomaticAssignments(payload.StudentIds, payload.BuildingIds, token);
         batch.CompletedAt = DateTime.UtcNow;
         if (result.Error is not null)
         {

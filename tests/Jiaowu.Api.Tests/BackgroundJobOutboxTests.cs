@@ -1,3 +1,4 @@
+using Jiaowu.Api.Modules.Dormitories.Contracts;
 using System.Diagnostics;
 using System.Text.Json;
 using Jiaowu.Api.Controllers;
