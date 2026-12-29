@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import CustomExportDialog from "../components/CustomExportDialog.vue";
-import { getDisplayLocale } from "../i18n";
+import CustomExportDialog from "../../../components/CustomExportDialog.vue";
+import { getDisplayLocale } from "../../../i18n";
 import { useI18n } from "vue-i18n";
 const { t } = useI18n();
 import { computed, onMounted, reactive, ref, watch } from "vue";
@@ -15,16 +15,16 @@ import {
   Upload,
 } from "@element-plus/icons-vue";
 import { ElMessage, ElMessageBox } from "element-plus";
-import http, { apiErrorMessage } from "../api/http";
-import { downloadApiFile, importExcel } from "../api/excel";
-import { useAuthStore } from "../stores/auth";
+import http, { apiErrorMessage } from "../../../api/http";
+import { downloadApiFile, importExcel } from "../../../api/excel";
+import { useAuthStore } from "../../../stores/auth";
 import { useRoute } from "vue-router";
 import {
   academicTermLabel,
   academicTermOptionClass,
   defaultAcademicTermId,
-} from "../utils/academicTerms";
-import { useScoreGridNavigation } from "../utils/scoreGridNavigation";
+} from "../../../utils/academicTerms";
+import { useScoreGridNavigation } from "../../../utils/scoreGridNavigation";
 
 const auth = useAuthStore();
 const route = useRoute();

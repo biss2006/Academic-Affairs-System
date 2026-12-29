@@ -3,7 +3,7 @@ import { parse } from '@vue/compiler-sfc'
 import ts from 'typescript'
 
 const src = new URL('../src/', import.meta.url)
-const views = globSync(['views/*.vue', 'modules/*/views/*.vue'], { cwd: src })
+const views = globSync('modules/*/views/*.vue', { cwd: src })
   .map(path => path.replaceAll('\\', '/'))
   .sort()
 const hasHan = /\p{Script=Han}/u
@@ -36,7 +36,7 @@ for (const path of views) {
 
 const count = (status) => rows.filter((row) => row.status === status).length
 console.log('# 前端页面 i18n 进度\n')
-console.log('此表按 `web/src/views` 和 `web/src/modules/*/views` 下的 Vue 页面文件整理，是静态扫描快照，不代表完整翻译或验收。')
+console.log('此表按 `web/src/modules/*/views` 下的 Vue 页面文件整理，是静态扫描快照，不代表完整翻译或验收。')
 console.log('使用 `cd web && node scripts/i18n-progress.mjs` 可重新生成表格；更新此文件时同时核对实际界面和相关接口。\n')
 console.log('此前检出中文的 22 个页面的保留项和核对结论见 [页面中文字符串核对记录](i18n-page-review)。\n')
 console.log(`共 ${rows.length} 个页面：模板仍检出中文 ${count('模板待核对')} 个；模板未检出、脚本字符串仍需核对 ${count('模板未检出，脚本待核对')} 个；模板与脚本字符串均未检出 ${count('未检出中文，待验收')} 个。\n`)

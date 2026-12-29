@@ -1,13 +1,13 @@
 <script setup lang="ts">
-import { getDisplayLocale } from '../i18n'
+import { getDisplayLocale } from '../../../i18n'
 import { useI18n } from 'vue-i18n'
 const { t } = useI18n()
 import { computed, onMounted, reactive, ref } from 'vue'
 import { Download, Plus, Refresh, Search } from '@element-plus/icons-vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import http, { apiErrorMessage } from '../api/http'
-import { downloadApiFile } from '../api/excel'
-import { useAuthStore } from '../stores/auth'
+import http, { apiErrorMessage } from '../../../api/http'
+import { downloadApiFile } from '../../../api/excel'
+import { useAuthStore } from '../../../stores/auth'
 
 type DocumentType = 'Transcript' | 'StudentStatusCertificate'
 type DocumentStatus = 'Valid' | 'Invalidated' | 'Superseded'

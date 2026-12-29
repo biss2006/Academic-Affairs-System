@@ -13,9 +13,7 @@ function checkReference(file, specifier, lazy, typeOnly) {
   const source = file.toLowerCase().split('/')
   const [, root, directory, module, layer] = target.toLowerCase().split('/')
   if (root !== 'src') return
-  if (source[0] === 'modules' && directory === 'views') return 'module imports a legacy page'
-  if (directory === 'views' && target.toLowerCase().endsWith('.vue') && source[0] !== 'views'
-      && !(file === 'router/index.ts' && lazy)) return 'shared code cannot depend on legacy pages'
+  if (directory === 'views') return 'legacy page imports are forbidden'
   if (source[0] === 'modules' && ['api', 'types'].includes(source[2])) {
     if (['components', 'composables'].includes(directory) || target.toLowerCase().endsWith('.vue')) {
       return 'module data layer depends on UI or shared composables'
@@ -43,6 +41,7 @@ function isGlobCall(expression) {
 }
 
 export function checkSource(file, source, files = []) {
+  if (file.toLowerCase().startsWith('views/')) return [`${file}: move legacy source into a business module`]
   const errors = []
   function check(specifier, line, lazy = false, typeOnly = false) {
     const reason = checkReference(file, specifier, lazy, typeOnly)

@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import CustomExportDialog from "../components/CustomExportDialog.vue";
+import CustomExportDialog from "../../../components/CustomExportDialog.vue";
 import { useRoute, useRouter } from "vue-router";
-import { getDisplayLocale } from "../i18n";
+import { getDisplayLocale } from "../../../i18n";
 import { useI18n } from "vue-i18n";
 const { t, locale } = useI18n();
 import {
@@ -29,10 +29,10 @@ import {
   Upload,
 } from "@element-plus/icons-vue";
 import { ElMessage, ElMessageBox } from "element-plus";
-import http, { apiErrorMessage } from "../api/http";
-import { downloadApiFile, importExcel } from "../api/excel";
-import { useAuthStore } from "../stores/auth";
-import VacantBedPicker from "../components/VacantBedPicker.vue";
+import http, { apiErrorMessage } from "../../../api/http";
+import { downloadApiFile, importExcel } from "../../../api/excel";
+import { useAuthStore } from "../../../stores/auth";
+import VacantBedPicker from "../../../components/VacantBedPicker.vue";
 
 echarts.use([
   BarChart,

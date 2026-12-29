@@ -2,8 +2,8 @@
 import { computed, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Check, CircleCheck, Plus, Refresh, Stamp } from '@element-plus/icons-vue'
-import http, { apiErrorMessage } from '../api/http'
-import { useAuthStore } from '../stores/auth'
+import http, { apiErrorMessage } from '../../../api/http'
+import { useAuthStore } from '../../../stores/auth'
 
 const auth = useAuthStore()
 const { locale, t } = useI18n()

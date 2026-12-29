@@ -61,7 +61,12 @@ test('only the router entry loads Vue pages, without raw source or URL queries',
 
 test('shared code cannot use legacy pages to bypass the router', () => {
   assert.equal(checkSource('api/load.ts', "import('../views/OldView.vue')").length, 1)
-  assert.deepEqual(checkSource('router/index.ts', "import('../views/OldView.vue')"), [])
+  assert.equal(checkSource('router/index.ts', "import('../views/OldView.vue')").length, 1)
+})
+
+test('unreferenced sources cannot restore the legacy views directory', () => {
+  assert.equal(checkSource('views/OldView.vue', '<template />').length, 1)
+  assert.equal(checkSource('Views/nested/useOld.ts', '').length, 1)
 })
 
 test('dynamic loaders must expose paths to the boundary checker', () => {

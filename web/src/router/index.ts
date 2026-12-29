@@ -49,7 +49,7 @@ const router = createRouter({
     {
       path: '/verify/:verificationCode?',
       name: 'official-document-verification',
-      component: () => import('../views/OfficialDocumentVerifyView.vue'),
+      component: () => import('../modules/official-documents/views/OfficialDocumentVerifyView.vue'),
       meta: { public: true },
     },
     {
@@ -265,48 +265,48 @@ const router = createRouter({
         {
           path: 'dormitory-services',
           name: 'dormitory-services',
-          component: () => import('../views/DormitoryHygieneView.vue'),
+          component: () => import('../modules/dormitory/views/DormitoryHygieneView.vue'),
           meta: { roles: ['Student'], pluginId: 'mingxu.campus-services' },
         },
         {
           path: 'dormitory-overview',
           name: 'dormitory-overview',
-          component: () => import('../views/DormitoryHygieneView.vue'),
+          component: () => import('../modules/dormitory/views/DormitoryHygieneView.vue'),
           props: { section: 'overview' },
           meta: { roles: ['SuperAdmin', 'AcademicAdmin', 'DormitoryAdmin', 'CollegeAdmin', 'Counselor'], pluginId: 'mingxu.campus-services' },
         },
         {
           path: 'dormitory-buildings',
           name: 'dormitory-buildings',
-          component: () => import('../views/DormitoryHygieneView.vue'),
+          component: () => import('../modules/dormitory/views/DormitoryHygieneView.vue'),
           props: { section: 'buildings' },
           meta: { roles: ['SuperAdmin', 'AcademicAdmin', 'DormitoryAdmin', 'CollegeAdmin', 'Counselor'], pluginId: 'mingxu.campus-services' },
         },
         {
           path: 'dormitory-allocation',
           name: 'dormitory-allocation',
-          component: () => import('../views/DormitoryHygieneView.vue'),
+          component: () => import('../modules/dormitory/views/DormitoryHygieneView.vue'),
           props: { section: 'allocation' },
           meta: { roles: ['SuperAdmin', 'AcademicAdmin', 'DormitoryAdmin'], pluginId: 'mingxu.campus-services' },
         },
         {
           path: 'dormitory-applications',
           name: 'dormitory-applications',
-          component: () => import('../views/DormitoryHygieneView.vue'),
+          component: () => import('../modules/dormitory/views/DormitoryHygieneView.vue'),
           props: { section: 'applications' },
           meta: { roles: ['SuperAdmin', 'AcademicAdmin', 'DormitoryAdmin', 'CollegeAdmin', 'Counselor'], pluginId: 'mingxu.campus-services' },
         },
         {
           path: 'dormitory-hygiene-scores',
           name: 'dormitory-hygiene-scores',
-          component: () => import('../views/DormitoryHygieneView.vue'),
+          component: () => import('../modules/dormitory/views/DormitoryHygieneView.vue'),
           props: { section: 'scores' },
           meta: { roles: ['SuperAdmin', 'AcademicAdmin', 'DormitoryAdmin', 'CollegeAdmin', 'Counselor'], pluginId: 'mingxu.campus-services' },
         },
         {
           path: 'dormitory-hygiene',
           name: 'dormitory-hygiene',
-          component: () => import('../views/DormitoryHygieneView.vue'),
+          component: () => import('../modules/dormitory/views/DormitoryHygieneView.vue'),
           meta: { roles: ['SuperAdmin', 'AcademicAdmin', 'DormitoryAdmin', 'CollegeAdmin', 'Counselor', 'Student'], pluginId: 'mingxu.campus-services' },
         },
         {
@@ -321,7 +321,7 @@ const router = createRouter({
         {
           path: 'experiment-grades',
           name: 'experiment-grades',
-          component: () => import('../views/ExperimentGradesView.vue'),
+          component: () => import('../modules/experiments/views/ExperimentGradesView.vue'),
           meta: {
             roles: ['SuperAdmin', 'AcademicAdmin', 'CollegeAdmin', 'Teacher', 'Student'],
             pluginId: 'mingxu.experiments',
@@ -396,7 +396,7 @@ const router = createRouter({
         {
           path: 'physical-fitness',
           name: 'physical-fitness',
-          component: () => import('../views/PhysicalFitnessView.vue'),
+          component: () => import('../modules/physical-fitness/views/PhysicalFitnessView.vue'),
           meta: { roles: ['SuperAdmin', 'AcademicAdmin', 'PhysicalEducationAdmin', 'CollegeAdmin', 'Counselor', 'Student'], pluginId: 'mingxu.physical-fitness' },
         },
         {
@@ -467,7 +467,7 @@ const router = createRouter({
         {
           path: 'official-documents',
           name: 'official-documents',
-          component: () => import('../views/OfficialDocumentsView.vue'),
+          component: () => import('../modules/official-documents/views/OfficialDocumentsView.vue'),
           meta: {
             roles: ['SuperAdmin', 'AcademicAdmin', 'CollegeAdmin', 'Student'],
             pluginId: 'mingxu.student-services',
@@ -503,7 +503,7 @@ const router = createRouter({
         {
           path: 'graduation-clearance',
           name: 'graduation-clearance',
-          component: () => import('../views/GraduationClearanceView.vue'),
+          component: () => import('../modules/graduation/views/GraduationClearanceView.vue'),
           meta: {
             roles: ['SuperAdmin', 'AcademicAdmin', 'CollegeAdmin', 'Counselor', 'Student'],
             pluginId: 'mingxu.graduation',

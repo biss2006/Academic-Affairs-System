@@ -3,8 +3,8 @@ import { ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { CircleCheckFilled, CircleCloseFilled, Search } from '@element-plus/icons-vue'
 import { useRoute, useRouter } from 'vue-router'
-import http, { apiErrorMessage } from '../api/http'
-import { branding } from '../config/branding'
+import http, { apiErrorMessage } from '../../../api/http'
+import { branding } from '../../../config/branding'
 
 const route = useRoute()
 const router = useRouter()
