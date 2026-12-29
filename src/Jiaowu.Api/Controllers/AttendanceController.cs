@@ -1,3 +1,5 @@
+using Jiaowu.Api.Modules.Attendance.Application;
+using static Jiaowu.Api.Modules.Attendance.Domain.AttendanceCheckInRules;
 using Jiaowu.Api.Infrastructure.Notifications;
 using System.ComponentModel.DataAnnotations;
 using System.Security.Claims;
@@ -40,6 +42,7 @@ public sealed class AttendanceController(
         SystemRoles.Counselor + "," +
         SystemRoles.Teacher;
 
+    private AttendanceTaskAccess TaskAccess => new(db, currentUserDataScope);
     private AttendanceListQueries Lists => new(db, currentUserDataScope);
     private AttendanceRecordQueries Records => new(db, currentUserDataScope);
 
@@ -78,7 +81,7 @@ public sealed class AttendanceController(
         var task = await AccessibleTasks().AsNoTracking()
             .FirstOrDefaultAsync(x => x.Id == request.TeachingTaskId, cancellationToken);
         if (task is null) return NotFound();
-        if (!await CanManageTaskAsync(request.TeachingTaskId, cancellationToken))
+        if (!await TaskAccess.CanManageTaskAsync(request.TeachingTaskId, cancellationToken))
             return Forbid();
         if (!IsTaskOperable(task))
             return ConflictProblem(SharedResourceText.Get("Attendance.Task.ArchivedCannotCreate"));
@@ -162,210 +165,9 @@ public sealed class AttendanceController(
     [Authorize(Roles = AttendanceRoles)]
     public async Task<ActionResult> GetSheet(Guid id, CancellationToken cancellationToken)
     {
-        var scope = currentUserDataScope.Current;
-        var counselorOnly = scope.Scope == DataScope.Class &&
-                            scope.IsInRole(SystemRoles.Counselor);
-        var sheet = await db.AttendanceSheets.AsNoTracking()
-            .Where(x => x.Id == id)
-            .Select(x => new
-            {
-                x.Id,
-                x.TeachingTaskId,
-                x.Name,
-                x.AttendanceDate,
-                x.PeriodCount,
-                x.Status,
-                x.CheckInMethod,
-                x.CheckInStartsAt,
-                x.CheckInEndsAt,
-                x.TargetLatitude,
-                x.TargetLongitude,
-                x.LocationRadiusMeters,
-                x.Notes,
-                x.SubmittedAt,
-                TaskStatus = x.TeachingTask!.Status,
-                TaskNumber = x.TeachingTask!.TaskNumber,
-                TaskName = x.TeachingTask.Name,
-                CourseCode = x.TeachingTask.Course!.Code,
-                CourseName = x.TeachingTask.Course.Name,
-                Records = x.Records
-                    .Where(r => !counselorOnly ||
-                        r.Student!.AdministrativeClass!.CounselorUserId == scope.UserId)
-                    .OrderBy(r => r.Student!.StudentNumber)
-                    .Select(r => new
-                    {
-                        r.StudentId,
-                        r.Student!.StudentNumber,
-                        r.Student.Name,
-                        ClassName = r.Student.AdministrativeClass!.Name,
-                        r.Status,
-                        r.Notes,
-                        r.CheckInAt,
-                        r.CheckedInMethod,
-                        r.CheckInAccuracyMeters,
-                        r.CheckInDistanceMeters
-                    })
-            })
-            .FirstOrDefaultAsync(cancellationToken);
-        if (sheet is null) return NotFound();
-        if (!await AccessibleTasks().AsNoTracking()
-                .AnyAsync(x => x.Id == sheet.TeachingTaskId, cancellationToken))
-            return NotFound();
-
-        // Load exemption/deferred in separate query to avoid SQL APPLY (unsupported on SQLite)
-        var exemptStudentIds = await db.CourseExemptions
-            .Where(e => e.TeachingTaskId == sheet.TeachingTaskId && e.Status == ApprovalStatus.Approved)
-            .Select(e => e.StudentId).ToHashSetAsync(cancellationToken);
-        var deferredStudentIds = await db.DeferredExams
-            .Where(e => e.TeachingTaskId == sheet.TeachingTaskId && e.Status == ApprovalStatus.Approved)
-            .Select(e => e.StudentId).ToHashSetAsync(cancellationToken);
-
-        var canManage = await CanManageTaskAsync(
-            sheet.TeachingTaskId,
-            cancellationToken);
-        var canEdit = sheet.Status == AttendanceSheetStatus.Draft &&
-                      sheet.TaskStatus == TeachingTaskStatus.Published && canManage;
-        var now = DateTime.UtcNow;
-        var attempts = await db.AttendanceCheckInAttempts.AsNoTracking()
-            .Where(x => x.AttendanceSheetId == id)
-            .Select(x => new
-            {
-                x.StudentId,
-                x.CreatedAt,
-                x.IsSuccessful,
-                x.FailureCode,
-                x.DeviceIdentifierHash,
-                x.DevicePlatform,
-                x.IpAddress,
-                x.RiskFlags
-            })
-            .ToListAsync(cancellationToken);
-        var attemptsByStudent = attempts
-            .GroupBy(x => x.StudentId)
-            .ToDictionary(x => x.Key, x => x.OrderByDescending(a => a.CreatedAt).ToList());
-        var deviceHashes = attempts
-            .Where(x => x.IsSuccessful && x.DeviceIdentifierHash != null)
-            .Select(x => x.DeviceIdentifierHash!)
-            .Distinct(StringComparer.Ordinal)
-            .ToList();
-        var deviceReuseCounts = new Dictionary<string, int>(StringComparer.Ordinal);
-        if (deviceHashes.Count > 0)
-        {
-            var reuseRows = await db.AttendanceCheckInAttempts.AsNoTracking()
-                .Where(x =>
-                    x.IsSuccessful &&
-                    x.CreatedAt >= now.AddHours(-24) &&
-                    x.DeviceIdentifierHash != null)
-                .WhereIn(deviceHashes, x => x.DeviceIdentifierHash!)
-                .GroupBy(x => x.DeviceIdentifierHash!)
-                .Select(x => new
-                {
-                    DeviceIdentifierHash = x.Key,
-                    StudentCount = x.Select(a => a.StudentId).Distinct().Count()
-                })
-                .ToListAsync(cancellationToken);
-            deviceReuseCounts = reuseRows.ToDictionary(
-                x => x.DeviceIdentifierHash,
-                x => x.StudentCount,
-                StringComparer.Ordinal);
-        }
-
-        var responseRecords = sheet.Records.Select(r =>
-        {
-            var studentAttempts = attemptsByStudent.GetValueOrDefault(r.StudentId) ?? [];
-            var latestSuccess = studentAttempts.FirstOrDefault(x => x.IsSuccessful);
-            var riskFlags = studentAttempts
-                .SelectMany(x => ParseRiskFlags(x.RiskFlags))
-                .ToHashSet(StringComparer.Ordinal);
-            if (studentAttempts.Count(x => !x.IsSuccessful) >= 3)
-                riskFlags.Add("RepeatedFailures");
-            if (studentAttempts.Count(x => x.CreatedAt >= now.AddMinutes(-2)) >= 6)
-                riskFlags.Add("HighFrequency");
-            var sharedDeviceStudentCount = latestSuccess?.DeviceIdentifierHash is { } deviceHash
-                ? deviceReuseCounts.GetValueOrDefault(deviceHash)
-                : 0;
-            if (sharedDeviceStudentCount > 1)
-                riskFlags.Add("SharedDevice");
-            var sameIpStudentCount = latestSuccess?.IpAddress is { } ipAddress
-                ? attempts
-                    .Where(x => x.IsSuccessful && x.IpAddress == ipAddress)
-                    .Select(x => x.StudentId)
-                    .Distinct()
-                    .Count()
-                : 0;
-
-            return new
-            {
-                r.StudentId,
-                r.StudentNumber,
-                r.Name,
-                r.ClassName,
-                r.Status,
-                r.Notes,
-                r.CheckInAt,
-                r.CheckedInMethod,
-                r.CheckInAccuracyMeters,
-                r.CheckInDistanceMeters,
-                IsExempt = exemptStudentIds.Contains(r.StudentId),
-                IsDeferred = deferredStudentIds.Contains(r.StudentId),
-                CheckInAudit = latestSuccess is null
-                    ? null
-                    : new
-                    {
-                        latestSuccess.IpAddress,
-                        latestSuccess.DevicePlatform,
-                        DeviceCode = latestSuccess.DeviceIdentifierHash?[..8],
-                        SharedDeviceStudentCount = sharedDeviceStudentCount,
-                        SameIpStudentCount = sameIpStudentCount
-                    },
-                AttemptCount = studentAttempts.Count,
-                FailedAttemptCount = studentAttempts.Count(x => !x.IsSuccessful),
-                RiskFlags = riskFlags.OrderBy(x => x).ToArray()
-            };
-        }).ToList();
-        return Ok(new
-        {
-            Sheet = new
-            {
-                sheet.Id,
-                sheet.TeachingTaskId,
-                sheet.Name,
-                sheet.AttendanceDate,
-                sheet.PeriodCount,
-                sheet.Status,
-                sheet.CheckInMethod,
-                sheet.CheckInStartsAt,
-                sheet.CheckInEndsAt,
-                sheet.TargetLatitude,
-                sheet.TargetLongitude,
-                sheet.LocationRadiusMeters,
-                IsCheckInOpen = IsCheckInOpen(
-                    sheet.Status,
-                    sheet.CheckInMethod,
-                    sheet.CheckInStartsAt,
-                    sheet.CheckInEndsAt,
-                    now),
-                CheckedInCount = sheet.Records.Count(r => r.CheckInAt != null),
-                sheet.Notes,
-                sheet.SubmittedAt,
-                sheet.TaskNumber,
-                sheet.TaskName,
-                sheet.CourseCode,
-                sheet.CourseName,
-                Records = responseRecords,
-                RiskSummary = new
-                {
-                    RiskStudentCount = responseRecords.Count(x => x.RiskFlags.Length > 0),
-                    SharedDeviceStudentCount = responseRecords.Count(
-                        x => x.RiskFlags.Contains("SharedDevice")),
-                    FrequentAttemptStudentCount = responseRecords.Count(
-                        x => x.RiskFlags.Contains("HighFrequency") ||
-                             x.RiskFlags.Contains("RepeatedFailures"))
-                }
-            },
-            CanEdit = canEdit,
-            CanManagePeriods = canManage
-        });
+        var query = new AttendanceSheetQuery(db, currentUserDataScope, TaskAccess);
+        var result = await query.GetSheet(id, cancellationToken);
+        return result is null ? NotFound() : Ok(result);
     }
 
     [HttpPut("sheets/{id:guid}/records")]
@@ -1012,7 +814,7 @@ public sealed class AttendanceController(
     {
         var sheet = await db.AttendanceSheets.Include(x => x.TeachingTask).FirstOrDefaultAsync(x => x.Id == id, ct);
         if (sheet is null || !await AccessibleTasks().AnyAsync(x => x.Id == sheet.TeachingTaskId, ct)) return NotFound();
-        if (!await CanManageTaskAsync(sheet.TeachingTaskId, ct)) return Forbid();
+        if (!await TaskAccess.CanManageTaskAsync(sheet.TeachingTaskId, ct)) return Forbid();
         sheet.PeriodCount = request.PeriodCount;
         await db.SaveChangesAsync(ct);
         return NoContent();
@@ -1025,7 +827,7 @@ public sealed class AttendanceController(
         var task = await AccessibleTasks().AsNoTracking().Where(x => x.Id == taskId)
             .Select(x => new { x.Id, x.Course!.TotalHours }).FirstOrDefaultAsync(ct);
         if (task is null) return NotFound();
-        if (!await CanManageTaskAsync(taskId, ct)) return Forbid();
+        if (!await TaskAccess.CanManageTaskAsync(taskId, ct)) return Forbid();
         var roster = await TeachingTaskRosterQuery.LoadForTasksAsync(db, [taskId], ct);
         var records = await db.AttendanceRecords.AsNoTracking()
             .Where(x => x.AttendanceSheet!.TeachingTaskId == taskId && x.AttendanceSheet.Status == AttendanceSheetStatus.Submitted)
@@ -1055,7 +857,7 @@ public sealed class AttendanceController(
         var task = await AccessibleTasks().AsNoTracking().Where(x => x.Id == taskId)
             .Select(x => new { x.Id, x.Course!.TotalHours }).FirstOrDefaultAsync(ct);
         if (task is null) return NotFound();
-        if (!await CanManageTaskAsync(taskId, ct)) return Forbid();
+        if (!await TaskAccess.CanManageTaskAsync(taskId, ct)) return Forbid();
         if (!await TeachingTaskRosterQuery.ForTask(db, taskId).AnyAsync(x => x.Id == studentId, ct)) return NotFound();
         var records = await db.AttendanceRecords.AsNoTracking().Where(x => x.StudentId == studentId &&
             x.AttendanceSheet!.TeachingTaskId == taskId && x.AttendanceSheet.Status == AttendanceSheetStatus.Submitted)
@@ -1121,22 +923,6 @@ public sealed class AttendanceController(
 
     private static bool IsTaskOperable(TeachingTask task) =>
         task.Status == TeachingTaskStatus.Published;
-
-    private async Task<bool> CanManageTaskAsync(
-        Guid teachingTaskId,
-        CancellationToken cancellationToken)
-    {
-        var scope = currentUserDataScope.Current;
-        if (scope.IsInRole(SystemRoles.SuperAdmin) ||
-            scope.IsInRole(SystemRoles.AcademicAdmin))
-            return true;
-
-        return await db.TeachingTaskTeachers.AsNoTracking()
-            .AnyAsync(
-                x => x.TeachingTaskId == teachingTaskId &&
-                     x.Teacher!.UserId == scope.UserId,
-            cancellationToken);
-    }
 
     private async Task<Guid?> GetCurrentStudentIdAsync(
         CancellationToken cancellationToken)
@@ -1232,31 +1018,10 @@ public sealed class AttendanceController(
                 SHA256.HashData(Encoding.UTF8.GetBytes(normalized)));
     }
 
-    private static IEnumerable<string> ParseRiskFlags(string? value) =>
-        string.IsNullOrWhiteSpace(value)
-            ? []
-            : value.Split(
-                ',',
-                StringSplitOptions.RemoveEmptyEntries |
-                StringSplitOptions.TrimEntries);
-
     private static string? Limit(string? value, int maximumLength) =>
         value is null || value.Length <= maximumLength
             ? value
             : value[..maximumLength];
-
-    private static bool IsCheckInOpen(
-        AttendanceSheetStatus status,
-        AttendanceCheckInMethod method,
-        DateTime? startsAt,
-        DateTime? endsAt,
-        DateTime now) =>
-        status == AttendanceSheetStatus.Draft &&
-        method != AttendanceCheckInMethod.Manual &&
-        startsAt.HasValue &&
-        endsAt.HasValue &&
-        startsAt.Value <= now &&
-        endsAt.Value >= now;
 
     internal static double CalculateDistanceMeters(
         double latitude1,

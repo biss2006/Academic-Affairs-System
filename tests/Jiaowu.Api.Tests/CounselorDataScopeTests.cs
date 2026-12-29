@@ -66,11 +66,29 @@ public sealed class CounselorDataScopeTests
             fixture.UnmanagedTask.Id, null, null, null, 1, 20, CancellationToken.None);
         Assert.IsType<NotFoundResult>(inaccessible);
 
+        foreach (var student in new[] { fixture.ManagedStudent, fixture.ManagedStudent, fixture.UnmanagedStudent })
+        {
+            fixture.Db.AttendanceCheckInAttempts.Add(new AttendanceCheckInAttempt
+            {
+                AttendanceSheetId = fixture.AttendanceSheet.Id,
+                StudentId = student.Id,
+                IsSuccessful = true,
+                IpAddress = "192.0.2.1",
+                RiskFlags = student.Id == fixture.UnmanagedStudent.Id ? "SharedDevice" : null
+            });
+        }
+        await fixture.Db.SaveChangesAsync();
+
         var sheetResult = Assert.IsType<OkObjectResult>(await controller.GetSheet(
             fixture.AttendanceSheet.Id, CancellationToken.None));
         var json = JsonSerializer.Serialize(sheetResult.Value);
         Assert.Contains(fixture.ManagedStudent.StudentNumber, json);
         Assert.DoesNotContain(fixture.UnmanagedStudent.StudentNumber, json);
+
+        var detail = JsonSerializer.SerializeToElement(sheetResult.Value).GetProperty("Sheet");
+        var visible = Assert.Single(detail.GetProperty("Records").EnumerateArray());
+        Assert.Equal(2, visible.GetProperty("CheckInAudit").GetProperty("SameIpStudentCount").GetInt32());
+        Assert.Equal(0, detail.GetProperty("RiskSummary").GetProperty("RiskStudentCount").GetInt32());
 
         var createResult = await controller.CreateSheet(
             new AttendanceSheetRequest(
