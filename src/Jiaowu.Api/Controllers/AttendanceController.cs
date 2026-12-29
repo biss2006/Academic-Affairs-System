@@ -16,6 +16,7 @@ using Jiaowu.Api.Infrastructure.Localization;
 using Jiaowu.Api.Infrastructure.Teaching;
 using Jiaowu.Api.Modules.Approvals.Application;
 using Jiaowu.Api.Modules.Approvals.Application.Commands;
+using Jiaowu.Api.Modules.Attendance.Application.Queries;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -39,6 +40,9 @@ public sealed class AttendanceController(
         SystemRoles.Counselor + "," +
         SystemRoles.Teacher;
 
+    private AttendanceListQueries Lists => new(db, currentUserDataScope);
+    private AttendanceRecordQueries Records => new(db, currentUserDataScope);
+
     [HttpGet("my-tasks")]
     [Authorize(Roles = AttendanceRoles)]
     public async Task<ActionResult> GetMyTasks(
@@ -47,71 +51,8 @@ public sealed class AttendanceController(
         int page = 1,
         int pageSize = 20,
         CancellationToken cancellationToken = default,
-        string? classKeyword = null)
-    {
-        page = Math.Max(1, page);
-        pageSize = Math.Clamp(pageSize, 10, 50);
-        var scope = currentUserDataScope.Current;
-        var counselorOnly = scope.Scope == DataScope.Class &&
-                            scope.IsInRole(SystemRoles.Counselor);
-        var tasks = AccessibleTasks().AsNoTracking()
-            .Where(x => x.Status == TeachingTaskStatus.Published ||
-                        x.Status == TeachingTaskStatus.Closed);
-        if (academicTermId.HasValue)
-            tasks = tasks.Where(x => x.AcademicTermId == academicTermId);
-        if (!string.IsNullOrWhiteSpace(keyword))
-        {
-            keyword = keyword.Trim();
-            tasks = tasks.Where(x =>
-                x.TaskNumber.Contains(keyword) ||
-                x.Name.Contains(keyword) ||
-                x.Course!.Code.Contains(keyword) ||
-                x.Course.Name.Contains(keyword));
-        }
-        if (!string.IsNullOrWhiteSpace(classKeyword))
-        {
-            classKeyword = classKeyword.Trim();
-            tasks = tasks.Where(x => x.Classes.Any(item =>
-                item.AdministrativeClass!.Code.Contains(classKeyword) ||
-                item.AdministrativeClass.Name.Contains(classKeyword) ||
-                item.AdministrativeClass.Major!.Name.Contains(classKeyword)));
-        }
-        var total = await tasks.CountAsync(cancellationToken);
-        var interruptedPairs = TeachingTaskRosterQuery.InterruptedPairs(db);
-        var result = await tasks
-            .OrderBy(x => x.Course!.Code)
-            .ThenBy(x => x.TaskNumber)
-            .Skip((page - 1) * pageSize)
-            .Take(pageSize)
-            .Select(x => new
-            {
-                x.Id,
-                x.Status,
-                x.TaskNumber,
-                x.Name,
-                x.AcademicTermId,
-                TermName = x.AcademicTerm!.Name,
-                CourseCode = x.Course!.Code,
-                CourseName = x.Course!.Name,
-                StudentCount = db.Students.Count(student =>
-                    (!counselorOnly ||
-                     student.AdministrativeClass!.CounselorUserId == scope.UserId) &&
-                    student.Status == StudentStatus.Active &&
-                    !db.StudentStatusChangeCourseEffects.Any(effect => effect.StudentId == student.Id && effect.TeachingTaskId == x.Id) &&
-                    !interruptedPairs.Any(pair => pair.StudentId == student.Id && pair.TeachingTaskId == x.Id) &&
-                    (x.Classes.Any(assignment =>
-                         assignment.AdministrativeClassId ==
-                         student.AdministrativeClassId) ||
-                    db.CourseEnrollments.Any(enrollment =>
-                        enrollment.StudentId == student.Id &&
-                        enrollment.Status == CourseEnrollmentStatus.Enrolled &&
-                        enrollment.CourseSelectionOffering!.TeachingTaskId == x.Id))),
-                SheetCount = db.AttendanceSheets.Count(sheet =>
-                    sheet.TeachingTaskId == x.Id)
-            })
-            .ToListAsync(cancellationToken);
-        return Ok(new PagedResult<object>(result, total, page, pageSize));
-    }
+        string? classKeyword = null) =>
+        Ok(await Lists.GetMyTasks(academicTermId, keyword, page, pageSize, cancellationToken, classKeyword));
 
     [HttpGet("sheets")]
     [Authorize(Roles = AttendanceRoles)]
@@ -124,68 +65,8 @@ public sealed class AttendanceController(
         int pageSize = 20,
         CancellationToken cancellationToken = default)
     {
-        page = Math.Max(1, page);
-        pageSize = Math.Clamp(pageSize, 10, 50);
-        var scope = currentUserDataScope.Current;
-        var counselorOnly = scope.Scope == DataScope.Class &&
-                            scope.IsInRole(SystemRoles.Counselor);
-        var task = await AccessibleTasks().AsNoTracking()
-            .FirstOrDefaultAsync(x => x.Id == teachingTaskId, cancellationToken);
-        if (task is null) return NotFound();
-
-        var source = db.AttendanceSheets.AsNoTracking()
-            .Where(x => x.TeachingTaskId == teachingTaskId);
-        if (!string.IsNullOrWhiteSpace(keyword))
-        {
-            keyword = keyword.Trim();
-            source = source.Where(x => x.Name.Contains(keyword) || x.Notes!.Contains(keyword));
-        }
-        if (status.HasValue)
-            source = source.Where(x => x.Status == status.Value);
-        if (checkInMethod.HasValue)
-            source = source.Where(x => x.CheckInMethod == checkInMethod.Value);
-
-        var total = await source.CountAsync(cancellationToken);
-        var sheets = await source
-            .OrderByDescending(x => x.AttendanceDate)
-            .ThenByDescending(x => x.Id)
-            .Skip((page - 1) * pageSize)
-            .Take(pageSize)
-            .Select(x => new
-            {
-                x.Id,
-                x.Name,
-                x.AttendanceDate,
-                x.PeriodCount,
-                x.Status,
-                x.CheckInMethod,
-                x.CheckInStartsAt,
-                x.CheckInEndsAt,
-                x.Notes,
-                x.SubmittedAt,
-                CheckedInCount = x.Records.Count(r =>
-                    (!counselorOnly || r.Student!.AdministrativeClass!.CounselorUserId == scope.UserId) &&
-                    r.CheckInAt != null),
-                PresentCount = x.Records.Count(r =>
-                    (!counselorOnly || r.Student!.AdministrativeClass!.CounselorUserId == scope.UserId) &&
-                    r.Status == AttendanceStatus.Present),
-                AbsentCount = x.Records.Count(r =>
-                    (!counselorOnly || r.Student!.AdministrativeClass!.CounselorUserId == scope.UserId) &&
-                    r.Status == AttendanceStatus.Absent),
-                LateCount = x.Records.Count(r =>
-                    (!counselorOnly || r.Student!.AdministrativeClass!.CounselorUserId == scope.UserId) &&
-                    r.Status == AttendanceStatus.Late),
-                LeaveCount = x.Records.Count(r =>
-                    (!counselorOnly || r.Student!.AdministrativeClass!.CounselorUserId == scope.UserId) &&
-                    r.Status == AttendanceStatus.Leave),
-                ExcusedCount = x.Records.Count(r =>
-                    (!counselorOnly || r.Student!.AdministrativeClass!.CounselorUserId == scope.UserId) &&
-                    r.Status == AttendanceStatus.Excused),
-                TotalCount = x.Records.Count(r =>
-                    !counselorOnly || r.Student!.AdministrativeClass!.CounselorUserId == scope.UserId)
-            })
-            .ToListAsync(cancellationToken);
-        return Ok(new PagedResult<object>(sheets, total, page, pageSize));
+        var result = await Lists.GetSheets(teachingTaskId, keyword, status, checkInMethod, page, pageSize, cancellationToken);
+        return result is null ? NotFound() : Ok(result);
     }
 
     [HttpPost("sheets")]
@@ -1016,47 +897,8 @@ public sealed class AttendanceController(
     [Authorize(Roles = SystemRoles.Student)]
     public async Task<ActionResult> GetMyRecords(
         Guid? academicTermId,
-        CancellationToken cancellationToken)
-    {
-        var userId = currentUserDataScope.Current.UserId;
-        var studentId = await db.Students
-            .Where(s => s.UserId == userId)
-            .Select(s => (Guid?)s.Id)
-            .FirstOrDefaultAsync(cancellationToken);
-        if (!studentId.HasValue)
-            return ConflictProblem(SharedResourceText.Get("Attendance.StudentProfile.NotLinked"));
-
-        var source = db.AttendanceRecords.AsNoTracking()
-            .Where(r => r.StudentId == studentId.Value &&
-                        r.AttendanceSheet!.Status == AttendanceSheetStatus.Submitted);
-        if (academicTermId.HasValue)
-            source = source.Where(r =>
-                r.AttendanceSheet!.TeachingTask!.AcademicTermId == academicTermId);
-
-        return Ok(await source
-            .OrderByDescending(r => r.AttendanceSheet!.AttendanceDate)
-            .Select(r => new
-            {
-                r.AttendanceSheetId,
-                r.AttendanceSheet!.TeachingTaskId,
-                SheetName = r.AttendanceSheet!.Name,
-                r.AttendanceSheet.AttendanceDate,
-                TaskNumber = r.AttendanceSheet.TeachingTask!.TaskNumber,
-                CourseCode = r.AttendanceSheet.TeachingTask.Course!.Code,
-                CourseName = r.AttendanceSheet.TeachingTask.Course.Name,
-                TeacherNames = r.AttendanceSheet.TeachingTask.Teachers
-                    .OrderByDescending(t => t.IsPrimary)
-                    .Select(t => t.Teacher!.Name),
-                r.Status,
-                r.Notes,
-                r.AppealStatus,
-                r.AppealReason,
-                r.AppealSubmittedAt,
-                r.AppealReviewComment,
-                r.AppealReviewedAt
-            })
-            .ToListAsync(cancellationToken));
-    }
+        CancellationToken cancellationToken) =>
+        RecordResponse(await Records.GetMyRecords(academicTermId, cancellationToken));
 
     [HttpPost("records/appeal")]
     [Authorize(Roles = SystemRoles.Student)]
@@ -1128,55 +970,15 @@ public sealed class AttendanceController(
         Guid? academicTermId,
         Guid? classId,
         bool? withAppeal,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken) =>
+        RecordResponse(await Records.GetCounselorRecords(academicTermId, classId, withAppeal, cancellationToken));
+
+    private ActionResult RecordResponse(AttendanceRecordResult result) => result switch
     {
-        var userId = currentUserDataScope.Current.UserId;
-        var classIds = await db.AdministrativeClasses
-            .Where(c => c.CounselorUserId == userId)
-            .Select(c => c.Id)
-            .ToListAsync(cancellationToken);
-        if (classIds.Count == 0)
-            return ConflictProblem(SharedResourceText.Get("Attendance.Counselor.NoClassesLinked"));
-
-        if (classId.HasValue && !classIds.Contains(classId.Value))
-            return ConflictProblem(SharedResourceText.Get("Attendance.Counselor.NotAssignedToClass"));
-
-        var targetClassIds = classId.HasValue
-            ? [classId.Value]
-            : classIds;
-
-        var source = db.AttendanceRecords.AsNoTracking()
-            .Where(r =>
-                r.AttendanceSheet!.Status == AttendanceSheetStatus.Submitted)
-            .WhereIn(targetClassIds, r => r.Student!.AdministrativeClassId);
-        if (academicTermId.HasValue)
-            source = source.Where(r =>
-                r.AttendanceSheet!.TeachingTask!.AcademicTermId == academicTermId);
-        if (withAppeal == true)
-            source = source.Where(r => r.AppealStatus == AttendanceAppealStatus.Pending);
-
-        return Ok(await source
-            .OrderByDescending(r => r.AttendanceSheet!.AttendanceDate)
-            .Select(r => new
-            {
-                r.AttendanceSheetId,
-                SheetName = r.AttendanceSheet!.Name,
-                r.AttendanceSheet.AttendanceDate,
-                TaskNumber = r.AttendanceSheet.TeachingTask!.TaskNumber,
-                CourseCode = r.AttendanceSheet.TeachingTask.Course!.Code,
-                CourseName = r.AttendanceSheet.TeachingTask.Course.Name,
-                StudentNumber = r.Student!.StudentNumber,
-                StudentName = r.Student.Name,
-                ClassName = r.Student.AdministrativeClass!.Name,
-                r.Status,
-                r.Notes,
-                r.AppealStatus,
-                r.AppealReason,
-                r.AppealSubmittedAt,
-                r.AppealReviewComment
-            })
-            .ToListAsync(cancellationToken));
-    }
+        AttendanceRecordResult.Records records => Ok(records.Items),
+        AttendanceRecordResult.Conflict conflict => ConflictProblem(SharedResourceText.Get(conflict.ResourceKey)),
+        _ => throw new InvalidOperationException()
+    };
 
     [HttpPost("appeals/{attendanceSheetId:guid}/{studentId:guid}/review")]
     [Authorize(Roles = AttendanceRoles)]
