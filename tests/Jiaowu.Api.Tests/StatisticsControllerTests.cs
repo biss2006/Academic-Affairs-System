@@ -15,6 +15,47 @@ namespace Jiaowu.Api.Tests;
 public sealed class StatisticsControllerTests
 {
     [Fact]
+    public async Task Foreign_college_is_rejected_before_cache_or_export()
+    {
+        await using var db = new AppDbContext(new DbContextOptionsBuilder<AppDbContext>()
+            .UseSqlite("Data Source=:memory:").Options);
+        var cache = new RecordingCache();
+        var controller = new StatisticsController(db, new CollegeDataScope(Guid.NewGuid()), cache);
+        var other = Guid.NewGuid();
+
+        Assert.IsType<ForbidResult>((await controller.GetStudentSummary(other, null, null, null, null, default)).Result);
+        Assert.IsType<ForbidResult>(await controller.ExportStudents(other, null, null, null, null, default));
+        Assert.IsType<ForbidResult>((await controller.GetCourseSummary(other, null, null, default)).Result);
+        Assert.IsType<ForbidResult>(await controller.ExportCourses(other, null, null, default));
+        Assert.IsType<ForbidResult>((await controller.GetGradeSummary(null, other, null, null, null, default)).Result);
+        Assert.IsType<ForbidResult>(await controller.ExportGrades(null, other, null, null, null, default));
+        Assert.IsType<ForbidResult>((await controller.GetPassRateSummary(null, other, null, default)).Result);
+        Assert.IsType<ForbidResult>(await controller.ExportPassRates(null, other, null, default));
+        Assert.IsType<ForbidResult>((await controller.GetTeacherWorkloadSummary(null, other, default)).Result);
+        Assert.IsType<ForbidResult>(await controller.ExportTeacherWorkload(null, other, default));
+        Assert.Equal(0, cache.SourceCalls);
+    }
+
+    [Fact]
+    public async Task Empty_classroom_report_preserves_all_five_sheets()
+    {
+        await using var connection = new SqliteConnection("Data Source=:memory:");
+        await connection.OpenAsync();
+        await using var db = new AppDbContext(new DbContextOptionsBuilder<AppDbContext>().UseSqlite(connection).Options);
+        await db.Database.EnsureCreatedAsync();
+        var cache = new RecordingCache();
+        var controller = new StatisticsController(db, new CollegeDataScope(Guid.NewGuid()), cache);
+        var summary = await controller.GetClassroomUtilizationSummary(null, null, null, default);
+        var json = Assert.IsType<JsonElement>(summary.Value);
+        Assert.Equal(0, json.GetProperty("totals").GetProperty("totalClassrooms").GetInt32());
+        var file = Assert.IsType<FileContentResult>(await controller.ExportClassroomUtilization(null, null, null, default));
+        using var stream = new MemoryStream(file.FileContents);
+        using var workbook = new XLWorkbook(stream);
+        Assert.Equal(5, workbook.Worksheets.Count);
+        Assert.Equal(1, cache.SourceCalls);
+    }
+
+    [Fact]
     public async Task Course_summary_cache_is_scope_isolated_and_export_is_fresh()
     {
         await using var connection = new SqliteConnection("Data Source=:memory:");
