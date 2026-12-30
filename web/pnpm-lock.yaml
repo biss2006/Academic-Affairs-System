@@ -187,7 +187,7 @@ overrides:
   glob: 14.0.7
   xcode>uuid: 11.1.1
   readdir-glob>minimatch: 11.0.13
-  '@capacitor/cli>tar': 8.1.6
+  '@capacitor/cli>tar': 8.1.9
 
 importers:
 
@@ -3325,8 +3325,8 @@ packages:
   tar-stream@3.3.0:
     resolution: {integrity: sha512-rQZZfW2Q4YDCFJyP8KFDG+gfMzcOHaMYq0gb9jzH2gsK0P5qXVpu+UoKE1qaZcs3/R6QVkJr2228nlZoM1V5PA==}
 
-  tar@8.1.6:
-    resolution: {integrity: sha512-OVLuLW96E2xmF6Ch6ej2wp8l0weK3i/fqilEyzsk59B3lCIOEXo4UvM4nTJ/Im2n9f+7MnJTzDY3BItdNkt/+Q==}
+  tar@8.1.9:
+    resolution: {integrity: sha512-Plyss5boVYRxjz6MJKWsEvXdCsIHqIheY/E/ZqbNIbsPhh0IBIvfumnSHzjeZT3tNV3k5+37+YR5sGoFi9ZIBg==}
     engines: {node: '>=22'}
 
   teex@1.0.1:
@@ -4511,7 +4511,7 @@ snapshots:
       prompts: 2.4.2
       rimraf: 6.1.5
       semver: 7.8.6
-      tar: 8.1.6
+      tar: 8.1.9
       tslib: 2.9.1
       xcode: 4.0.0
       xml2js: 0.6.2
@@ -7745,7 +7745,7 @@ snapshots:
       - bare-buffer
       - react-native-b4a
 
-  tar@8.1.6: {}
+  tar@8.1.9: {}
 
   teex@1.0.1:
     dependencies:
