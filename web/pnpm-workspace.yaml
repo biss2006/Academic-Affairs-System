@@ -1,7 +1,9 @@
 allowBuilds:
   core-js: true
+catalog:
+  typescript: npm:typescript-native-bridge@6.0.3-tsgo.7.1.2.bridge.3
 overrides:
-  typescript: $typescript
+  typescript: 'catalog:'
   lodash-es: 4.18.1
   glob: 14.0.7
   'xcode>uuid': 11.1.1

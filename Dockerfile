@@ -3,7 +3,7 @@
 FROM --platform=$BUILDPLATFORM node:26.14.0-alpine AS frontend
 WORKDIR /source
 COPY web/package.json web/pnpm-lock.yaml web/pnpm-workspace.yaml ./web/
-RUN npm install --global pnpm@12.29.0 && pnpm --prefix web install --frozen-lockfile
+RUN npm install --global pnpm@12.31.0 && pnpm --prefix web install --frozen-lockfile
 COPY versions.props ./
 COPY src/Jiaowu.Api/appsettings.json ./src/Jiaowu.Api/appsettings.json
 COPY web/ ./web/

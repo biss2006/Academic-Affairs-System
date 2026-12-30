@@ -111,9 +111,15 @@ export default defineConfig(({ mode }) => {
     build: {
       outDir: isCapacitor ? 'dist' : '../src/Jiaowu.Api/wwwroot',
       emptyOutDir: true,
-      // CKEditor is already isolated behind the compose-tab async component.
-      // Keep the warning useful for unexpected chunks without over-splitting
-      // the editor into many additional requests.
+      rolldownOptions: {
+        output: {
+          codeSplitting: {
+            groups: [
+              { name: 'ckeditor-engine', test: /[/\\]ckeditor5-engine[/\\]/ },
+            ],
+          },
+        },
+      },
       chunkSizeWarningLimit: 1_100,
     },
     server: {

@@ -1,7 +1,7 @@
 import { App } from '@capacitor/app'
 import { Capacitor } from '@capacitor/core'
 import { CapacitorUpdater, type BundleInfo } from '@capgo/capacitor-updater'
-import { ElNotification } from 'element-plus'
+import { ElMessageBox, ElNotification } from 'element-plus'
 import { translate } from '../i18n'
 import http from '../api/http'
 
@@ -115,16 +115,14 @@ async function applyDownloadedUpdate(bundle: BundleInfo) {
     await ElNotification.closeAll()
     // `set` replaces the WebView bundle and immediately reloads, so ask for a
     // deliberate confirmation instead of interrupting unsaved form input.
-    await import('element-plus').then(({ ElMessageBox }) =>
-      ElMessageBox.confirm(
-        translate('updates.applyMessage'),
-        translate('updates.applyTitle'),
-        {
-          confirmButtonText: translate('updates.applyNow'),
-          cancelButtonText: translate('updates.later'),
-          type: 'info',
-        },
-      ),
+    await ElMessageBox.confirm(
+      translate('updates.applyMessage'),
+      translate('updates.applyTitle'),
+      {
+        confirmButtonText: translate('updates.applyNow'),
+        cancelButtonText: translate('updates.later'),
+        type: 'info',
+      },
     )
     await CapacitorUpdater.set({ id: bundle.id })
   } catch {
