@@ -1,3 +1,7 @@
+using System.Text.Json;
+using Jiaowu.Api.Controllers;
+using Jiaowu.Api.Modules.Evaluations.Contracts;
+using Microsoft.AspNetCore.Mvc;
 using Jiaowu.Api.Domain.Academic;
 using Jiaowu.Api.Domain.Identity;
 using Jiaowu.Api.Infrastructure.Auth;
@@ -63,6 +67,61 @@ public sealed class AcademicDataScopeQueriesTests
         Assert.Contains("SELECT", AcademicDataScopeQueries.ForGradesAndAttendance(db, scope).ToQueryString());
         Assert.Contains("SELECT", AcademicDataScopeQueries.ForExperiments(db, scope).ToQueryString());
         Assert.Contains("SELECT", AcademicDataScopeQueries.ForPersonnelStudents(db.Students, db, scope).ToQueryString());
+    }
+
+    private sealed class Actor(Guid userId, Guid? college, DataScope scope, string role) : ICurrentUserDataScope
+    {
+        public CurrentUserScope Current { get; } = new(userId, null, college, scope, new HashSet<string> { role });
+    }
+
+    [Fact]
+    public async Task Evaluations_RespectEnrollmentCollegeAndTeachingAssignments()
+    {
+        await using var connection = new SqliteConnection("Data Source=:memory:");
+        await connection.OpenAsync();
+        await using var db = new AppDbContext(new DbContextOptionsBuilder<AppDbContext>().UseSqlite(connection).Options);
+        await db.Database.EnsureCreatedAsync();
+        var (userId, collegeId) = await SeedAsync(db);
+        var tasks = await db.TeachingTasks.ToDictionaryAsync(t => t.TaskNumber, t => t.Id);
+        var term = await db.AcademicTerms.SingleAsync();
+        EvaluationsController For(string role, DataScope scope, Guid? college = null) =>
+            new(db, new Actor(userId, college, scope, role));
+        var admin = For(SystemRoles.AcademicAdmin, DataScope.All);
+        var student = For(SystemRoles.Student, DataScope.Self);
+        var instructor = For(SystemRoles.Teacher, DataScope.Self);
+        Assert.IsType<CreatedResult>(await admin.CreateSetup(new(term.Id, "Survey", null, null,
+            [new("A", 50), new("B", 50)]), default));
+        var setup = await db.EvaluationSetups.Include(x => x.Dimensions).SingleAsync();
+        Assert.IsType<NoContentResult>(await admin.OpenSetup(setup.Id, default));
+        var scores = setup.Dimensions.Select(d => new EvaluationScoreRequest(d.Id, 45)).ToArray();
+        var request = new SubmitEvaluationRequest(setup.Id, scores);
+        db.ChangeTracker.Clear();
+        Assert.IsType<NotFoundResult>(await student.GetEvaluationForm(tasks["A"], default));
+        Assert.IsType<NotFoundResult>(await student.SubmitEvaluation(tasks["A"], request, default));
+        Assert.IsType<OkObjectResult>(await student.GetEvaluationForm(tasks["B"], default));
+        Assert.IsType<OkObjectResult>(await student.SubmitEvaluation(tasks["B"], request, default));
+        Assert.IsType<ConflictObjectResult>(await student.SubmitEvaluation(tasks["B"], request, default));
+        async Task<int> Count(EvaluationsController controller)
+        {
+            var result = Assert.IsType<OkObjectResult>(await controller.GetSetupResults(setup.Id, default));
+            return JsonSerializer.SerializeToElement(result.Value).GetProperty("TotalRecords").GetInt32();
+        }
+
+        Assert.Equal(0, await Count(For(SystemRoles.CollegeAdmin, DataScope.College, collegeId)));
+        Assert.Equal(1, await Count(admin));
+        Assert.Equal(0, await Count(instructor));
+        Assert.IsType<NoContentResult>(await admin.CloseSetup(setup.Id, default));
+        Assert.Equal(1, await Count(instructor));
+        var closure = Assert.IsType<OkObjectResult>(await instructor.GetClosureTasks(term.Id, default));
+        var ownTask = Assert.Single(JsonSerializer.SerializeToElement(closure.Value).EnumerateArray());
+        Assert.Equal(tasks["B"], ownTask.GetProperty("Id").GetGuid());
+        Assert.True(ownTask.GetProperty("IsMyTeaching").GetBoolean());
+        Assert.IsType<NotFoundResult>(await instructor.CreateImprovementPlan(new(tasks["A"], "Problem", "Action", null), default));
+        Assert.IsType<CreatedResult>(await instructor.CreateImprovementPlan(new(tasks["B"], "Problem", "Action", null), default));
+        var plan = await db.TeachingImprovementPlans.SingleAsync();
+        Assert.IsType<NoContentResult>(await instructor.CompleteImprovementPlan(plan.Id, default));
+        Assert.IsType<NoContentResult>(await admin.ReviewImprovementPlan(plan.Id, new(true, "OK"), default));
+        Assert.Equal(ImprovementPlanStatus.Reviewed, plan.Status);
     }
 
     private static string[] Codes(string value) =>

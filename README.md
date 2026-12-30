@@ -141,6 +141,10 @@ Web 与 Capacitor 构建都会运行 `pnpm --dir web modules:check`。业务模�
 
 检查范围包括 `web/src` 中 JS、TS 和 Vue 脚本的静态路径引用、字面量动态导入及 Vue 单文件组件的外部 `src`。运行时拼接路径、自动导入和 CSS 内的引用不在检查范围内。规则回归可在仓库根目录运行 `node --test web/scripts/check-modules.test.mjs`。
 
+### 教学评价模块
+
+`src/Jiaowu.Api/Modules/Evaluations/` 按方案管理、学生评教、结果统计和教学改进组织读写逻辑。控制器保留路由、角色、审批窗口和响应转换。学生查看表单和提交时均核对有效选课，提交的方案须与教学班同学期，每个维度只能评分一次。学院统计限定在授权学院，普通教师只查看本人授课且已关闭的方案结果。教师创建改进计划时须核对授课关系。
+
 ### 后端模块化试点
 
 主 API 仍作为一个进程部署，共用现有 `AppDbContext`、认证和数据范围服务。首批代码位于 `src/Jiaowu.Api/Modules/Grades/`。
