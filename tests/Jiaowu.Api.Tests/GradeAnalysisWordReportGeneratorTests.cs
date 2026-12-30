@@ -1,5 +1,5 @@
 using DocumentFormat.OpenXml.Packaging;
-using Jiaowu.Api.Controllers;
+using Jiaowu.Api.Modules.Grades.Contracts;
 using Jiaowu.Api.Infrastructure.Grades;
 using Jiaowu.Api.Infrastructure.Pdf;
 using SkiaSharp;
@@ -21,7 +21,7 @@ public sealed class GradeAnalysisWordReportGeneratorTests
     public void Generate_CreatesReadableDocxWithAnalysisSectionsAndCharts()
     {
         var now = new DateTime(2026, 8, 9, 10, 30, 0, DateTimeKind.Local);
-        var summary = new GradeAnalyticsController.TeachingClassMetrics(
+        var summary = new TeachingClassMetrics(
             10, 9, 2, 98m, 78.5m, 80m, 52m, 12.34m, 90m, 20m, now,
             [
                 new("0–59", 0, 60, 1),
@@ -30,7 +30,7 @@ public sealed class GradeAnalysisWordReportGeneratorTests
                 new("80–89", 80, 90, 3),
                 new("90–100", 90, null, 2)
             ]);
-        var report = new GradeAnalyticsController.TeachingClassAnalysisReport(
+        var report = new TeachingClassAnalysisReport(
             false, Guid.NewGuid(), Guid.NewGuid(), "TASK-01", "计算机一班",
             "CS101", "程序设计", "2026-2027 学年第一学期", summary,
             [new(Guid.NewGuid(), Guid.NewGuid(), "TASK-01", "计算机一班", "张老师", "计科一班", 10, 98m, 78.5m, 80m, 52m, 12.34m, 90m, 20m, true)],
@@ -62,10 +62,10 @@ public sealed class GradeAnalysisWordReportGeneratorTests
     public void Generate_CourseOverallReport_CreatesReadableDocx()
     {
         var now = new DateTime(2026, 8, 21, 10, 30, 0, DateTimeKind.Local);
-        var summary = new GradeAnalyticsController.CourseOverview(
+        var summary = new CourseOverview(
             Guid.NewGuid(), "CS101", "程序设计", Guid.NewGuid(), "计算机学院", 2, 3,
             30, 26, 8, 99m, 78.5m, 52m, 86.67m, 26.67m, now);
-        var report = new GradeAnalyticsController.CourseOverallAnalysisReport(
+        var report = new CourseOverallAnalysisReport(
             summary,
             [new("0–59", 0, 60, 4), new("60–69", 60, 70, 6),
              new("70–79", 70, 80, 8), new("80–89", 80, 90, 7), new("90–100", 90, null, 5)],

@@ -2,7 +2,7 @@ using Jiaowu.Api.Infrastructure.Localization;
 using DocumentFormat.OpenXml;
 using DocumentFormat.OpenXml.Packaging;
 using DocumentFormat.OpenXml.Wordprocessing;
-using Jiaowu.Api.Controllers;
+using Jiaowu.Api.Modules.Grades.Contracts;
 using Jiaowu.Api.Infrastructure.Pdf;
 using SkiaSharp;
 using A = DocumentFormat.OpenXml.Drawing;
@@ -22,7 +22,7 @@ public static class GradeAnalysisWordReportGenerator
     private const int ContentWidth = 9360;
 
     public static byte[] Generate(
-        GradeAnalyticsController.TeachingClassAnalysisReport report,
+        TeachingClassAnalysisReport report,
         DateTime generatedAt,
         string productName,
         string? chineseFontPath = null)
@@ -50,7 +50,7 @@ public static class GradeAnalysisWordReportGenerator
     }
 
     public static byte[] Generate(
-        GradeAnalyticsController.CourseOverallAnalysisReport report,
+        CourseOverallAnalysisReport report,
         DateTime generatedAt,
         string productName,
         string? chineseFontPath = null)
@@ -79,7 +79,7 @@ public static class GradeAnalysisWordReportGenerator
 
     private static void BuildBody(
         MainDocumentPart mainPart,
-        GradeAnalyticsController.TeachingClassAnalysisReport report,
+        TeachingClassAnalysisReport report,
         DateTime generatedAt,
         HeaderFooterIds headerFooterIds,
         string? chineseFontPath)
@@ -187,7 +187,7 @@ public static class GradeAnalysisWordReportGenerator
 
     private static void BuildCourseOverallBody(
         MainDocumentPart mainPart,
-        GradeAnalyticsController.CourseOverallAnalysisReport report,
+        CourseOverallAnalysisReport report,
         DateTime generatedAt,
         HeaderFooterIds headerFooterIds,
         string? chineseFontPath)
@@ -279,7 +279,7 @@ public static class GradeAnalysisWordReportGenerator
             new PageMargin { Top = 1440, Right = 1440, Bottom = 1440, Left = 1440, Header = 708, Footer = 708 }));
     }
 
-    private static string BuildExecutiveSummary(GradeAnalyticsController.TeachingClassAnalysisReport report)
+    private static string BuildExecutiveSummary(TeachingClassAnalysisReport report)
     {
         var summary = report.Summary!;
         var band = summary.ScoreBands.OrderByDescending(x => x.StudentCount).FirstOrDefault();
@@ -295,7 +295,7 @@ public static class GradeAnalysisWordReportGenerator
         return string.Concat(parts);
     }
 
-    private static string BuildCourseExecutiveSummary(GradeAnalyticsController.CourseOverallAnalysisReport report)
+    private static string BuildCourseExecutiveSummary(CourseOverallAnalysisReport report)
     {
         var summary = report.Summary;
         var mainBand = report.Distribution.OrderByDescending(x => x.StudentCount).FirstOrDefault();
@@ -321,7 +321,7 @@ public static class GradeAnalysisWordReportGenerator
         return DataTable([SharedResourceText.Get("GradeReports.Column.Item"), SharedResourceText.Get("GradeReports.Column.Details")], rows, [1800, 7560], false);
     }
 
-    private static W.Table MetricsTable(GradeAnalyticsController.TeachingClassMetrics value)
+    private static W.Table MetricsTable(TeachingClassMetrics value)
     {
         return DataTable(
             [SharedResourceText.Get("GradeReports.Column.Metric"), SharedResourceText.Get("GradeReports.Column.Result"), SharedResourceText.Get("GradeReports.Column.Metric"), SharedResourceText.Get("GradeReports.Column.Result")],
@@ -525,7 +525,7 @@ public static class GradeAnalysisWordReportGenerator
     }
 
     private static byte[] DrawScoreBands(
-        IReadOnlyList<GradeAnalyticsController.ScoreBand> rows,
+        IReadOnlyList<ScoreBand> rows,
         string? chineseFontPath)
     {
         return DrawChart(1200, 540, (canvas, typeface) =>
@@ -547,7 +547,7 @@ public static class GradeAnalysisWordReportGenerator
     }
 
     private static byte[] DrawPeerAverages(
-        IReadOnlyList<GradeAnalyticsController.TeachingClassComparison> rows,
+        IReadOnlyList<TeachingClassComparison> rows,
         string? chineseFontPath)
     {
         var visible = rows.Take(8).ToArray();
@@ -574,7 +574,7 @@ public static class GradeAnalysisWordReportGenerator
     }
 
     private static byte[] DrawHistory(
-        IReadOnlyList<GradeAnalyticsController.HistoricalComparison> rows,
+        IReadOnlyList<HistoricalComparison> rows,
         string? chineseFontPath)
     {
         return DrawChart(1200, 570, (canvas, typeface) =>

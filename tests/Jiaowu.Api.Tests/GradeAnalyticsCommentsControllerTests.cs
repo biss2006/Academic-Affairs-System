@@ -1,3 +1,4 @@
+using Jiaowu.Api.Modules.Grades.Contracts;
 using Jiaowu.Api.Controllers;
 using Jiaowu.Api.Domain.Academic;
 using Jiaowu.Api.Domain.Identity;
@@ -54,6 +55,15 @@ public sealed class GradeAnalyticsCommentsControllerTests
         db.AddRange(college, term, course, task, sheet, statistic);
         await db.SaveChangesAsync();
         Assert.True(await db.TeachingTaskGradeStatistics.AnyAsync(x => x.CourseId == course.Id));
+
+        var outsider = CreateController(db, otherUser.Id, SystemRoles.Teacher);
+        Assert.IsType<NotFoundResult>(await outsider.GetTeachingClassAnalysis(sheet.Id, default));
+        Assert.IsType<NotFoundResult>(await outsider.ExportTeachingClassAnalysisReport(sheet.Id, default));
+        Assert.IsType<NotFoundResult>(await outsider.RefreshTeachingClassAnalysis(sheet.Id, default));
+        Assert.IsType<NotFoundResult>(await outsider.CreateComment(course.Id,
+            new CreateGradeAnalyticsCommentRequest("不可见课程", false), default));
+        Assert.False(await db.CourseGradeStatisticsRefreshJobs.AnyAsync());
+        Assert.False(await db.BackgroundJobOutboxMessages.AnyAsync());
 
         var authorController = CreateController(db, author.Id, SystemRoles.AcademicAdmin);
         var create = await authorController.CreateComment(
