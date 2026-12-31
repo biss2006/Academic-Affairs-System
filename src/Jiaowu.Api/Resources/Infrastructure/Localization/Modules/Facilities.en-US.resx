@@ -9,6 +9,11 @@
   <data name="ClassroomRepairs.Messages.EquipmentOutsideClassroom" xml:space="preserve"><value>The selected equipment does not belong to this classroom.</value></data>
   <data name="ClassroomRepairs.Messages.InvalidAssignee" xml:space="preserve"><value>Select an active maintenance staff member.</value></data>
   <data name="ClassroomRepairs.Messages.OrderCompleted" xml:space="preserve"><value>The work order is complete.</value></data>
+  <data name="ClassroomReservations.Applicant.Unidentified" xml:space="preserve"><value>The signed-in account could not be identified.</value></data>
+  <data name="ClassroomReservations.Applicant.Unavailable" xml:space="preserve"><value>This account does not exist or is disabled.</value></data>
+  <data name="ClassroomReservations.Applicant.CollegeRequired" xml:space="preserve"><value>Ask your account administrator to assign a college to your account.</value></data>
+  <data name="ClassroomReservations.Applicant.CollegeMismatch" xml:space="preserve"><value>The colleges on your account and personnel record do not match. Contact an administrator before applying.</value></data>
+  <data name="ClassroomReservations.Applicant.CollegeUnavailable" xml:space="preserve"><value>The college assigned to this account does not exist or is disabled.</value></data>
   <data name="ClassroomReservations.Application.CannotCancelCurrentState" xml:space="preserve"><value>The reservation cannot be cancelled in its current state.</value></data>
   <data name="ClassroomReservations.Application.CapacityExceeded" xml:space="preserve"><value>The requested attendance exceeds the room capacity of {0}.</value></data>
   <data name="ClassroomReservations.Application.ExpiredCannotCancel" xml:space="preserve"><value>Expired reservations cannot be cancelled.</value></data>

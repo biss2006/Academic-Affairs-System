@@ -9,6 +9,11 @@
   <data name="ClassroomRepairs.Messages.EquipmentOutsideClassroom" xml:space="preserve"><value>所选设备不属于该教室。</value></data>
   <data name="ClassroomRepairs.Messages.InvalidAssignee" xml:space="preserve"><value>所选人员不是启用的维修员。</value></data>
   <data name="ClassroomRepairs.Messages.OrderCompleted" xml:space="preserve"><value>工单已完成。</value></data>
+  <data name="ClassroomReservations.Applicant.Unidentified" xml:space="preserve"><value>无法识别当前登录账号。</value></data>
+  <data name="ClassroomReservations.Applicant.Unavailable" xml:space="preserve"><value>当前账号不存在或已停用。</value></data>
+  <data name="ClassroomReservations.Applicant.CollegeRequired" xml:space="preserve"><value>当前账号未配置所在学院，请联系账号管理员补充学院信息。</value></data>
+  <data name="ClassroomReservations.Applicant.CollegeMismatch" xml:space="preserve"><value>账号与人员档案的学院信息不一致，请联系管理员修正后再申请。</value></data>
+  <data name="ClassroomReservations.Applicant.CollegeUnavailable" xml:space="preserve"><value>当前账号所属学院不存在或已停用。</value></data>
   <data name="ClassroomReservations.Application.CannotCancelCurrentState" xml:space="preserve"><value>当前状态不能取消。</value></data>
   <data name="ClassroomReservations.Application.CapacityExceeded" xml:space="preserve"><value>申请人数超过教室容量（{0} 人）。</value></data>
   <data name="ClassroomReservations.Application.ExpiredCannotCancel" xml:space="preserve"><value>已过期的预约不能取消。</value></data>

@@ -1,3 +1,6 @@
+using Jiaowu.Api.Modules.Scheduling.Application;
+using Jiaowu.Api.Modules.Scheduling.Application.Queries;
+using Jiaowu.Api.Modules.Scheduling.Contracts;
 using Jiaowu.Api.Infrastructure.Notifications;
 using System.ComponentModel.DataAnnotations;
 using System.Data;
@@ -25,96 +28,14 @@ public sealed class ClassroomReservationsController(
     ClassroomReservationAvailabilityService availabilityService,
     IStringLocalizer<SharedResource>? localizer = null) : ControllerBase
 {
+    private readonly ReservationRules rules = new(db, scope);
+    private readonly ReservationQueries queries = new(db, scope, availabilityService);
+
     [HttpGet("options")]
     public async Task<ActionResult> GetOptions(
         Guid? academicTermId,
-        CancellationToken cancellationToken)
-    {
-        var applicant = await ResolveApplicantAsync(cancellationToken);
-        var terms = await db.AcademicTerms.AsNoTracking()
-            .Where(term => term.IsEnabled && !term.IsArchived)
-            .OrderByDescending(term => term.IsCurrent)
-            .ThenByDescending(term => term.StartDate)
-            .Select(term => new
-            {
-                term.Id,
-                term.Name,
-                term.StartDate,
-                term.EndDate,
-                term.IsCurrent,
-                HasPublishedTimetable = db.SchedulePlans.Any(plan =>
-                    plan.AcademicTermId == term.Id &&
-                    plan.Status == SchedulePlanStatus.Published)
-            })
-            .ToListAsync(cancellationToken);
-        var selectedTermId = academicTermId
-            ?? terms.FirstOrDefault(term =>
-                term.IsCurrent && term.HasPublishedTimetable)?.Id
-            ?? terms.FirstOrDefault(term => term.HasPublishedTimetable)?.Id
-            ?? terms.FirstOrDefault()?.Id;
-        var campuses = await db.Campuses.AsNoTracking()
-            .Where(campus => campus.IsEnabled)
-            .OrderBy(campus => campus.SortOrder)
-            .ThenBy(campus => campus.Code)
-            .Select(campus => new { campus.Id, campus.Code, campus.Name })
-            .ToListAsync(cancellationToken);
-        var buildings = await db.Buildings.AsNoTracking()
-            .Where(building =>
-                building.IsEnabled &&
-                building.Campus!.IsEnabled)
-            .OrderBy(building => building.Campus!.SortOrder)
-            .ThenBy(building => building.SortOrder)
-            .ThenBy(building => building.Code)
-            .Select(building => new
-            {
-                building.Id,
-                building.Code,
-                building.Name,
-                building.CampusId
-            })
-            .ToListAsync(cancellationToken);
-        var classrooms = await db.Classrooms.AsNoTracking()
-            .Where(classroom =>
-                classroom.IsEnabled &&
-                classroom.Building!.IsEnabled &&
-                classroom.Building.Campus!.IsEnabled)
-            .OrderBy(classroom => classroom.Building!.Campus!.SortOrder)
-            .ThenBy(classroom => classroom.Building!.SortOrder)
-            .ThenBy(classroom => classroom.Code)
-            .Select(classroom => new
-            {
-                classroom.Id,
-                classroom.Code,
-                classroom.Name,
-                classroom.BuildingId,
-                classroom.Capacity,
-                classroom.RoomType
-            })
-            .ToListAsync(cancellationToken);
-        var timeSlots = await LoadTimeSlotsAsync(
-            selectedTermId,
-            cancellationToken);
-
-        return Ok(new
-        {
-            Applicant = applicant.Context is null
-                ? null
-                : new
-                {
-                    applicant.Context.User.Id,
-                    applicant.Context.User.DisplayName,
-                    CollegeId = applicant.Context.CollegeId,
-                    CollegeName = applicant.Context.CollegeName
-                },
-            ApplicantProblem = applicant.Error,
-            Terms = terms,
-            SelectedTermId = selectedTermId,
-            Campuses = campuses,
-            Buildings = buildings,
-            Classrooms = classrooms,
-            TimeSlots = timeSlots
-        });
-    }
+        CancellationToken cancellationToken) =>
+        Ok(await queries.GetOptions(academicTermId, cancellationToken));
 
     [HttpGet("availability")]
     public async Task<ActionResult> GetAvailability(
@@ -127,53 +48,16 @@ public sealed class ClassroomReservationsController(
         [Range(1, 10000)] int? attendeeCount,
         CancellationToken cancellationToken)
     {
-        var validation = await ValidateSlotAsync(
+        var validation = await rules.ValidateSlotAsync(
             academicTermId,
             reservationDate,
             startPeriod,
             periodCount,
             cancellationToken);
-        if (validation.Error is not null) return validation.Error;
+        if (validation.Error is not null) return SlotError(validation.Error);
 
-        var occupiedIds = await availabilityService.GetOccupiedClassroomIdsAsync(
-            validation.Term!,
-            reservationDate,
-            startPeriod,
-            periodCount,
-            null,
-            cancellationToken);
-        var rooms = db.Classrooms.AsNoTracking()
-            .Where(classroom =>
-                classroom.IsEnabled &&
-                classroom.Building!.IsEnabled &&
-                classroom.Building.Campus!.IsEnabled)
-            .WhereNotIn(occupiedIds, classroom => classroom.Id);
-        if (campusId.HasValue)
-            rooms = rooms.Where(room =>
-                room.Building!.CampusId == campusId.Value);
-        if (buildingId.HasValue)
-            rooms = rooms.Where(room => room.BuildingId == buildingId.Value);
-        if (attendeeCount.HasValue)
-            rooms = rooms.Where(room => room.Capacity >= attendeeCount.Value);
-
-        var items = await rooms
-            .OrderBy(room => room.Building!.Campus!.SortOrder)
-            .ThenBy(room => room.Building!.SortOrder)
-            .ThenBy(room => room.Code)
-            .Select(room => new
-            {
-                room.Id,
-                room.Code,
-                room.Name,
-                room.Capacity,
-                room.RoomType,
-                room.BuildingId,
-                BuildingName = room.Building!.Name,
-                CampusId = room.Building.CampusId,
-                CampusName = room.Building.Campus!.Name
-            })
-            .ToListAsync(cancellationToken);
-        return Ok(new { Items = items });
+        return Ok(await queries.GetAvailability(validation.Term!, reservationDate, startPeriod, periodCount,
+            campusId, buildingId, attendeeCount, cancellationToken));
     }
 
     [HttpGet("mine")]
@@ -181,15 +65,8 @@ public sealed class ClassroomReservationsController(
         ClassroomReservationStatus? status,
         [Range(1, int.MaxValue)] int page = 1,
         [Range(1, 100)] int pageSize = 20,
-        CancellationToken cancellationToken = default)
-    {
-        var query = db.ClassroomReservations.AsNoTracking()
-            .Where(reservation =>
-                reservation.ApplicantUserId == scope.Current.UserId);
-        if (status.HasValue)
-            query = query.Where(reservation => reservation.Status == status.Value);
-        return Ok(await BuildPageAsync(query, page, pageSize, cancellationToken));
-    }
+        CancellationToken cancellationToken = default) =>
+        Ok(await queries.GetMine(status, page, pageSize, cancellationToken));
 
     [HttpGet("review")]
     [Authorize(Roles = SystemRoles.CollegeAdmin)]
@@ -201,15 +78,7 @@ public sealed class ClassroomReservationsController(
     {
         var collegeError = ReviewCollegeError();
         if (collegeError is not null) return collegeError;
-        var collegeId = scope.Current.CollegeId!.Value;
-        var query = db.ClassroomReservations.AsNoTracking()
-            .Where(reservation => reservation.ApplicantCollegeId == collegeId);
-        if (status.HasValue)
-            query = query.Where(reservation => reservation.Status == status.Value);
-        else
-            query = query.Where(reservation =>
-                reservation.Status == ClassroomReservationStatus.Submitted);
-        return Ok(await BuildPageAsync(query, page, pageSize, cancellationToken));
+        return Ok(await queries.GetReviewQueue(status, page, pageSize, cancellationToken));
     }
 
     [HttpPost]
@@ -222,18 +91,18 @@ public sealed class ClassroomReservationsController(
             return ValidationProblem(SharedResourceText.Get("ClassroomReservations.Application.PurposeRequired"));
         if (string.IsNullOrWhiteSpace(request.ContactPhone))
             return ValidationProblem(SharedResourceText.Get("ClassroomReservations.Application.PhoneRequired"));
-        var applicant = await ResolveApplicantAsync(cancellationToken);
+        var applicant = await rules.ResolveApplicantAsync(cancellationToken);
         if (applicant.Context is null)
             return ConflictProblem(
-                applicant.Error ?? "当前账号未配置申请人学院，无法提交申请。");
+                applicant.Error ?? SharedResourceText.Get("ClassroomReservations.Applicant.CollegeRequired"));
 
-        var validation = await ValidateSlotAsync(
+        var validation = await rules.ValidateSlotAsync(
             request.AcademicTermId,
             request.ReservationDate,
             request.StartPeriod,
             request.PeriodCount,
             cancellationToken);
-        if (validation.Error is not null) return validation.Error;
+        if (validation.Error is not null) return SlotError(validation.Error);
 
         var classroom = await db.Classrooms.AsNoTracking()
             .Where(room =>
@@ -323,7 +192,7 @@ public sealed class ClassroomReservationsController(
                 ClassroomReservationStatus.Submitted or
                 ClassroomReservationStatus.Approved))
             return ConflictProblem(SharedResourceText.Get("ClassroomReservations.Application.CannotCancelCurrentState"));
-        if (reservation.ReservationDate < TodayInChina())
+        if (reservation.ReservationDate < ReservationRules.TodayInChina())
             return ConflictProblem(SharedResourceText.Get("ClassroomReservations.Application.ExpiredCannotCancel"));
 
         var wasApproved =
@@ -394,15 +263,15 @@ public sealed class ClassroomReservationsController(
 
                 if (approve)
                 {
-                    if (reservation.ReservationDate < TodayInChina())
+                    if (reservation.ReservationDate < ReservationRules.TodayInChina())
                         return ConflictProblem(SharedResourceText.Get("ClassroomReservations.Review.DatePassed"));
-                    var validation = await ValidateSlotAsync(
+                    var validation = await rules.ValidateSlotAsync(
                         reservation.AcademicTermId,
                         reservation.ReservationDate,
                         reservation.StartPeriod,
                         reservation.PeriodCount,
                         cancellationToken);
-                    if (validation.Error is not null) return validation.Error;
+                    if (validation.Error is not null) return SlotError(validation.Error);
                     if (reservation.AttendeeCount > reservation.Classroom!.Capacity)
                         return ConflictProblem(SharedResourceText.Get("ClassroomReservations.Review.ApplicantCountExceedsCapacity"));
                     var occupiedIds =
@@ -436,177 +305,6 @@ public sealed class ClassroomReservationsController(
             IsolationLevel.Serializable);
     }
 
-    private async Task<PagedResult<ClassroomReservationDto>> BuildPageAsync(
-        IQueryable<ClassroomReservation> query,
-        int page,
-        int pageSize,
-        CancellationToken cancellationToken)
-    {
-        var total = await query.CountAsync(cancellationToken);
-        var items = await query
-            .OrderByDescending(reservation =>
-                reservation.Status == ClassroomReservationStatus.Submitted)
-            .ThenByDescending(reservation => reservation.CreatedAt)
-            .Skip((page - 1) * pageSize)
-            .Take(pageSize)
-            .Select(reservation => new ClassroomReservationDto(
-                reservation.Id,
-                reservation.ApplicantUserId,
-                reservation.ApplicantName,
-                reservation.ApplicantCollegeId,
-                reservation.ApplicantCollege!.Name,
-                reservation.AcademicTermId,
-                reservation.AcademicTerm!.Name,
-                reservation.ClassroomId,
-                reservation.Classroom!.Code,
-                reservation.Classroom.Name,
-                reservation.Classroom.Building!.Name,
-                reservation.Classroom.Building.Campus!.Name,
-                reservation.ReservationDate,
-                reservation.StartPeriod,
-                reservation.PeriodCount,
-                reservation.AttendeeCount,
-                reservation.Purpose,
-                reservation.ContactPhone,
-                reservation.Notes,
-                reservation.Status,
-                reservation.ReviewComment,
-                reservation.ReviewedAt,
-                reservation.CancelledAt,
-                reservation.CreatedAt))
-            .ToListAsync(cancellationToken);
-        return new PagedResult<ClassroomReservationDto>(
-            items,
-            total,
-            page,
-            pageSize);
-    }
-
-    private async Task<(
-        AcademicTerm? Term,
-        ActionResult? Error)> ValidateSlotAsync(
-        Guid academicTermId,
-        DateOnly reservationDate,
-        int startPeriod,
-        int periodCount,
-        CancellationToken cancellationToken)
-    {
-        var term = await db.AcademicTerms.AsNoTracking()
-            .FirstOrDefaultAsync(item =>
-                item.Id == academicTermId &&
-                item.IsEnabled &&
-                !item.IsArchived,
-                cancellationToken);
-        if (term is null) return (null, NotFound());
-        if (reservationDate < TodayInChina())
-            return (null, ValidationProblem(SharedResourceText.Get("ClassroomReservations.Date.CannotBeInPast")));
-        if (reservationDate < term.StartDate || reservationDate > term.EndDate)
-            return (null, ValidationProblem(SharedResourceText.Get("ClassroomReservations.Date.OutsideTerm")));
-        var hasPublishedTimetable = await db.SchedulePlans.AsNoTracking()
-            .AnyAsync(plan =>
-                plan.AcademicTermId == term.Id &&
-                plan.Status == SchedulePlanStatus.Published,
-                cancellationToken);
-        if (!hasPublishedTimetable)
-            return (null, ConflictProblem(
-                SharedResourceText.Get("ClassroomReservations.Messages.TimetableNotPublished")));
-
-        var requestedPeriods = Enumerable.Range(startPeriod, periodCount).ToArray();
-        var configuredPeriodCount = await db.ScheduleTimeSlots.AsNoTracking()
-            .CountAsync(slot =>
-                slot.AcademicTermId == academicTermId,
-                cancellationToken);
-        if (configuredPeriodCount == 0)
-        {
-            if (requestedPeriods.Any(period => period > 12))
-                return (null, ValidationProblem(SharedResourceText.Get("ClassroomReservations.Periods.NotFound")));
-        }
-        else
-        {
-            var enabledPeriods = await db.ScheduleTimeSlots.AsNoTracking()
-                .Where(slot =>
-                    slot.AcademicTermId == academicTermId &&
-                    slot.IsEnabled)
-                .WhereIn(requestedPeriods, slot => slot.PeriodNumber)
-                .CountAsync(cancellationToken);
-            if (enabledPeriods != requestedPeriods.Length)
-                return (null, ValidationProblem(SharedResourceText.Get("ClassroomReservations.Periods.Unavailable")));
-        }
-        return (term, null);
-    }
-
-    private async Task<List<ClassroomReservationTimeSlotDto>> LoadTimeSlotsAsync(
-        Guid? academicTermId,
-        CancellationToken cancellationToken)
-    {
-        var result = academicTermId.HasValue
-            ? await db.ScheduleTimeSlots.AsNoTracking()
-                .Where(slot =>
-                    slot.AcademicTermId == academicTermId.Value &&
-                    slot.IsEnabled)
-                .OrderBy(slot => slot.PeriodNumber)
-                .Select(slot => new ClassroomReservationTimeSlotDto(
-                    slot.PeriodNumber,
-                    slot.Name,
-                    slot.StartsAt.ToString("HH:mm"),
-                    slot.EndsAt.ToString("HH:mm")))
-                .ToListAsync(cancellationToken)
-            : [];
-        return result.Count > 0
-            ? result
-            : Enumerable.Range(1, 12)
-                .Select(period => new ClassroomReservationTimeSlotDto(
-                    period,
-                    $"第 {period} 节",
-                    "",
-                    ""))
-                .ToList();
-    }
-
-    private async Task<ApplicantResolution> ResolveApplicantAsync(
-        CancellationToken cancellationToken)
-    {
-        if (scope.Current.UserId == Guid.Empty)
-            return new(null, "无法识别当前登录账号。");
-        var user = await db.Users.AsNoTracking()
-            .FirstOrDefaultAsync(item =>
-                item.Id == scope.Current.UserId &&
-                item.IsEnabled,
-                cancellationToken);
-        if (user is null) return new(null, "当前账号不存在或已停用。");
-
-        var linkedCollegeIds = new List<Guid>();
-        if (user.CollegeId.HasValue) linkedCollegeIds.Add(user.CollegeId.Value);
-        var teacherCollegeId = await db.Teachers.AsNoTracking()
-            .Where(teacher => teacher.UserId == user.Id)
-            .Select(teacher => (Guid?)teacher.CollegeId)
-            .FirstOrDefaultAsync(cancellationToken);
-        if (teacherCollegeId.HasValue)
-            linkedCollegeIds.Add(teacherCollegeId.Value);
-        var studentCollegeId = await db.Students.AsNoTracking()
-            .Where(student => student.UserId == user.Id)
-            .Select(student =>
-                (Guid?)student.AdministrativeClass!.Major!.CollegeId)
-            .FirstOrDefaultAsync(cancellationToken);
-        if (studentCollegeId.HasValue)
-            linkedCollegeIds.Add(studentCollegeId.Value);
-
-        var distinctIds = linkedCollegeIds.Distinct().ToArray();
-        if (distinctIds.Length == 0)
-            return new(null, "当前账号未配置所在学院，请联系账号管理员补充学院信息。");
-        if (distinctIds.Length > 1)
-            return new(null, "账号与人员档案的学院信息不一致，请联系管理员修正后再申请。");
-        var college = await db.Colleges.AsNoTracking()
-            .Where(item => item.Id == distinctIds[0] && item.IsEnabled)
-            .Select(item => new { item.Id, item.Name })
-            .FirstOrDefaultAsync(cancellationToken);
-        return college is null
-            ? new(null, "当前账号所属学院不存在或已停用。")
-            : new(
-                new ApplicantContext(user, college.Id, college.Name),
-                null);
-    }
-
     private ActionResult? ReviewCollegeError()
     {
         if (!scope.Current.IsInRole(SystemRoles.CollegeAdmin))
@@ -615,6 +313,14 @@ public sealed class ClassroomReservationsController(
             ? null
             : ConflictProblem(SharedResourceText.Get("ClassroomReservations.Review.CollegeNotConfigured"));
     }
+
+    private ActionResult SlotError(ScheduleResult error) => error.Status switch
+    {
+        ScheduleStatus.Missing => NotFound(),
+        ScheduleStatus.Conflict => ConflictProblem(error.Detail!),
+        ScheduleStatus.Invalid => ValidationProblem(error.Detail!),
+        _ => throw new ArgumentOutOfRangeException(nameof(error))
+    };
 
     private ActionResult ConflictProblem(string detail) =>
         Conflict(new ProblemDetails
@@ -629,35 +335,6 @@ public sealed class ClassroomReservationsController(
 
     private static string? Normalize(string? value) =>
         string.IsNullOrWhiteSpace(value) ? null : value.Trim();
-
-    private static DateOnly TodayInChina()
-    {
-        foreach (var id in new[] { "Asia/Shanghai", "China Standard Time" })
-        {
-            try
-            {
-                var zone = TimeZoneInfo.FindSystemTimeZoneById(id);
-                return DateOnly.FromDateTime(
-                    TimeZoneInfo.ConvertTime(DateTimeOffset.UtcNow, zone).DateTime);
-            }
-            catch (TimeZoneNotFoundException)
-            {
-            }
-            catch (InvalidTimeZoneException)
-            {
-            }
-        }
-        return DateOnly.FromDateTime(DateTime.Today);
-    }
-
-    private sealed record ApplicantContext(
-        ApplicationUser User,
-        Guid CollegeId,
-        string CollegeName);
-
-    private sealed record ApplicantResolution(
-        ApplicantContext? Context,
-        string? Error);
 }
 
 public sealed record CreateClassroomReservationRequest(
@@ -673,35 +350,3 @@ public sealed record CreateClassroomReservationRequest(
 
 public sealed record ReviewClassroomReservationRequest(
     [StringLength(500)] string? Comment);
-
-public sealed record ClassroomReservationTimeSlotDto(
-    int PeriodNumber,
-    string Name,
-    string StartTime,
-    string EndTime);
-
-public sealed record ClassroomReservationDto(
-    Guid Id,
-    Guid ApplicantUserId,
-    string ApplicantName,
-    Guid ApplicantCollegeId,
-    string ApplicantCollegeName,
-    Guid AcademicTermId,
-    string AcademicTermName,
-    Guid ClassroomId,
-    string ClassroomCode,
-    string ClassroomName,
-    string BuildingName,
-    string CampusName,
-    DateOnly ReservationDate,
-    int StartPeriod,
-    int PeriodCount,
-    int AttendeeCount,
-    string Purpose,
-    string ContactPhone,
-    string? Notes,
-    ClassroomReservationStatus Status,
-    string? ReviewComment,
-    DateTime? ReviewedAt,
-    DateTime? CancelledAt,
-    DateTime CreatedAt);

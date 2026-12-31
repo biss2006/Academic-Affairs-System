@@ -1,3 +1,6 @@
+using Jiaowu.Api.Modules.Scheduling.Application.Commands;
+using Jiaowu.Api.Modules.Scheduling.Application;
+using Jiaowu.Api.Modules.Scheduling.Application.Queries;
 using System.ComponentModel.DataAnnotations;
 using System.Data;
 using Jiaowu.Api.Contracts;
@@ -30,6 +33,10 @@ public sealed class TeachingTasksController(
         SystemRoles.SuperAdmin + "," +
         SystemRoles.AcademicAdmin;
 
+    private readonly MoodleCourseCommands moodle = new(db, currentUserDataScope);
+    private readonly TeachingTaskAccess access = new(db, currentUserDataScope);
+    private readonly TeachingTaskQueries queries = new(db, currentUserDataScope);
+
     [HttpGet]
     public async Task<ActionResult<CursorPagedResult<object>>> Get(
         string? cursor = null,
@@ -43,253 +50,46 @@ public sealed class TeachingTasksController(
         string? classKeyword = null)
     {
         pageSize = Math.Clamp(pageSize, 10, 100);
-        if (!CursorToken.TryDecode<TaskCursor>(cursor, out var after))
+        if (!CursorToken.TryDecode<TeachingTaskQueries.TaskCursor>(cursor, out var after))
             return BadRequest(SharedResourceText.Get("TeachingTasks.Messages.InvalidCursor"));
-        var source = ScopedTasks().AsNoTracking();
-        if (academicTermId.HasValue)
-            source = source.Where(x => x.AcademicTermId == academicTermId);
-        if (collegeId.HasValue)
-            source = source.Where(x => x.Course!.CollegeId == collegeId);
-        if (status.HasValue) source = source.Where(x => x.Status == status);
-        if (!string.IsNullOrWhiteSpace(keyword))
-        {
-            keyword = keyword.Trim();
-            source = source.Where(x =>
-                x.TaskNumber.Contains(keyword) ||
-                x.Name.Contains(keyword) ||
-                x.Course!.Code.Contains(keyword) ||
-                x.Course.Name.Contains(keyword));
-        }
-        if (!string.IsNullOrWhiteSpace(teacherKeyword))
-        {
-            teacherKeyword = teacherKeyword.Trim();
-            source = source.Where(x => x.Teachers.Any(item =>
-                item.Teacher!.Name.Contains(teacherKeyword) ||
-                item.Teacher.TeacherNumber.Contains(teacherKeyword)));
-        }
-        if (!string.IsNullOrWhiteSpace(classKeyword))
-        {
-            classKeyword = classKeyword.Trim();
-            source = source.Where(x => x.Classes.Any(item =>
-                item.AdministrativeClass!.Code.Contains(classKeyword) ||
-                item.AdministrativeClass.Name.Contains(classKeyword) ||
-                item.AdministrativeClass.Major!.Name.Contains(classKeyword)));
-        }
-
-        var total = await source.CountAsync(cancellationToken);
-        if (after is not null)
-        {
-            source = source.Where(x => x.AcademicTerm!.StartDate < after.TermStartDate ||
-                x.AcademicTerm.StartDate == after.TermStartDate &&
-                (x.TaskNumber.CompareTo(after.TaskNumber) > 0 ||
-                 x.TaskNumber == after.TaskNumber && x.Id.CompareTo(after.Id) > 0));
-        }
-        var rows = await source
-            .OrderByDescending(x => x.AcademicTerm!.StartDate)
-            .ThenBy(x => x.TaskNumber)
-            .ThenBy(x => x.Id)
-            .Take(pageSize + 1)
-            .Select(x => new
-            {
-                x.Id,
-                x.TaskNumber,
-                x.Name,
-                x.AcademicTermId,
-                TermName = x.AcademicTerm!.Name,
-                TermStartDate = x.AcademicTerm.StartDate,
-                x.CourseId,
-                CourseCode = x.Course!.Code,
-                CourseName = x.Course.Name,
-                CourseNature = x.Course.Nature,
-                CollegeId = x.Course.CollegeId,
-                CollegeName = x.Course.College!.Name,
-                x.Capacity,
-                x.StartWeek,
-                x.EndWeek,
-                x.WeeklyHours,
-                x.SchedulingMode,
-                CourseTotalHours = x.Course.TotalHours,
-                CoursePracticeHours = x.Course.PracticeHours,
-                CourseRegularScheduleHours =
-                    x.Course.TotalHours - x.Course.PracticeHours,
-                x.GenerationBatchCode,
-                x.Status,
-                x.MoodleCourseUrl,
-                TeacherNames = x.Teachers
-                    .OrderByDescending(item => item.IsPrimary)
-                    .Select(item => item.Teacher!.Name),
-                ClassNames = x.Classes.Select(item => item.AdministrativeClass!.Name),
-                StudentCount = x.Classes.Sum(item =>
-                    item.AdministrativeClass!.Students.Count(student =>
-                        student.Status == StudentStatus.Active)),
-                x.UpdatedAt
-            })
-            .ToListAsync(cancellationToken);
-        var hasMore = rows.Count > pageSize;
-        var items = rows.Take(pageSize).ToArray();
-        var last = items.LastOrDefault();
-        return Ok(new CursorPagedResult<object>(items.Cast<object>().ToArray(),
-            hasMore && last is not null
-                ? CursorToken.Encode(new TaskCursor(last.TermStartDate, last.TaskNumber, last.Id)) : null,
-            hasMore, pageSize, total));
+        return Ok(await queries.Get(after, pageSize, keyword, academicTermId, collegeId, status,
+            cancellationToken, teacherKeyword, classKeyword));
     }
-
-    private sealed record TaskCursor(DateOnly TermStartDate, string TaskNumber, Guid Id);
 
     [HttpPut("{id:guid}/moodle-course")]
-    public async Task<ActionResult> SetMoodleCourse(Guid id, MoodleCourseLinkRequest request, CancellationToken cancellationToken)
-    {
-        var task = await ScopedTasks().Include(x => x.Course)
-            .FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
-        if (task is null) return NotFound();
-        if (!CanManage(task.Course!)) return Forbid();
-        var url = Normalize(request.Url);
-        if (url is not null && (url.Length > 2048 || !Uri.TryCreate(url, UriKind.Absolute, out var uri) ||
-            uri.Scheme != Uri.UriSchemeHttps || !string.IsNullOrEmpty(uri.UserInfo)))
-            return ValidationProblem(SharedResourceText.Get("TeachingTasks.Messages.InvalidMoodleUrl"));
-        task.MoodleCourseUrl = url;
-        await db.SaveChangesAsync(cancellationToken);
-        return NoContent();
-    }
+    public async Task<ActionResult> SetMoodleCourse(Guid id, MoodleCourseLinkRequest request, CancellationToken cancellationToken) =>
+        MoodleResponse(await moodle.Set(id, request.Url, cancellationToken));
 
     [HttpGet("moodle-course/batch-preview")]
-    public async Task<ActionResult> PreviewMoodleCourseBatch(Guid academicTermId, Guid courseId, CancellationToken cancellationToken)
-    {
-        var course = await db.Courses.AsNoTracking().FirstOrDefaultAsync(x => x.Id == courseId, cancellationToken);
-        if (course is null) return NotFound();
-        if (!CanManage(course)) return Forbid();
-        var tasks = ScopedTasks().Where(x => x.AcademicTermId == academicTermId && x.CourseId == courseId && x.Status == TeachingTaskStatus.Published);
-        var total = await tasks.CountAsync(cancellationToken);
-        var eligible = await tasks.CountAsync(x => x.MoodleCourseUrl == null, cancellationToken);
-        return Ok(new { total, eligible, skipped = total - eligible });
-    }
+    public async Task<ActionResult> PreviewMoodleCourseBatch(Guid academicTermId, Guid courseId, CancellationToken cancellationToken) =>
+        MoodleResponse(await queries.PreviewMoodleCourseBatch(academicTermId, courseId, cancellationToken));
 
     [HttpPut("moodle-course/batch")]
-    public async Task<ActionResult> SetMoodleCourseBatch(MoodleCourseBatchRequest request, CancellationToken cancellationToken)
+    public async Task<ActionResult> SetMoodleCourseBatch(MoodleCourseBatchRequest request, CancellationToken cancellationToken) =>
+        MoodleResponse(await moodle.SetBatch(request.AcademicTermId, request.CourseId, request.Url, cancellationToken));
+
+    private ActionResult MoodleResponse(ScheduleResult result) => result.Status switch
     {
-        var course = await db.Courses.AsNoTracking().FirstOrDefaultAsync(x => x.Id == request.CourseId, cancellationToken);
-        if (course is null) return NotFound();
-        if (!CanManage(course)) return Forbid();
-        var url = Normalize(request.Url);
-        if (url is null || url.Length > 2048 || !Uri.TryCreate(url, UriKind.Absolute, out var uri) ||
-            uri.Scheme != Uri.UriSchemeHttps || !string.IsNullOrEmpty(uri.UserInfo))
-            return ValidationProblem(SharedResourceText.Get("TeachingTasks.Messages.InvalidMoodleUrl"));
-        var tasks = ScopedTasks().Where(x => x.AcademicTermId == request.AcademicTermId && x.CourseId == request.CourseId && x.Status == TeachingTaskStatus.Published);
-        var updated = await tasks.Where(x => x.MoodleCourseUrl == null)
-            .ExecuteUpdateAsync(setters => setters.SetProperty(x => x.MoodleCourseUrl, url), cancellationToken);
-        return Ok(new { updated });
-    }
+        ScheduleStatus.Missing => NotFound(),
+        ScheduleStatus.Denied => Forbid(),
+        ScheduleStatus.Invalid when result.Detail is { } detail => ValidationProblem(detail),
+        ScheduleStatus.Updated when result.Value is null => NoContent(),
+        ScheduleStatus.Found or ScheduleStatus.Updated => Ok(result.Value),
+        _ => throw new ArgumentOutOfRangeException(nameof(result))
+    };
 
     [HttpGet("options")]
     public async Task<ActionResult> GetOptions(
         Guid academicTermId,
         TeachingTaskStatus status = TeachingTaskStatus.Published,
-        CancellationToken cancellationToken = default)
-    {
-        var items = await ScopedTasks()
-            .AsNoTracking()
-            .Where(x =>
-                x.AcademicTermId == academicTermId &&
-                x.Status == status)
-            .OrderBy(x => x.Course!.Code)
-            .ThenBy(x => x.TaskNumber)
-            .Select(x => new
-            {
-                x.Id,
-                x.TaskNumber,
-                x.Name,
-                x.AcademicTermId,
-                x.CourseId,
-                CourseCode = x.Course!.Code,
-                CourseName = x.Course.Name,
-                CourseNature = x.Course.Nature,
-                CollegeId = x.Course.CollegeId,
-                CollegeName = x.Course.College!.Name,
-                x.Capacity,
-                x.StartWeek,
-                x.EndWeek,
-                x.WeeklyHours,
-                x.SchedulingMode,
-                CourseTotalHours = x.Course!.TotalHours,
-                CoursePracticeHours = x.Course.PracticeHours,
-                CourseRegularScheduleHours =
-                    x.Course.TotalHours - x.Course.PracticeHours,
-                TeacherNames = x.Teachers
-                    .OrderByDescending(item => item.IsPrimary)
-                    .Select(item => item.Teacher!.Name),
-                ClassNames = x.Classes
-                    .OrderBy(item => item.AdministrativeClass!.Code)
-                    .Select(item => item.AdministrativeClass!.Name)
-            })
-            .ToListAsync(cancellationToken);
-        return Ok(items);
-    }
+        CancellationToken cancellationToken = default) =>
+        Ok(await queries.GetOptions(academicTermId, status, cancellationToken));
 
     [HttpGet("{id:guid}")]
     public async Task<ActionResult> GetOne(Guid id, CancellationToken cancellationToken)
     {
-        var task = await ScopedTasks()
-            .AsNoTracking()
-            .Where(x => x.Id == id)
-            .Select(x => new
-            {
-                x.Id,
-                x.TaskNumber,
-                x.Name,
-                x.AcademicTermId,
-                TermName = x.AcademicTerm!.Name,
-                x.CourseId,
-                CourseCode = x.Course!.Code,
-                CourseName = x.Course.Name,
-                CourseNature = x.Course.Nature,
-                CollegeId = x.Course.CollegeId,
-                CollegeName = x.Course.College!.Name,
-                x.Capacity,
-                x.StartWeek,
-                x.EndWeek,
-                x.WeeklyHours,
-                x.SchedulingMode,
-                CourseTotalHours = x.Course.TotalHours,
-                CoursePracticeHours = x.Course.PracticeHours,
-                CourseRegularScheduleHours =
-                    x.Course.TotalHours - x.Course.PracticeHours,
-                x.GenerationBatchCode,
-                x.Status,
-                x.Notes,
-                x.PublishedAt,
-                TeacherIds = x.Teachers.Select(item => item.TeacherId),
-                PrimaryTeacherId = x.Teachers
-                    .Where(item => item.IsPrimary)
-                    .Select(item => (Guid?)item.TeacherId)
-                    .FirstOrDefault(),
-                Teachers = x.Teachers
-                    .OrderByDescending(item => item.IsPrimary)
-                    .ThenBy(item => item.Teacher!.TeacherNumber)
-                    .Select(item => new
-                    {
-                        item.TeacherId,
-                        item.Teacher!.TeacherNumber,
-                        item.Teacher.Name,
-                        item.Teacher.Title,
-                        item.IsPrimary
-                    }),
-                ClassIds = x.Classes.Select(item => item.AdministrativeClassId),
-                Classes = x.Classes
-                    .OrderBy(item => item.AdministrativeClass!.Code)
-                    .Select(item => new
-                    {
-                        item.AdministrativeClassId,
-                        item.AdministrativeClass!.Code,
-                        item.AdministrativeClass.Name,
-                        item.AdministrativeClass.Grade,
-                        StudentCount = item.AdministrativeClass.Students.Count(student =>
-                            student.Status == StudentStatus.Active)
-                    }),
-                x.CreatedAt,
-                x.UpdatedAt
-            })
-            .FirstOrDefaultAsync(cancellationToken);
-        return task is null ? NotFound() : Ok(task);
+        var result = await queries.GetOne(id, cancellationToken);
+        return result is null ? NotFound() : Ok(result);
     }
 
     [HttpPost]
@@ -323,13 +123,13 @@ public sealed class TeachingTasksController(
         TeachingTaskRequest request,
         CancellationToken cancellationToken)
     {
-        var task = await ScopedTasks()
+        var task = await access.ScopedTasks()
             .Include(x => x.Course)
             .Include(x => x.Teachers)
             .Include(x => x.Classes)
             .FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
         if (task is null) return NotFound();
-        if (!CanManage(task.Course!)) return Forbid();
+        if (!access.CanManage(task.Course!)) return Forbid();
         if (task.Status != TeachingTaskStatus.Draft)
             return ConflictProblem(SharedResourceText.Get("TeachingTasks.Messages.PublishedOrClosedCannotEdit"));
         var validation = await ValidateRequestAsync(request, cancellationToken);
@@ -356,11 +156,11 @@ public sealed class TeachingTasksController(
     [HttpDelete("{id:guid}")]
     public async Task<ActionResult> Delete(Guid id, CancellationToken cancellationToken)
     {
-        var task = await ScopedTasks()
+        var task = await access.ScopedTasks()
             .Include(x => x.Course)
             .FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
         if (task is null) return NotFound();
-        if (!CanManage(task.Course!)) return Forbid();
+        if (!access.CanManage(task.Course!)) return Forbid();
         if (task.Status is not (TeachingTaskStatus.Draft or TeachingTaskStatus.Closed))
             return ConflictProblem(SharedResourceText.Get("TeachingTasks.Messages.OnlyDraftOrArchivedCanDelete"));
         db.TeachingTasks.Remove(task);
@@ -374,7 +174,7 @@ public sealed class TeachingTasksController(
     [HttpPost("{id:guid}/publish")]
     public async Task<ActionResult> Publish(Guid id, CancellationToken cancellationToken)
     {
-        var task = await ScopedTasks()
+        var task = await access.ScopedTasks()
             .Include(x => x.Course)
             .Include(x => x.Teachers)
             .Include(x => x.Classes)
@@ -382,7 +182,7 @@ public sealed class TeachingTasksController(
             .ThenInclude(x => x!.Students)
             .FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
         if (task is null) return NotFound();
-        if (!CanManage(task.Course!)) return Forbid();
+        if (!access.CanManage(task.Course!)) return Forbid();
         var validation = await ValidatePublishingTasksAsync([task], cancellationToken);
         if (validation is not null) return ConflictProblem(validation);
 
@@ -394,11 +194,11 @@ public sealed class TeachingTasksController(
     [HttpPost("{id:guid}/close")]
     public async Task<ActionResult> Close(Guid id, CancellationToken cancellationToken)
     {
-        var task = await ScopedTasks()
+        var task = await access.ScopedTasks()
             .Include(x => x.Course)
             .FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
         if (task is null) return NotFound();
-        if (!CanManage(task.Course!)) return Forbid();
+        if (!access.CanManage(task.Course!)) return Forbid();
         if (task.Status != TeachingTaskStatus.Published)
             return ConflictProblem(SharedResourceText.Get("TeachingTasks.Messages.OnlyPublishedCanArchive"));
         task.Status = TeachingTaskStatus.Closed;
@@ -408,11 +208,11 @@ public sealed class TeachingTasksController(
     [HttpPost("{id:guid}/unarchive")]
     public async Task<ActionResult> Unarchive(Guid id, CancellationToken cancellationToken)
     {
-        var task = await ScopedTasks()
+        var task = await access.ScopedTasks()
             .Include(x => x.Course)
             .FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
         if (task is null) return NotFound();
-        if (!CanManage(task.Course!)) return Forbid();
+        if (!access.CanManage(task.Course!)) return Forbid();
         if (task.Status != TeachingTaskStatus.Closed)
             return ConflictProblem(SharedResourceText.Get("TeachingTasks.Messages.OnlyArchivedCanRestore"));
         if (await HasArchivedDependenciesAsync([task.Id], cancellationToken))
@@ -430,7 +230,7 @@ public sealed class TeachingTasksController(
         if (ids.Length == 0) return ValidationProblem(SharedResourceText.Get("Experiments.Task.Required"));
         if (ids.Length > 100) return ValidationProblem(SharedResourceText.Get("TeachingTasks.Messages.BatchTooLarge"));
 
-        var tasks = await ScopedTasks()
+        var tasks = await access.ScopedTasks()
             .Include(x => x.Course)
             .Include(x => x.Teachers)
             .Include(x => x.Classes)
@@ -441,7 +241,7 @@ public sealed class TeachingTasksController(
             .ToListAsync(cancellationToken);
         if (tasks.Count != ids.Length)
             return ConflictProblem(SharedResourceText.Get("TeachingTasks.Messages.TasksOutsideScope"));
-        if (tasks.Any(x => !CanManage(x.Course!))) return Forbid();
+        if (tasks.Any(x => !access.CanManage(x.Course!))) return Forbid();
 
         switch (request.Operation)
         {
@@ -512,7 +312,7 @@ public sealed class TeachingTasksController(
                 x => x.Id == request.CourseId && x.IsEnabled && !x.IsArchived,
                 cancellationToken);
         if (course is null) return ValidationProblem(SharedResourceText.Get("TeachingTasks.Messages.CourseUnavailable"));
-        if (!CanManage(course)) return Forbid();
+        if (!access.CanManage(course)) return Forbid();
         var hoursProblem = TeachingTaskHours.Validate(
             course,
             request.StartWeek,
@@ -522,7 +322,7 @@ public sealed class TeachingTasksController(
         if (hoursProblem is not null) return ValidationProblem(hoursProblem);
         if (course.Nature is not (CourseNature.GeneralRequired or CourseNature.GeneralElective))
             return ValidationProblem(SharedResourceText.Get("TeachingTasks.Messages.UnsupportedCourseForMergedClasses"));
-        var scopedCollegeId = ScopedCollegeId();
+        var scopedCollegeId = access.ScopedCollegeId();
         if (scopedCollegeId.HasValue && course.CollegeId != scopedCollegeId.Value)
             return Forbid();
 
@@ -668,15 +468,6 @@ public sealed class TeachingTasksController(
             IsolationLevel.Serializable);
     }
 
-    private IQueryable<TeachingTask> ScopedTasks()
-    {
-        var source = db.TeachingTasks.AsQueryable();
-        var collegeId = ScopedCollegeId();
-        return collegeId.HasValue
-            ? source.Where(x => x.Course!.CollegeId == collegeId.Value)
-            : source;
-    }
-
     private async Task<ActionResult?> ValidateRequestAsync(
         TeachingTaskRequest request,
         CancellationToken cancellationToken)
@@ -686,7 +477,7 @@ public sealed class TeachingTasksController(
         var course = await db.Courses.AsNoTracking()
             .FirstOrDefaultAsync(x => x.Id == request.CourseId && x.IsEnabled && !x.IsArchived, cancellationToken);
         if (course is null) return ValidationProblem(SharedResourceText.Get("TeachingTasks.Messages.CourseUnavailable"));
-        if (!CanManage(course)) return Forbid();
+        if (!access.CanManage(course)) return Forbid();
         if (!Enum.IsDefined(request.SchedulingMode))
             return ValidationProblem(SharedResourceText.Get("TeachingTasks.Messages.InvalidDeliveryMode"));
         var hoursProblem = TeachingTaskHours.Validate(
@@ -696,7 +487,7 @@ public sealed class TeachingTasksController(
             request.WeeklyHours,
             request.SchedulingMode);
         if (hoursProblem is not null) return ValidationProblem(hoursProblem);
-        var collegeId = ScopedCollegeId();
+        var collegeId = access.ScopedCollegeId();
         if (!await db.AcademicTerms.AnyAsync(
                 x => x.Id == request.AcademicTermId && x.IsEnabled && !x.IsArchived,
                 cancellationToken))
@@ -822,15 +613,6 @@ public sealed class TeachingTasksController(
         TeachingTask task,
         string detail) =>
         tasks.Count == 1 ? detail : SharedResourceText.Get("TeachingTasks.Batch.PublishFailed", task.Name, detail);
-
-    private Guid? ScopedCollegeId()
-        => currentUserDataScope.Current.RestrictedCollegeId;
-
-    private bool CanManage(Course course) =>
-        TeachingTaskMaintenancePolicy.CanManage(
-            currentUserDataScope.Current,
-            course.CollegeId,
-            course.Nature);
 
     private Task<bool> HasArchivedDependenciesAsync(Guid[] ids, CancellationToken ct) =>
         db.TeachingTasks.WhereIn(ids, x => x.Id).AnyAsync(x =>

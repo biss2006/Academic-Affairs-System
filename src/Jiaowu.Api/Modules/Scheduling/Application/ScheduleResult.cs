@@ -1,7 +1,7 @@
 
 namespace Jiaowu.Api.Modules.Scheduling.Application;
 
-internal enum ScheduleStatus { Found, Created, Updated, Queued, Missing, Invalid, Conflict }
+internal enum ScheduleStatus { Found, Created, Updated, Queued, Missing, Invalid, Conflict, Denied }
 
 internal sealed record ScheduleResult(ScheduleStatus Status, object? Value = null, string? Detail = null)
 {

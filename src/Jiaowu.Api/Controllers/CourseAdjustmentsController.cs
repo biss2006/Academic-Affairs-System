@@ -1,3 +1,6 @@
+using Jiaowu.Api.Modules.Scheduling.Application;
+using Jiaowu.Api.Modules.Scheduling.Application.Queries;
+using static Jiaowu.Api.Modules.Scheduling.Domain.AdjustmentCalendar;
 using Jiaowu.Api.Infrastructure.Notifications;
 using System.ComponentModel.DataAnnotations;
 using System.Data;
@@ -37,45 +40,20 @@ public sealed class CourseAdjustmentsController(
         SystemRoles.AcademicAdmin + "," +
         SystemRoles.CollegeAdmin;
 
+    private readonly AdjustmentAccess access = new(db, currentUserDataScope);
+    private readonly AdjustmentQueries queries = new(db, currentUserDataScope);
+
     [HttpGet("substitute-teacher-options")]
     [Authorize(Roles = Applicants)]
     public async Task<ActionResult> GetSubstituteTeacherOptions(CancellationToken cancellationToken) =>
-        Ok(await ActiveSubstituteTeachers()
-            .OrderBy(x => x.Name)
-            .ThenBy(x => x.TeacherNumber)
-            .Select(x => new { x.Id, x.Name, x.TeacherNumber })
-            .ToListAsync(cancellationToken));
+        Ok(await queries.GetSubstituteTeacherOptions(cancellationToken));
 
     [HttpGet("task-options")]
     [Authorize(Roles = Applicants)]
     public async Task<ActionResult> GetTaskOptions(
         Guid? academicTermId,
-        CancellationToken cancellationToken)
-    {
-        var source = AccessibleTeachingTasks().AsNoTracking()
-            .Where(x => x.Status == TeachingTaskStatus.Published);
-        if (academicTermId.HasValue)
-            source = source.Where(x => x.AcademicTermId == academicTermId);
-
-        return Ok(await source
-            .OrderByDescending(x => x.AcademicTerm!.StartDate)
-            .ThenBy(x => x.Course!.Code)
-            .ThenBy(x => x.TaskNumber)
-            .Select(x => new
-            {
-                x.Id,
-                x.TaskNumber,
-                x.Name,
-                x.AcademicTermId,
-                TermName = x.AcademicTerm!.Name,
-                CourseCode = x.Course!.Code,
-                CourseName = x.Course.Name,
-                ClassNames = x.Classes
-                    .OrderBy(item => item.AdministrativeClass!.Code)
-                    .Select(item => item.AdministrativeClass!.Name)
-            })
-            .ToListAsync(cancellationToken));
-    }
+        CancellationToken cancellationToken) =>
+        Ok(await queries.GetTaskOptions(academicTermId, cancellationToken));
 
     [HttpGet("tasks/{teachingTaskId:guid}/session-options")]
     [Authorize(Roles = Applicants)]
@@ -83,114 +61,8 @@ public sealed class CourseAdjustmentsController(
         Guid teachingTaskId,
         CancellationToken cancellationToken)
     {
-        var task = await AccessibleTeachingTasks().AsNoTracking()
-            .Where(x =>
-                x.Id == teachingTaskId &&
-                x.Status == TeachingTaskStatus.Published)
-            .Select(x => new
-            {
-                x.Id,
-                x.TaskNumber,
-                CourseName = x.Course!.Name,
-                x.AcademicTermId,
-                TermStartDate = x.AcademicTerm!.StartDate,
-                TermEndDate = x.AcademicTerm.EndDate
-            })
-            .FirstOrDefaultAsync(cancellationToken);
-        if (task is null) return NotFound();
-
-        var entries = await db.ScheduleEntries.AsNoTracking()
-            .Where(x =>
-                x.TeachingTaskId == teachingTaskId &&
-                x.SchedulePlan!.Status == SchedulePlanStatus.Published)
-            .OrderBy(x => x.DayOfWeek)
-            .ThenBy(x => x.StartPeriod)
-            .Select(x => new
-            {
-                x.Id,
-                x.DayOfWeek,
-                x.StartPeriod,
-                x.PeriodCount,
-                x.StartWeek,
-                x.EndWeek,
-                x.WeekPattern,
-                x.ClassroomId,
-                ClassroomName = x.Classroom != null ? x.Classroom.Name : null,
-                BuildingName = x.Classroom != null ? x.Classroom.Building!.Name : null
-            })
-            .ToListAsync(cancellationToken);
-
-        var occupied = await db.CourseAdjustments.AsNoTracking()
-            .Where(x =>
-                x.TeachingTaskId == teachingTaskId &&
-                x.SourceScheduleEntryId != null &&
-                x.SourceWeek != null &&
-                (x.Status == CourseAdjustmentStatus.Submitted ||
-                 x.Status == CourseAdjustmentStatus.Approved))
-            .Select(x => new { x.SourceScheduleEntryId, x.SourceWeek })
-            .ToListAsync(cancellationToken);
-        var occupiedOccurrences = occupied
-            .Select(x => (x.SourceScheduleEntryId!.Value, x.SourceWeek!.Value))
-            .ToHashSet();
-
-        var sessions = entries
-            .SelectMany(entry => Enumerable.Range(
-                    entry.StartWeek,
-                    entry.EndWeek - entry.StartWeek + 1)
-                .Where(week => IncludesWeek(entry.WeekPattern, week))
-                .Select(week => new
-                {
-                    ScheduleEntryId = entry.Id,
-                    Week = week,
-                    Date = ResolveDate(task.TermStartDate, week, entry.DayOfWeek),
-                    entry.DayOfWeek,
-                    entry.StartPeriod,
-                    entry.PeriodCount,
-                    entry.ClassroomId,
-                    entry.ClassroomName,
-                    entry.BuildingName,
-                    HasExistingAdjustment = occupiedOccurrences.Contains((entry.Id, week))
-                }))
-            .Where(x => x.Date >= task.TermStartDate && x.Date <= task.TermEndDate)
-            .OrderBy(x => x.Date)
-            .ThenBy(x => x.StartPeriod)
-            .ToList();
-
-        var classrooms = await db.Classrooms.AsNoTracking()
-            .Where(x => x.IsEnabled && x.AvailabilityStatus == ClassroomAvailabilityStatus.Normal)
-            .OrderBy(x => x.Building!.Campus!.SortOrder)
-            .ThenBy(x => x.Building!.SortOrder)
-            .ThenBy(x => x.SortOrder)
-            .Select(x => new
-            {
-                x.Id,
-                x.Name,
-                BuildingName = x.Building!.Name,
-                CampusName = x.Building.Campus!.Name,
-                x.Capacity
-            })
-            .ToListAsync(cancellationToken);
-        var periods = await db.ScheduleTimeSlots.AsNoTracking()
-            .Where(x => x.AcademicTermId == task.AcademicTermId)
-            .OrderBy(x => x.PeriodNumber)
-            .Select(x => new
-            {
-                x.PeriodNumber,
-                x.Name,
-                x.IsEnabled,
-                StartsAt = x.StartsAt.ToString("HH:mm"),
-                EndsAt = x.EndsAt.ToString("HH:mm")
-            })
-            .ToListAsync(cancellationToken);
-
-        return Ok(new
-        {
-            Task = task,
-            Sessions = sessions,
-            Classrooms = classrooms,
-            HasConfiguredPeriods = periods.Count > 0,
-            Periods = periods.Where(x => x.IsEnabled)
-        });
+        var result = await queries.GetSessionOptions(teachingTaskId, cancellationToken);
+        return result is null ? NotFound() : Ok(result);
     }
 
     // ═══════════════ My adjustments ═══════════════
@@ -206,39 +78,10 @@ public sealed class CourseAdjustmentsController(
     {
         if (pageSize is < 1 or > 100)
             return ValidationProblem(SharedResourceText.Get("CourseAdjustments.PageSize.Range"));
-        if (!CursorToken.TryDecode<CreatedCursor>(cursor, out var after))
+        if (!CursorToken.TryDecode<AdjustmentQueries.CreatedCursor>(cursor, out var after))
             return BadRequest(SharedResourceText.Get(localizer, "CourseAdjustments.Cursor.Invalid"));
 
-        var userId = currentUserDataScope.Current.UserId;
-        var source = db.CourseAdjustments.AsNoTracking()
-            .Where(x => x.ApplicantUserId == userId);
-        if (academicTermId.HasValue)
-            source = source.Where(x =>
-                x.TeachingTask!.AcademicTermId == academicTermId);
-        if (status.HasValue)
-            source = source.Where(x => x.Status == status);
-
-        if (after is not null)
-        {
-            source = source.Where(x => x.CreatedAt < after.CreatedAt ||
-                x.CreatedAt == after.CreatedAt && x.Id.CompareTo(after.Id) < 0);
-        }
-        var keys = await source
-            .OrderByDescending(x => x.CreatedAt)
-            .ThenByDescending(x => x.Id)
-            .Take(pageSize + 1)
-            .Select(x => new { x.Id, x.CreatedAt })
-            .ToListAsync(cancellationToken);
-        var hasMore = keys.Count > pageSize;
-        var pageIds = keys.Take(pageSize).Select(x => x.Id).ToArray();
-        var items = await source.WhereIn(pageIds, x => x.Id)
-            .OrderByDescending(x => x.CreatedAt).ThenByDescending(x => x.Id)
-            .Select(AdjustmentProjection()).ToListAsync(cancellationToken);
-        var last = keys.Take(pageSize).LastOrDefault();
-        return Ok(new CursorPagedResult<object>(items,
-            hasMore && last is not null
-                ? CursorToken.Encode(new CreatedCursor(last.CreatedAt, last.Id)) : null,
-            hasMore, pageSize));
+        return Ok(await queries.GetMine(academicTermId, status, after, pageSize, cancellationToken));
     }
 
     // ═══════════════ Pending reviews ═══════════════
@@ -254,46 +97,11 @@ public sealed class CourseAdjustmentsController(
     {
         if (pageSize is < 1 or > 100)
             return ValidationProblem(SharedResourceText.Get("CourseAdjustments.PageSize.Range"));
-        if (!CursorToken.TryDecode<SubmittedCursor>(cursor, out var after))
+        if (!CursorToken.TryDecode<AdjustmentQueries.SubmittedCursor>(cursor, out var after))
             return BadRequest(SharedResourceText.Get(localizer, "CourseAdjustments.PendingCursor.Invalid"));
 
-        var scope = currentUserDataScope.Current;
-        var source = db.CourseAdjustments.AsNoTracking()
-            .Where(x => x.Status == CourseAdjustmentStatus.Submitted);
-        if (scope.Scope == DataScope.College)
-            source = source.Where(x =>
-                x.TeachingTask!.Course!.CollegeId == scope.RestrictedCollegeId);
-        if (adjustmentId.HasValue)
-            source = source.Where(x => x.Id == adjustmentId.Value);
-        else if (academicTermId.HasValue)
-            source = source.Where(x =>
-                x.TeachingTask!.AcademicTermId == academicTermId);
-
-        if (after is not null)
-        {
-            source = source.Where(x => x.SubmittedAt!.Value < after.SubmittedAt ||
-                x.SubmittedAt == after.SubmittedAt && x.Id.CompareTo(after.Id) < 0);
-        }
-        var keys = await source
-            .OrderByDescending(x => x.SubmittedAt)
-            .ThenByDescending(x => x.Id)
-            .Take(pageSize + 1)
-            .Select(x => new { x.Id, SubmittedAt = x.SubmittedAt!.Value })
-            .ToListAsync(cancellationToken);
-        var hasMore = keys.Count > pageSize;
-        var pageIds = keys.Take(pageSize).Select(x => x.Id).ToArray();
-        var items = await source.WhereIn(pageIds, x => x.Id)
-            .OrderByDescending(x => x.SubmittedAt).ThenByDescending(x => x.Id)
-            .Select(AdjustmentProjection()).ToListAsync(cancellationToken);
-        var last = keys.Take(pageSize).LastOrDefault();
-        return Ok(new CursorPagedResult<object>(items,
-            hasMore && last is not null
-                ? CursorToken.Encode(new SubmittedCursor(last.SubmittedAt, last.Id)) : null,
-            hasMore, pageSize));
+        return Ok(await queries.GetPendingReviews(academicTermId, after, pageSize, cancellationToken, adjustmentId));
     }
-
-    private sealed record CreatedCursor(DateTime CreatedAt, Guid Id);
-    private sealed record SubmittedCursor(DateTime SubmittedAt, Guid Id);
 
     // ═══════════════ Detail ═══════════════
 
@@ -301,17 +109,8 @@ public sealed class CourseAdjustmentsController(
     [Authorize(Roles = Applicants)]
     public async Task<ActionResult> GetDetail(Guid id, CancellationToken cancellationToken)
     {
-        var scope = currentUserDataScope.Current;
-        var canReview = scope.IsInRole(SystemRoles.SuperAdmin) ||
-            scope.IsInRole(SystemRoles.AcademicAdmin) ||
-            scope.IsInRole(SystemRoles.CollegeAdmin);
-        var adj = await db.CourseAdjustments.AsNoTracking()
-            .Where(x => x.Id == id && (x.ApplicantUserId == scope.UserId ||
-                canReview && (scope.Scope == DataScope.All ||
-                    scope.Scope == DataScope.College && x.TeachingTask!.Course!.CollegeId == scope.RestrictedCollegeId)))
-            .Select(AdjustmentProjection())
-            .FirstOrDefaultAsync(cancellationToken);
-        return adj is null ? NotFound() : Ok(adj);
+        var result = await queries.GetDetail(id, cancellationToken);
+        return result is null ? NotFound() : Ok(result);
     }
 
     // ═══════════════ Create ═══════════════
@@ -632,14 +431,11 @@ public sealed class CourseAdjustmentsController(
             null, link, ct, NotificationCategory.Schedule);
     }
 
-    private IQueryable<Teacher> ActiveSubstituteTeachers() =>
-        db.Teachers.AsNoTracking().Where(x => x.Status == TeacherStatus.Active && !x.IsArchived);
-
     private async Task<ActionResult?> ValidateRequestAsync(
         CourseAdjustmentRequest request,
         CancellationToken cancellationToken)
     {
-        var task = await AccessibleTeachingTasks().AsNoTracking()
+        var task = await access.AccessibleTeachingTasks().AsNoTracking()
             .FirstOrDefaultAsync(x =>
                 x.Id == request.TeachingTaskId &&
                 x.Status == TeachingTaskStatus.Published,
@@ -663,7 +459,7 @@ public sealed class CourseAdjustmentsController(
             case CourseAdjustmentType.Substitute:
                 if (!request.SubstituteTeacherId.HasValue)
                     return ValidationProblem(SharedResourceText.Get("CourseAdjustments.SubstituteTeacher.Required"));
-                if (!await ActiveSubstituteTeachers().AnyAsync(x =>
+                if (!await access.ActiveSubstituteTeachers().AnyAsync(x =>
                         x.Id == request.SubstituteTeacherId, cancellationToken))
                     return ValidationProblem(SharedResourceText.Get("CourseAdjustments.SubstituteTeacher.Unavailable"));
                 break;
@@ -711,7 +507,7 @@ public sealed class CourseAdjustmentsController(
         CancellationToken cancellationToken)
     {
         if (adjustment.Type == CourseAdjustmentType.Substitute)
-            return await ActiveSubstituteTeachers().AnyAsync(
+            return await access.ActiveSubstituteTeachers().AnyAsync(
                 x => x.Id == adjustment.SubstituteTeacherId, cancellationToken)
                 ? null : SharedResourceText.Get(localizer, "CourseAdjustments.SubstituteTeacher.Unavailable");
         if (!RequiresSourceOccurrence(adjustment.Type)) return SharedResourceText.Get(localizer, "CourseAdjustments.Application.TypeInvalid");
@@ -902,91 +698,6 @@ public sealed class CourseAdjustmentsController(
         type is CourseAdjustmentType.Reschedule or
             CourseAdjustmentType.Cancel or
             CourseAdjustmentType.Makeup;
-
-    private static bool IncludesWeek(WeekPattern pattern, int week) =>
-        pattern == WeekPattern.All ||
-        pattern == WeekPattern.Odd && week % 2 == 1 ||
-        pattern == WeekPattern.Even && week % 2 == 0;
-
-    private static bool HasIncludedWeek(WeekPattern pattern, int startWeek, int endWeek) =>
-        Enumerable.Range(startWeek, endWeek - startWeek + 1)
-            .Any(week => IncludesWeek(pattern, week));
-
-    private static DateOnly ResolveDate(DateOnly termStartDate, int week, int dayOfWeek)
-    {
-        var startDay = (int)termStartDate.DayOfWeek;
-        var daysSinceMonday = (startDay + 6) % 7;
-        var firstWeekMonday = termStartDate.AddDays(-daysSinceMonday);
-        return firstWeekMonday.AddDays((week - 1) * 7 + dayOfWeek - 1);
-    }
-
-    private static int ResolveWeek(DateOnly termStartDate, DateOnly date)
-    {
-        var startDay = (int)termStartDate.DayOfWeek;
-        var daysSinceMonday = (startDay + 6) % 7;
-        var firstWeekMonday = termStartDate.AddDays(-daysSinceMonday);
-        return (date.DayNumber - firstWeekMonday.DayNumber) / 7 + 1;
-    }
-
-    private static int ToIsoDayOfWeek(DayOfWeek dayOfWeek) =>
-        dayOfWeek == System.DayOfWeek.Sunday ? 7 : (int)dayOfWeek;
-
-    private IQueryable<TeachingTask> AccessibleTeachingTasks()
-    {
-        var source = db.TeachingTasks.AsQueryable();
-        var scope = currentUserDataScope.Current;
-        if (scope.Scope == DataScope.All) return source;
-        if (scope.Scope == DataScope.College)
-            return source.Where(x =>
-                x.Course!.CollegeId == scope.RestrictedCollegeId);
-        if (scope.IsInRole(SystemRoles.Teacher))
-            return source.Where(x =>
-                x.Teachers.Any(item => item.Teacher!.UserId == scope.UserId));
-        return source.Where(_ => false);
-    }
-
-    private System.Linq.Expressions.Expression<
-        Func<CourseAdjustment, object>> AdjustmentProjection() => x => new
-        {
-            x.Id,
-            x.TeachingTaskId,
-            x.TeachingTask!.TaskNumber,
-            TaskName = x.TeachingTask.Name,
-            CourseCode = x.TeachingTask.Course!.Code,
-            CourseName = x.TeachingTask.Course.Name,
-            CollegeName = x.TeachingTask.Course.College!.Name,
-            TeacherNames = x.TeachingTask.Teachers
-            .OrderByDescending(t => t.IsPrimary)
-            .Select(t => t.Teacher!.Name),
-            x.Type,
-            x.Status,
-            x.Reason,
-            x.ReviewComment,
-            x.SourceScheduleEntryId,
-            x.SourceWeek,
-            x.SourceDate,
-            x.SourceStartPeriod,
-            x.SourcePeriodCount,
-            SourceClassroomName = x.SourceClassroomId == null
-            ? null
-            : db.Classrooms
-                .Where(room => room.Id == x.SourceClassroomId)
-                .Select(room => room.Building!.Name + " " + room.Name)
-                .FirstOrDefault(),
-            x.TargetDate,
-            x.DayOfWeek,
-            x.StartPeriod,
-            x.PeriodCount,
-            ClassroomName = x.Classroom != null ? x.Classroom.Name : null,
-            BuildingName = x.Classroom != null ? x.Classroom.Building!.Name : null,
-            SubstituteTeacherName = x.SubstituteTeacher != null ? x.SubstituteTeacher.Name : null,
-            x.CancelWeek,
-            x.CancelDate,
-            x.ApplicantUserId,
-            x.SubmittedAt,
-            x.ReviewedAt,
-            x.CreatedAt
-        };
 
     private sealed record SourceOccurrence(
         ScheduleEntry Entry,

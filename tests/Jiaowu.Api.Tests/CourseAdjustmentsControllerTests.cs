@@ -1,3 +1,4 @@
+using Jiaowu.Api.Contracts;
 using Jiaowu.Api.Controllers;
 using Jiaowu.Api.Domain.Academic;
 using Jiaowu.Api.Domain.Identity;
@@ -50,6 +51,14 @@ public sealed class CourseAdjustmentsControllerTests
         var adminController = new CourseAdjustmentsController(
             fixture.Db,
             new TestScope(Guid.NewGuid(), DataScope.All, SystemRoles.SuperAdmin));
+        var mine = Assert.IsType<OkObjectResult>(await teacherController.GetMine(null, null));
+        Assert.Single(Assert.IsType<CursorPagedResult<object>>(mine.Value).Items);
+        var queue = Assert.IsType<OkObjectResult>(await adminController.GetPendingReviews(null, adjustmentId: adjustment.Id));
+        Assert.Single(Assert.IsType<CursorPagedResult<object>>(queue.Value).Items);
+        var otherTeacher = new CourseAdjustmentsController(
+            fixture.Db, new TestScope(Guid.NewGuid(), DataScope.Self, SystemRoles.Teacher));
+        Assert.IsType<NotFoundResult>(await otherTeacher.GetDetail(adjustment.Id, default));
+        Assert.IsType<OkObjectResult>(await teacherController.GetDetail(adjustment.Id, default));
         var approved = await adminController.Approve(
             adjustment.Id,
             CancellationToken.None);

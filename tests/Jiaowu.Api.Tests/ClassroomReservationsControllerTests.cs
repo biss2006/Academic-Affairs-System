@@ -1,3 +1,6 @@
+using System.Text.Json;
+using Jiaowu.Api.Contracts;
+using Jiaowu.Api.Modules.Scheduling.Contracts;
 using System.Globalization;
 using Jiaowu.Api.Controllers;
 using Jiaowu.Api.Domain.Academic;
@@ -13,6 +16,49 @@ namespace Jiaowu.Api.Tests;
 
 public sealed class ClassroomReservationsControllerTests
 {
+    [Theory]
+    [InlineData("zh-CN", "无法识别当前登录账号。")]
+    [InlineData("en-US", "The signed-in account could not be identified.")]
+    public async Task OptionsAndCreate_LocalizeMissingApplicant(string locale, string expected)
+    {
+        await using var fixture = await ReservationFixture.CreateAsync();
+        var controller = fixture.Controller(new FixedScope(fixture.ApplicantScope.Current with { UserId = Guid.Empty }));
+        var original = CultureInfo.CurrentUICulture;
+        try
+        {
+            CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo(locale);
+            var result = Assert.IsType<OkObjectResult>(await controller.GetOptions(fixture.Term.Id, default));
+            Assert.Equal(expected, JsonSerializer.SerializeToElement(result.Value).GetProperty("ApplicantProblem").GetString());
+            var request = fixture.Request(fixture.AvailableClassroom.Id, fixture.ReservationDate, 1, 2);
+            var conflict = Assert.IsType<ConflictObjectResult>(await controller.Create(request, default));
+            Assert.Equal(expected, Assert.IsType<ProblemDetails>(conflict.Value).Detail);
+        }
+        finally
+        {
+            CultureInfo.CurrentUICulture = original;
+        }
+    }
+
+    [Fact]
+    public async Task ReservationPages_SeparateApplicantAndReviewingCollege()
+    {
+        await using var fixture = await ReservationFixture.CreateAsync();
+        fixture.AddSubmittedReservation(fixture.AvailableClassroom.Id, fixture.ReservationDate, 1, 2);
+        await fixture.Db.SaveChangesAsync();
+        var applicant = fixture.Controller(fixture.ApplicantScope);
+        var reviewer = fixture.Controller(fixture.CollegeAReviewerScope);
+        var other = fixture.Controller(fixture.CollegeBReviewerScope);
+
+        static PagedResult<ClassroomReservationDto> Page(ActionResult<PagedResult<ClassroomReservationDto>> result) =>
+            Assert.IsType<PagedResult<ClassroomReservationDto>>(Assert.IsType<OkObjectResult>(result.Result).Value);
+
+        var mine = Assert.Single(Page(await applicant.GetMine(null)).Items);
+        Assert.Equal(mine.Id, Assert.Single(Page(await reviewer.GetReviewQueue(null)).Items).Id);
+        Assert.Empty(Page(await reviewer.GetMine(null)).Items);
+        Assert.Empty(Page(await other.GetReviewQueue(null)).Items);
+        Assert.IsType<ForbidResult>((await applicant.GetReviewQueue(null)).Result);
+    }
+
     [Fact]
     public async Task Create_UsesApplicantsCollegeAndRejectsPublishedClassConflict()
     {
