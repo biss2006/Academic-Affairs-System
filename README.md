@@ -212,6 +212,8 @@ Web 与 Capacitor 构建都会运行 `pnpm --dir web modules:check`。业务模�
 
 调停课、教学任务和教室预约的查询位于 `Scheduling/Application/Queries`。调停课读写共用授课范围和周次换算，教室预约的可用性查询、创建和审批共用时段校验。直接引用教室预约响应类型的 C# 调用方需从 `Jiaowu.Api.Modules.Scheduling.Contracts` 引用 `ClassroomReservationDto` 和 `ClassroomReservationTimeSlotDto`。Moodle 批量关联预览和写入限定在同一学期、课程及已发布的教学任务内，只补充尚未关联的任务。
 
+这三类业务的写入逻辑位于 `Scheduling/Application/Commands`。调停课审批和教室预约审核通过 `Approvals/Contracts/ISchedulingReviewWriter` 记录决定，业务状态、审核记录和站内通知随事务提交。教学任务的单条与批量发布共用发布校验。直接引用 API 程序集的 C# 调用方需从 `Jiaowu.Api.Modules.Scheduling.Contracts` 引用对应请求类型和 `TeachingTaskBatchOperation`，HTTP 路径和字段保持不变。
+
 任务开始和最终写入时都检查提交账号是否启用、未锁定且仍有超级管理员或教务管理员角色。缺失提交人的旧待执行任务会失败，需要管理员重新提交。遗传搜索在事务外运行，新增课表条目和任务成功状态一起提交。发布先报告预检进度，在写入事务中重新检查课表和教学任务，再归档旧版本、重建正式课表并完成任务。缓存清理失败只记录警告，不撤销已提交的发布。
 
 预检返回未排教学任务总数，另按教学任务编号和 ID 返回最多 20 条示例。自动排课和发布任务与各自的待投递消息一并提交。同一方案重复提交正在运行的同类任务时返回已有任务，任务执行期间限制修改草稿。

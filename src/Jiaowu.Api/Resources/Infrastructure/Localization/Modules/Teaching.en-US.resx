@@ -54,6 +54,10 @@
   <data name="TeachingMonitoring.Messages.OperationFailed" xml:space="preserve"><value>The teaching monitoring operation could not be completed</value></data>
   <data name="TeachingMonitoring.Messages.ReminderCooldown" xml:space="preserve"><value>A reminder of this type was sent within the last {0} hours.</value></data>
   <data name="TeachingMonitoring.Messages.TeacherAccountUnavailable" xml:space="preserve"><value>This class has no linked teacher account that can receive messages.</value></data>
+  <data name="TeachingTasks.Messages.SaveConflict" xml:space="preserve"><value>The teaching task number is already in use or a related record is no longer valid.</value></data>
+  <data name="TeachingTasks.Messages.ReferencedCannotDelete" xml:space="preserve"><value>This task is referenced by schedules, enrollments, grades or exams and cannot be deleted. Unarchive it to use it again.</value></data>
+  <data name="TeachingTasks.Generate.TaskName" xml:space="preserve"><value>{0} section {1:D2}</value></data>
+  <data name="TeachingTasks.Generate.TaskNotes" xml:space="preserve"><value>Automatically generated for combined general course classes. You can edit this task before publishing.</value></data>
   <data name="TeachingTasks.Batch.ArchiveInvalidStatus" xml:space="preserve"><value>Teaching task "{0}" is not published. The batch was not archived.</value></data>
   <data name="TeachingTasks.Batch.DeleteInvalidStatus" xml:space="preserve"><value>Teaching task "{0}" is neither a draft nor archived. The batch was not deleted.</value></data>
   <data name="TeachingTasks.Batch.PublishFailed" xml:space="preserve"><value>Teaching task "{0}": {1} The batch was not published.</value></data>

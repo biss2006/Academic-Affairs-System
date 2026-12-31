@@ -4,6 +4,8 @@
   <resheader name="version"><value>2.0</value></resheader>
   <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms</value></resheader>
   <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
+  <data name="CourseAdjustments.Entry.Rescheduled" xml:space="preserve"><value>调课（原第 {0} 周）</value></data>
+  <data name="CourseAdjustments.Entry.Makeup" xml:space="preserve"><value>补课（对应原第 {0} 周课次）</value></data>
   <data name="CourseAdjustments.Application.DraftOnlyForSubmit" xml:space="preserve"><value>只有草稿可以提交。</value></data>
   <data name="CourseAdjustments.Application.ReasonRequired" xml:space="preserve"><value>请填写申请原因。</value></data>
   <data name="CourseAdjustments.Application.TypeInvalid" xml:space="preserve"><value>请选择有效的调停课类型。</value></data>

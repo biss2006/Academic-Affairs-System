@@ -120,6 +120,30 @@ public sealed class ClassroomReservationsControllerTests
     }
 
     [Fact]
+    public async Task Reject_RecordsOneDecisionAndNotifiesApplicantWithTrimmedComment()
+    {
+        await using var fixture = await ReservationFixture.CreateAsync();
+        var db = fixture.Db;
+        var item = fixture.AddSubmittedReservation(fixture.AvailableClassroom.Id, fixture.ReservationDate, 3, 2);
+        await db.SaveChangesAsync();
+        var controller = fixture.Controller(fixture.CollegeAReviewerScope);
+        var request = new ReviewClassroomReservationRequest("  Please change the time  ");
+
+        Assert.IsType<NoContentResult>(await controller.Reject(item.Id, request, default));
+        Assert.IsType<ConflictObjectResult>(await controller.Reject(item.Id, request, default));
+
+        var stored = await db.ClassroomReservations.AsNoTracking().SingleAsync(x => x.Id == item.Id);
+        Assert.Equal(ClassroomReservationStatus.Rejected, stored.Status);
+        Assert.Equal("Please change the time", stored.ReviewComment);
+        var decision = await db.ApprovalReviewEvents.SingleAsync(x => x.ApprovalId == item.Id);
+        Assert.False(decision.Approved);
+        Assert.Equal(fixture.CollegeAReviewer.Id, decision.ReviewerUserId);
+        var notice = await db.Notifications.SingleAsync(x =>
+            x.UserId == fixture.Applicant.Id && x.LinkUrl == "/classroom-reservations");
+        Assert.Equal(stored.ReviewComment, notice.Content);
+    }
+
+    [Fact]
     public async Task Review_NotificationFailureLeavesReservationPendingWithoutDecision()
     {
         await using var fixture = await ReservationFixture.CreateAsync();

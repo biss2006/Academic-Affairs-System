@@ -1,3 +1,4 @@
+using Jiaowu.Api.Modules.Scheduling.Contracts;
 using Jiaowu.Api.Modules.Approvals.Contracts;
 using Jiaowu.Api.Controllers;
 using Jiaowu.Api.Domain.Academic;

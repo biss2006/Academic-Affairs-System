@@ -9,6 +9,15 @@ namespace Jiaowu.Api.Modules.Scheduling.Application;
 
 internal sealed class ReservationRules(AppDbContext db, ICurrentUserDataScope scope)
 {
+    internal ScheduleResult? ReviewCollegeError()
+    {
+        if (!scope.Current.IsInRole(SystemRoles.CollegeAdmin))
+            return new ScheduleResult(ScheduleStatus.Denied);
+        return scope.Current.CollegeId.HasValue
+            ? null
+            : ScheduleResult.Conflict(SharedResourceText.Get("ClassroomReservations.Review.CollegeNotConfigured"));
+    }
+
     internal async Task<(
         AcademicTerm? Term,
         ScheduleResult? Error)> ValidateSlotAsync(

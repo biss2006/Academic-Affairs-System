@@ -4,6 +4,8 @@
   <resheader name="version"><value>2.0</value></resheader>
   <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms</value></resheader>
   <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
+  <data name="CourseAdjustments.Entry.Rescheduled" xml:space="preserve"><value>Rescheduled from week {0}</value></data>
+  <data name="CourseAdjustments.Entry.Makeup" xml:space="preserve"><value>Makeup session for week {0}</value></data>
   <data name="CourseAdjustments.Application.DraftOnlyForSubmit" xml:space="preserve"><value>Only drafts can be submitted.</value></data>
   <data name="CourseAdjustments.Application.ReasonRequired" xml:space="preserve"><value>Enter a reason for the request.</value></data>
   <data name="CourseAdjustments.Application.TypeInvalid" xml:space="preserve"><value>Select a valid course adjustment type.</value></data>
