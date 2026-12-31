@@ -3182,6 +3182,56 @@ public sealed class ApprovalsControllerTests
         Assert.Equal(
             fixture.SubstituteCourse.Id,
             substitution.SubstituteCourseId);
+
+        var curriculum = new StudentCurriculumController(fixture.Db, new StudentDataScope(fixture.Student.UserId!.Value));
+        var unlinked = new StudentCurriculumController(fixture.Db, new StudentDataScope(Guid.NewGuid()));
+        Assert.IsType<ConflictObjectResult>(await unlinked.GetMine(default));
+
+        async Task<JsonElement> ReadPlan()
+        {
+            var response = Assert.IsType<OkObjectResult>(await curriculum.GetMine(default));
+            return JsonSerializer.SerializeToElement(response.Value, new JsonSerializerOptions(JsonSerializerDefaults.Web))
+                .GetProperty("plan");
+        }
+
+        Assert.Equal(JsonValueKind.Null, (await ReadPlan()).ValueKind);
+        var cohort = await fixture.Db.AdministrativeClasses.SingleAsync(x => x.Id == fixture.Student.AdministrativeClassId);
+        fixture.Db.CurriculumPlans.Add(new CurriculumPlan
+        {
+            MajorId = cohort.MajorId,
+            EffectiveGrade = cohort.Grade,
+            Name = "方案",
+            Version = "1",
+            Status = CurriculumPlanStatus.Published,
+            Modules = [new CurriculumModule
+            {
+                Code = "M",
+                Name = "模块",
+                Courses = [new CurriculumCourse { CourseId = fixture.CurrentCourse.Id, RecommendedSemester = 1 }]
+            }]
+        });
+        await fixture.Db.SaveChangesAsync();
+        Assert.Equal(0, (await ReadPlan()).GetProperty("summary").GetProperty("completedCourseCount").GetInt32());
+
+        substitution.Status = ApprovalStatus.Approved;
+        await fixture.Db.SaveChangesAsync();
+        var originalCulture = CultureInfo.CurrentUICulture;
+        try
+        {
+            foreach (var language in new[] { "zh-CN", "en-US", "zh-CN" })
+            {
+                CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo(language);
+                var plan = await ReadPlan();
+                Assert.Equal(1, plan.GetProperty("summary").GetProperty("completedCourseCount").GetInt32());
+                var latest = plan.GetProperty("modules")[0].GetProperty("courses")[0].GetProperty("latestResult");
+                Assert.Equal(language == "en-US" ? "Course substitution" : "课程替代", latest.GetProperty("termName").GetString());
+                Assert.Equal(language == "en-US" ? "Course equivalency rule" : "等价课程规则", latest.GetProperty("taskNumber").GetString());
+            }
+        }
+        finally
+        {
+            CultureInfo.CurrentUICulture = originalCulture;
+        }
     }
 
     private sealed class ApprovalFixture : IAsyncDisposable

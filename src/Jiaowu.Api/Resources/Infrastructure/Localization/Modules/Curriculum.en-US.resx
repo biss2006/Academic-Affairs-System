@@ -27,4 +27,5 @@
   <data name="CurriculumPlans.Messages.SuggestedTermOutOfRange" xml:space="preserve"><value>The suggested term is outside the major's program duration.</value></data>
   <data name="StudentCurriculum.Messages.CurriculumUnavailable" xml:space="preserve"><value>Curriculum plan unavailable</value></data>
   <data name="StudentCurriculum.Messages.StudentNotLinked" xml:space="preserve"><value>The current account is not linked to a student record.</value></data>
+  <data name="StudentCurriculum.EquivalencyRule" xml:space="preserve"><value>Course equivalency rule</value></data>
 </root>

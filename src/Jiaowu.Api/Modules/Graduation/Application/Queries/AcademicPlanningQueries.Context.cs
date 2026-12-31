@@ -15,30 +15,20 @@ internal sealed partial class AcademicPlanningQueries
 {
     private async Task<LoadResult> LoadAsync(CancellationToken cancellationToken)
     {
-        var userId = currentUserDataScope.Current.UserId;
-        var student = await db.Students.AsNoTracking()
-            .Include(x => x.AdministrativeClass)
-            .ThenInclude(x => x!.Major)
-            .ThenInclude(x => x!.College)
-            .FirstOrDefaultAsync(x => x.UserId == userId, cancellationToken);
+        var scope = new StudentCurriculumScope(db, currentUserDataScope);
+        var student = await scope.FindStudentAsync(cancellationToken);
         if (student is null)
             return new LoadResult(
                 null,
                 GraduationResult.Conflict("AcademicPlanning.Messages.StudentNotLinked"));
 
-        var plan = await db.CurriculumPlans.AsNoTracking()
-            .AsSplitQuery()
+        var plan = await scope.PublishedPlans(student.AdministrativeClass!)
             .Include(x => x.Major)
             .Include(x => x.Modules)
             .ThenInclude(x => x.Courses)
             .ThenInclude(x => x.Course)
             .ThenInclude(x => x!.Prerequisites)
             .ThenInclude(x => x.PrerequisiteCourse)
-            .Where(x =>
-                x.MajorId == student.AdministrativeClass!.MajorId &&
-                x.EffectiveGrade == student.AdministrativeClass.Grade &&
-                x.Status == CurriculumPlanStatus.Published)
-            .OrderByDescending(x => x.PublishedAt)
             .FirstOrDefaultAsync(cancellationToken);
         if (plan is null)
             return new LoadResult(
@@ -69,11 +59,7 @@ internal sealed partial class AcademicPlanningQueries
             .ToList();
         var planCourseIds = courses.Select(x => x.CourseId).ToHashSet();
 
-        var gradeAttempts = await db.GradeRecords.AsNoTracking()
-            .Where(x =>
-                x.StudentId == student.Id &&
-                (x.PublishedAt != null ||
-                 x.GradeSheet!.Status == GradeSheetStatus.Published))
+        var gradeAttempts = await scope.PublishedGrades(student.Id)
             .Select(x => new GradeAttempt(
                 x.GradeSheet!.TeachingTask!.CourseId,
                 x.GradeSheet.TeachingTask.Course!.Credits,

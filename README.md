@@ -179,7 +179,7 @@ Web 与 Capacitor 构建都会运行 `pnpm --dir web modules:check`。业务模�
 
 #### 毕业资格审核与学位授予
 
-`src/Jiaowu.Api/Modules/Graduation/` 提供培养方案管理、学生学业规划、毕业资格审核和学位授予。HTTP 入口沿用 `/api/curriculum-plans`、`/api/student/academic-planning`、`/api/graduation-audits` 和 `/api/degree-awards`。直接调用 C# 的代码从 `Jiaowu.Api.Modules.Graduation.Contracts` 引用请求类型，从 `Jiaowu.Api.Modules.Graduation.Domain` 引用学业规划和审核规则。
+`src/Jiaowu.Api/Modules/Graduation/` 提供培养方案管理、学生修读进度、学业规划、毕业资格审核和学位授予。HTTP 入口沿用 `/api/curriculum-plans`、`/api/student/curriculum-plan`、`/api/student/academic-planning`、`/api/graduation-audits` 和 `/api/degree-awards`。直接调用 C# 的代码从 `Jiaowu.Api.Modules.Graduation.Contracts` 引用请求类型，从 `Jiaowu.Api.Modules.Graduation.Domain` 引用学业规划和审核规则。
 
 - 毕业审核按入学年份选定学生，按当前行政班年级匹配培养方案。毕业结果发布时，同一事务内将符合条件的在读学生更新为已毕业。
 - 学位试算按毕业届次、入学年份和学生匹配最近计算的毕业审核结果，可引用草稿。正式发布逐人比对最近计算的已发布结果，要求毕业审核结果 ID 和结论均与试算快照一致。任一人不匹配时整批保持草稿，保留复核记录。若来源相同且结论未变，毕业审核发布后可直接发布学位结果。若重算了毕业审核或更改了结论，应先重算学位并重新复核。重算会替换草稿中的人工复核结论。

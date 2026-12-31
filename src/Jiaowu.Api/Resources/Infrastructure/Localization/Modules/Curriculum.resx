@@ -27,4 +27,5 @@
   <data name="CurriculumPlans.Messages.SuggestedTermOutOfRange" xml:space="preserve"><value>建议学期超出了该专业学制。</value></data>
   <data name="StudentCurriculum.Messages.CurriculumUnavailable" xml:space="preserve"><value>无法查看培养方案</value></data>
   <data name="StudentCurriculum.Messages.StudentNotLinked" xml:space="preserve"><value>当前账号尚未关联学生档案。</value></data>
+  <data name="StudentCurriculum.EquivalencyRule" xml:space="preserve"><value>等价课程规则</value></data>
 </root>
