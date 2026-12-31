@@ -1,3 +1,4 @@
+using Jiaowu.Api.Modules.Warnings.Contracts;
 using System.Collections;
 using Jiaowu.Api.Controllers;
 using Jiaowu.Api.Domain.Academic;

@@ -24,4 +24,5 @@
   <data name="Warnings.Messages.RecordContentRequired" xml:space="preserve"><value>请填写记录内容。</value></data>
   <data name="Warnings.Messages.ReviewBeforeFollowUpDue" xml:space="preserve"><value>复核日期不能早于跟进截止日期。</value></data>
   <data name="Warnings.Messages.StudentRecordNotLinked" xml:space="preserve"><value>未关联学生档案</value></data>
+  <data name="Warnings.Messages.InvalidWarningType" xml:space="preserve"><value>预警类型无效。</value></data>
 </root>

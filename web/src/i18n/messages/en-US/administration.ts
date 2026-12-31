@@ -534,7 +534,7 @@ export default {
     emptyRecords: "No warning records. Run detection first.",
     riskTitle: "Risk intervention follow-up",
     privacyHint:
-      "Interview and support records are sensitive and visible only to assigned counselors and academic administrators.",
+      "The student, their assigned counselor and authorized academic administrators can see the full interview, support and review notes and who recorded them.",
     warningType: "Warning type",
     followUpDue: "Follow-up deadline",
     reviewDate: "Review date",

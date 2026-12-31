@@ -52,7 +52,7 @@ public sealed class AcademicRiskCase : EntityBase
     public List<AcademicRiskCaseEntry> Entries { get; set; } = [];
 }
 
-/// <summary>Confidential counseling or support entry. Never exposed to students or unassigned staff.</summary>
+/// <summary>The student, assigned counselor and authorized academic managers can read the full entry and recorder name.</summary>
 public sealed class AcademicRiskCaseEntry : EntityBase
 {
     public Guid AcademicRiskCaseId { get; set; }

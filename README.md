@@ -141,6 +141,12 @@ Web 与 Capacitor 构建都会运行 `pnpm --dir web modules:check`。业务模�
 
 检查范围包括 `web/src` 中 JS、TS 和 Vue 脚本的静态路径引用、字面量动态导入及 Vue 单文件组件的外部 `src`。运行时拼接路径、自动导入和 CSS 内的引用不在检查范围内。规则回归可在仓库根目录运行 `node --test web/scripts/check-modules.test.mjs`。
 
+### 学业预警模块
+
+`src/Jiaowu.Api/Modules/Warnings/` 管理规则、检测、预警记录与导出、学生确认和风险处置。直接引用 API 程序集的 C# 调用方从 `Jiaowu.Api.Modules.Warnings.Contracts` 引用请求与响应类型。
+
+手动检测和定时检测共用按学生分批的统计逻辑，每批最多 500 人。学期不及格和累计不及格按课程记录计数，绩点取算术平均，缺勤统计包含迟到。定时检测按北京时间匹配启用的规则，学生服务插件停用时不执行。定时规则的执行时间、预警、跟进任务和通知在同一事务内提交。学生可查看本人谈话、帮扶和复核记录全文及记录人，管理端限被指派辅导员、教务管理员和超级管理员查看。
+
 ### 教学监测模块
 
 `src/Jiaowu.Api/Modules/TeachingMonitoring/` 管理监测概览、趋势、明细导出、成绩截止时间和教师催办。列表和导出共用学院范围、学期、关键词及“仅看需跟进”筛选。导出接口支持可选参数 `attentionOnly`，默认关闭，最多导出 5000 行。催办记录与教师通知在同一事务内保存，通知写入失败不会占用冷却时间。直接引用 API 程序集的 C# 调用方从 `Jiaowu.Api.Modules.TeachingMonitoring.Contracts` 引用设置和催办契约。

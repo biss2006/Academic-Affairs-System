@@ -494,4 +494,13 @@
   <data name="Exports.Columns.LabItemComment" xml:space="preserve"><value>评分项评语：{0}</value></data>
   <data name="Exports.Columns.OtherExamScore" xml:space="preserve"><value>成绩</value></data>
   <data name="Exports.Columns.OtherExamPassed" xml:space="preserve"><value>是否合格</value></data>
+  <data name="Exports.Values.Warning.FailedCredits" xml:space="preserve"><value>课程不及格</value></data>
+  <data name="Exports.Values.Warning.LowGpa" xml:space="preserve"><value>绩点过低</value></data>
+  <data name="Exports.Values.Warning.Absenteeism" xml:space="preserve"><value>缺勤或迟到</value></data>
+  <data name="Exports.Values.Warning.GraduationDelay" xml:space="preserve"><value>延毕风险</value></data>
+  <data name="Exports.Values.Warning.Active" xml:space="preserve"><value>待确认</value></data>
+  <data name="Exports.Values.Warning.Acknowledged" xml:space="preserve"><value>已确认</value></data>
+  <data name="Exports.Values.Warning.Resolved" xml:space="preserve"><value>已处理</value></data>
+  <data name="Exports.Values.Warning.Dismissed" xml:space="preserve"><value>已忽略</value></data>
+  <data name="Exports.Values.Warning.Unknown" xml:space="preserve"><value>未知</value></data>
 </root>

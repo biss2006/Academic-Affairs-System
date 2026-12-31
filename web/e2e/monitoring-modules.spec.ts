@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { moduleSession } from './module-session'
+import { moduleSession, switchLanguage } from './module-session'
 
 test.use({ serviceWorkers: 'block' })
 
@@ -18,6 +18,12 @@ test('counselor records a follow-up against the opened case', async ({ page }) =
     return route.fulfill({ json: {} })
   })
   await page.goto('/warnings')
+  const hint = page.locator('.risk-head p')
+  await expect(hint).toContainText('学生本人')
+  await switchLanguage(page, true)
+  await expect(hint).toContainText('The student, their assigned counselor')
+  await switchLanguage(page, false)
+  await expect(hint).toContainText('全文及记录人')
   await page.locator('.risk-tasks .el-table button').first().click()
   const dialog = page.getByRole('dialog')
   await dialog.locator('textarea').fill('制定复习计划')
@@ -62,4 +68,17 @@ test('monitoring export keeps the attention filter and teacher keyword', async (
   expect(params.get('attentionOnly')).toBe('true')
   expect(params.get('keyword')).toBe('T-MON')
   expect(params.get('academicTermId')).toBe('spring')
+})
+
+test('student sees their own support note and recorder without editing controls', async ({ page }) => {
+  await moduleSession(page, 'Student', 'mingxu.student-services')
+  await page.route('**/api/warnings/my-risk-cases', route => route.fulfill({ json: [{
+    id: 'own-case', status: 2, followUpDueDate: '2027-01-10', reviewDate: null,
+    entries: [{ id: 'note', type: 2, content: '已安排课程辅导', recordedByName: '辅导员甲', occurredAt: '2027-01-01T00:00:00Z' }],
+  }] }))
+  await page.goto('/warnings')
+  const progress = page.locator('.my-risk-progress')
+  await expect(progress).toContainText('已安排课程辅导')
+  await expect(progress).toContainText('辅导员甲')
+  await expect(page.locator('.risk-tasks')).toHaveCount(0)
 })

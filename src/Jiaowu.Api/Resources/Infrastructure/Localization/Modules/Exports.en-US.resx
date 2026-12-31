@@ -494,4 +494,13 @@
   <data name="Exports.Columns.LabItemComment" xml:space="preserve"><value>Item comment: {0}</value></data>
   <data name="Exports.Columns.OtherExamScore" xml:space="preserve"><value>Score</value></data>
   <data name="Exports.Columns.OtherExamPassed" xml:space="preserve"><value>Pass or fail</value></data>
+  <data name="Exports.Values.Warning.FailedCredits" xml:space="preserve"><value>Failed courses</value></data>
+  <data name="Exports.Values.Warning.LowGpa" xml:space="preserve"><value>Low GPA</value></data>
+  <data name="Exports.Values.Warning.Absenteeism" xml:space="preserve"><value>Absences or late arrivals</value></data>
+  <data name="Exports.Values.Warning.GraduationDelay" xml:space="preserve"><value>Graduation delay risk</value></data>
+  <data name="Exports.Values.Warning.Active" xml:space="preserve"><value>Active</value></data>
+  <data name="Exports.Values.Warning.Acknowledged" xml:space="preserve"><value>Acknowledged</value></data>
+  <data name="Exports.Values.Warning.Resolved" xml:space="preserve"><value>Resolved</value></data>
+  <data name="Exports.Values.Warning.Dismissed" xml:space="preserve"><value>Dismissed</value></data>
+  <data name="Exports.Values.Warning.Unknown" xml:space="preserve"><value>Unknown</value></data>
 </root>

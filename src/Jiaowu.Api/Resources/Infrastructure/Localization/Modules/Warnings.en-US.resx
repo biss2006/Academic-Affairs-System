@@ -24,4 +24,5 @@
   <data name="Warnings.Messages.RecordContentRequired" xml:space="preserve"><value>Enter the record content.</value></data>
   <data name="Warnings.Messages.ReviewBeforeFollowUpDue" xml:space="preserve"><value>The review date must not be before the follow-up due date.</value></data>
   <data name="Warnings.Messages.StudentRecordNotLinked" xml:space="preserve"><value>No linked student record</value></data>
+  <data name="Warnings.Messages.InvalidWarningType" xml:space="preserve"><value>Invalid warning type.</value></data>
 </root>

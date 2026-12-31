@@ -505,7 +505,7 @@ export default {
     details: "阈值/详情",
     emptyRecords: "暂无预警记录，请先执行检测。",
     riskTitle: "风险处置跟进",
-    privacyHint: "谈话和帮扶记录为敏感信息，仅被指派辅导员和学业管理人员可见。",
+    privacyHint: "学生本人、被指派的辅导员和有权限的学业管理人员可查看谈话、帮扶和复核记录的全文及记录人。",
     warningType: "预警类型",
     followUpDue: "跟进截止",
     reviewDate: "复核日期",
