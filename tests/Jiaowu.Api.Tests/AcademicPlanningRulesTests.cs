@@ -1,5 +1,5 @@
 using Jiaowu.Api.Domain.Academic;
-using Jiaowu.Api.Infrastructure.Graduation;
+using Jiaowu.Api.Modules.Graduation.Domain;
 
 namespace Jiaowu.Api.Tests;
 
@@ -25,6 +25,19 @@ public sealed class AcademicPlanningRulesTests
             CurriculumCourseType.Required,
             [PrerequisiteCourseId])
     ];
+
+    [Fact]
+    public void Unscheduled_prerequisite_has_no_planned_semester()
+    {
+        var issue = Assert.Single(AcademicPlanningRules.FindPrerequisiteIssues(
+            Courses,
+            new HashSet<Guid>(),
+            new HashSet<Guid>(),
+            new Dictionary<Guid, int> { [AdvancedCourseId] = 3 }));
+
+        Assert.Equal(PrerequisiteCourseId, issue.PrerequisiteCourseId);
+        Assert.Null(issue.PrerequisitePlannedSemester);
+    }
 
     [Fact]
     public void Prerequisite_must_be_completed_or_planned_in_an_earlier_term()

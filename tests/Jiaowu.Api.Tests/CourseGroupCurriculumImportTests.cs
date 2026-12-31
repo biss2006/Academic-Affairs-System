@@ -1,3 +1,4 @@
+using Jiaowu.Api.Modules.Graduation.Contracts;
 using Jiaowu.Api.Controllers;
 using Jiaowu.Api.Domain.Academic;
 using Jiaowu.Api.Domain.Identity;
@@ -85,6 +86,16 @@ public sealed class CourseGroupCurriculumImportTests
                 Assert.Equal(5, item.RecommendedSemester);
                 Assert.Equal(CurriculumCourseType.Required, item.Type);
             });
+
+        var outside = new CurriculumPlansController(db, new TestDataScope(Guid.NewGuid()));
+        Assert.IsType<NotFoundResult>(await outside.GetPlan(plan.Id, default));
+        Assert.IsType<NotFoundResult>(await outside.Publish(plan.Id, default));
+        Assert.IsType<ConflictObjectResult>(await controller.Publish(plan.Id, default));
+        Assert.IsType<NoContentResult>(await controller.Update(plan.Id,
+            new CurriculumPlanRequest(major.Id, plan.Name, plan.Version, plan.EffectiveGrade, 6, null),
+            default));
+        Assert.IsType<NoContentResult>(await controller.Publish(plan.Id, default));
+        Assert.IsType<ConflictObjectResult>(await controller.Publish(plan.Id, default));
     }
 
     private sealed class TestDataScope(Guid collegeId) : ICurrentUserDataScope

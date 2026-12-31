@@ -1,6 +1,6 @@
 using Jiaowu.Api.Domain.Academic;
 
-namespace Jiaowu.Api.Infrastructure.Graduation;
+namespace Jiaowu.Api.Modules.Graduation.Domain;
 
 public sealed record AcademicPlanningCourseSnapshot(
     Guid CourseId,
@@ -39,16 +39,14 @@ public static class AcademicPlanningRules
                     inProgressCourseIds.Contains(prerequisiteId))
                     continue;
 
-                if (!plannedSemesters.TryGetValue(
-                        prerequisiteId,
-                        out var prerequisiteSemester) ||
-                    prerequisiteSemester >= plannedSemester)
+                var scheduled = plannedSemesters.TryGetValue(prerequisiteId, out var prerequisiteSemester);
+                if (!scheduled || prerequisiteSemester >= plannedSemester)
                 {
                     issues.Add(new AcademicPlanningPrerequisiteIssue(
                         course.CourseId,
                         prerequisiteId,
                         plannedSemester,
-                        plannedSemesters.GetValueOrDefault(prerequisiteId)));
+                        scheduled ? prerequisiteSemester : null));
                 }
             }
         }

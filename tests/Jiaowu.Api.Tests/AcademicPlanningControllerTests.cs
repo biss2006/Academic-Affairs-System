@@ -1,4 +1,6 @@
+using Jiaowu.Api.Modules.Graduation.Contracts;
 using System.Text.Json;
+using Jiaowu.Api.Infrastructure.Graduation;
 using Jiaowu.Api.Controllers;
 using Jiaowu.Api.Domain.Academic;
 using Jiaowu.Api.Domain.Identity;
@@ -213,6 +215,38 @@ public sealed class AcademicPlanningControllerTests
         Assert.Equal(
             (int)GraduationAuditConclusion.Eligible,
             projected.GetProperty("graduationConclusion").GetInt32());
+
+        var failedTask = new TeachingTask
+        {
+            TaskNumber = "2025-CS102-01",
+            Name = dataStructures.Name,
+            AcademicTermId = pastTerm.Id,
+            CourseId = dataStructures.Id,
+            Capacity = 50,
+            Status = TeachingTaskStatus.Closed
+        };
+        db.AddRange(failedTask, new GradeSheet
+        {
+            TeachingTaskId = failedTask.Id,
+            Status = GradeSheetStatus.Published,
+            PublishedAt = DateTime.UtcNow,
+            Records = [new GradeRecord { StudentId = student.Id, TotalScore = 40, IsPassed = false }]
+        }, new CourseSubstitution
+        {
+            StudentId = student.Id,
+            OriginalCourseId = dataStructures.Id,
+            SubstituteCourseId = introduction.Id,
+            Status = ApprovalStatus.Approved,
+            Reason = "课程替代"
+        });
+        await db.SaveChangesAsync();
+
+        using var substituted = ToJson(Assert.IsType<OkObjectResult>(await controller.Get(default)).Value);
+        Assert.Equal(4, substituted.RootElement.GetProperty("baseline").GetProperty("earnedCredits").GetDecimal());
+        var replacedCourse = substituted.RootElement.GetProperty("courses").EnumerateArray()
+            .Single(x => x.GetProperty("courseId").GetGuid() == dataStructures.Id);
+        Assert.Equal((int)StudentCourseProgressStatus.Completed, replacedCourse.GetProperty("status").GetInt32());
+        Assert.Empty(substituted.RootElement.GetProperty("nextSemesterSuggestion").EnumerateArray());
     }
 
     private static JsonDocument ToJson(object? value) => JsonDocument.Parse(
