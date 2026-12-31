@@ -1,3 +1,4 @@
+using Jiaowu.Api.Modules.Graduation.Contracts;
 using Jiaowu.Api.Modules.StudentStatusChanges.Contracts;
 using System.Text.Json;
 using Jiaowu.Api.Modules.Approvals.Contracts;
@@ -2509,6 +2510,44 @@ public sealed class ApprovalsControllerTests
         var item = Assert.Single(result.Items);
         Assert.Equal("counselor", item.Stage);
         Assert.Contains("休学", item.Title);
+    }
+
+    [Fact]
+    public async Task Clearance_enforces_scope_required_items_and_closed_batch_state()
+    {
+        await using var fixture = await ApprovalFixture.CreateAsync();
+        var db = fixture.Db;
+        var manager = new GraduationClearanceController(db, new ManagerDataScope());
+        var college = new GraduationClearanceController(db, new CollegeDataScope(fixture.CurrentCourse.CollegeId));
+        var outsider = new GraduationClearanceController(db, new CollegeDataScope(Guid.NewGuid()));
+        var student = new GraduationClearanceController(db, new StudentDataScope(fixture.Student.UserId!.Value));
+        var create = new GraduationClearanceBatchRequest("毕业离校", 2026, null,
+            [new GraduationClearanceItemRequest("COL", "学院确认", "学院", SystemRoles.CollegeAdmin.ToLowerInvariant(), true)]);
+        Assert.IsType<CreatedResult>(await manager.Create(create, default));
+        var item = await db.GraduationClearanceItems.SingleAsync();
+        Assert.Equal(SystemRoles.CollegeAdmin, item.ResponsibleRole);
+        var batchId = item.GraduationClearanceBatchId;
+        var record = new GraduationClearanceRecord { GraduationClearanceItemId = item.Id, StudentId = fixture.Student.Id };
+        db.Add(record);
+        await db.SaveChangesAsync();
+
+        var done = new GraduationClearanceRecordRequest(GraduationClearanceRecordStatus.Completed, "确认");
+        Assert.IsType<ForbidResult>(await outsider.UpdateRecord(record.Id, done, default));
+        var outside = Assert.IsType<OkObjectResult>(await outsider.GetBatch(batchId));
+        Assert.Equal(0, JsonSerializer.SerializeToElement(outside.Value).GetProperty("StudentCount").GetInt32());
+        var invalid = done with { Status = (GraduationClearanceRecordStatus)99 };
+        var error = Assert.IsAssignableFrom<ObjectResult>(await college.UpdateRecord(record.Id, invalid, default));
+        Assert.IsAssignableFrom<ProblemDetails>(error.Value);
+        Assert.IsType<ConflictObjectResult>(await manager.Close(batchId, default));
+        Assert.IsType<NoContentResult>(await college.UpdateRecord(record.Id, done, default));
+        var otherStudent = new GraduationClearanceController(db, new StudentDataScope(Guid.NewGuid()));
+        Assert.Null(Assert.IsType<OkObjectResult>(await otherStudent.GetMyClearance(default)).Value);
+        var mine = Assert.IsType<OkObjectResult>(await student.GetMyClearance(default));
+        Assert.Equal("确认", JsonSerializer.SerializeToElement(mine.Value).GetProperty("Items")[0].GetProperty("Notes").GetString());
+        Assert.IsType<NoContentResult>(await manager.Close(batchId, default));
+        Assert.IsType<ConflictObjectResult>(await manager.Generate(batchId, default));
+        Assert.IsType<ConflictObjectResult>(await college.UpdateRecord(record.Id, done, default));
+        Assert.IsType<ConflictObjectResult>(await manager.Close(batchId, default));
     }
 
     [Fact]

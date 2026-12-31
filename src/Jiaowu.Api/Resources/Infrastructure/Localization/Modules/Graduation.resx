@@ -52,4 +52,5 @@
   <data name="GraduationAudits.Result.InvalidDecision" xml:space="preserve"><value>请选择有效的结论，并填写 5 至 500 个字符的复核意见。</value></data>
   <data name="DegreeAwards.Messages.AuditChanged" xml:space="preserve"><value>部分学生缺少已发布的毕业资格结果，或试算依据已变更。请核对毕业资格发布情况，必要时重新计算并复核学位结果。</value></data>
   <data name="GraduationAudits.Batch.RecalculateFailed" xml:space="preserve"><value>上次计算失败，请重新计算并复核结果后再发布。</value></data>
+  <data name="GraduationClearance.Messages.InvalidRecordStatus" xml:space="preserve"><value>离校办理状态无效。</value></data>
 </root>
