@@ -132,6 +132,7 @@ async function exportRows(columns: number[], filename: string, format: string) {
       academicTermId: filters.academicTermId || undefined,
       collegeId: filters.collegeId || undefined,
       keyword: filters.keyword.trim() || undefined,
+      attentionOnly: filters.attentionOnly || undefined,
       columns: columns.join(','), format,
     } }, filename)
   } catch (error) { ElMessage.error(apiErrorMessage(error)) }

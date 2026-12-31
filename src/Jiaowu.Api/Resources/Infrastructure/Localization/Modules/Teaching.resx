@@ -51,6 +51,7 @@
   <data name="TeachingMonitoring.Attention.LabReturned" xml:space="preserve"><value>实验成绩已退回</value></data>
   <data name="TeachingMonitoring.Messages.DeadlineBeforeTerm" xml:space="preserve"><value>成绩截止时间不能早于学期开始时间。</value></data>
   <data name="TeachingMonitoring.Messages.InvalidReminderCooldown" xml:space="preserve"><value>催办冷却时间必须在 1 到 168 小时之间。</value></data>
+  <data name="TeachingMonitoring.Messages.InvalidReminderKind" xml:space="preserve"><value>请选择有效的催办类型。</value></data>
   <data name="TeachingMonitoring.Messages.OperationFailed" xml:space="preserve"><value>无法完成教学监测操作</value></data>
   <data name="TeachingMonitoring.Messages.ReminderCooldown" xml:space="preserve"><value>同类催办在 {0} 小时内已经发送，请勿重复操作。</value></data>
   <data name="TeachingMonitoring.Messages.TeacherAccountUnavailable" xml:space="preserve"><value>该教学班没有关联可接收消息的任课教师账号。</value></data>

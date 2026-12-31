@@ -1,3 +1,6 @@
+using System.Globalization;
+using ClosedXML.Excel;
+using Jiaowu.Api.Modules.TeachingMonitoring.Contracts;
 using System.Text.Json;
 using Jiaowu.Api.Controllers;
 using Jiaowu.Api.Domain.Academic;
@@ -60,6 +63,14 @@ public sealed class TeachingMonitoringControllerTests
     {
         await using var fixture = await MonitoringFixture.CreateAsync();
         var controller = new TeachingMonitoringController(fixture.Db, fixture.CollegeScope);
+        fixture.Db.TeachingMonitoringSettings.Add(new TeachingMonitoringSetting
+        {
+            AcademicTermId = fixture.Term.Id,
+            GradeDeadline = DateTime.UtcNow.AddDays(2),
+            ExperimentGradeDeadline = DateTime.UtcNow.AddDays(2),
+            ReminderCooldownHours = 24
+        });
+        await fixture.Db.SaveChangesAsync();
 
         var result = Assert.IsType<OkObjectResult>(await controller.GetOverview(
             fixture.Term.Id,
@@ -120,6 +131,62 @@ public sealed class TeachingMonitoringControllerTests
             new TeachingMonitoringReminderRequest(TeachingMonitoringReminderKind.All, null),
             CancellationToken.None);
         Assert.IsType<ConflictObjectResult>(duplicate);
+    }
+
+    [Fact]
+    public async Task NotificationFailure_DoesNotStartCooldown()
+    {
+        await using var fixture = await MonitoringFixture.CreateAsync();
+        var controller = new TeachingMonitoringController(fixture.Db, fixture.AllScope);
+        await fixture.Db.Database.ExecuteSqlRawAsync("""
+            CREATE TRIGGER fail_notification BEFORE INSERT ON Notifications
+            BEGIN SELECT RAISE(ABORT, 'notification failure'); END;
+            """);
+        var request = new TeachingMonitoringReminderRequest(TeachingMonitoringReminderKind.All, null);
+        await Assert.ThrowsAsync<DbUpdateException>(() => controller.Remind(fixture.ActiveTask.Id, request, default));
+        Assert.False(await fixture.Db.TeachingMonitoringReminders.AnyAsync());
+        Assert.False(await fixture.Db.Notifications.AnyAsync());
+        await fixture.Db.Database.ExecuteSqlRawAsync("DROP TRIGGER fail_notification");
+        Assert.IsType<NoContentResult>(await controller.Remind(fixture.ActiveTask.Id, request, default));
+    }
+
+    [Theory]
+    [InlineData("zh-CN", "教学监测", "已发布")]
+    [InlineData("en-US", "Teaching monitoring", "Published")]
+    public async Task ExportAndOverview_IncludeOverdueLabsAndRespectTeacherAndCollegeFilters(
+        string culture, string sheet, string published)
+    {
+        await using var fixture = await MonitoringFixture.CreateAsync();
+        var controller = new TeachingMonitoringController(fixture.Db, fixture.CollegeScope);
+        fixture.Db.TeachingMonitoringSettings.Add(new TeachingMonitoringSetting
+        {
+            AcademicTermId = fixture.Term.Id,
+            GradeDeadline = DateTime.UtcNow.AddDays(2),
+            ExperimentGradeDeadline = DateTime.UtcNow.AddDays(-2),
+            ReminderCooldownHours = 24
+        });
+        await fixture.Db.SaveChangesAsync();
+        var result = Assert.IsType<OkObjectResult>(await controller.GetOverview(
+            fixture.Term.Id, keyword: "T-MON", attentionOnly: true));
+        Assert.Equal(1, JsonSerializer.SerializeToElement(result.Value).GetProperty("Total").GetInt32());
+        var original = CultureInfo.CurrentUICulture;
+        try
+        {
+            CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo(culture);
+            var file = Assert.IsType<FileContentResult>(await controller.Export(
+                fixture.Term.Id, keyword: "T-MON", attentionOnly: true));
+            using var stream = new MemoryStream(file.FileContents);
+            using var workbook = new XLWorkbook(stream);
+            var cells = workbook.Worksheet(sheet).CellsUsed().Select(c => c.GetString()).ToList();
+            Assert.Contains("MON-001", cells);
+            Assert.Contains(published, cells);
+            Assert.DoesNotContain("MON-002", cells);
+            Assert.DoesNotContain("MON-003", cells);
+        }
+        finally
+        {
+            CultureInfo.CurrentUICulture = original;
+        }
     }
 
     private sealed class MonitoringFixture : IAsyncDisposable

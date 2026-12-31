@@ -44,3 +44,22 @@ test('monitoring saves the cooldown against the displayed term', async ({ page }
   await dialog.locator('.el-dialog__footer .el-button--primary').click()
   await expect.poll(() => saves).toEqual([expect.objectContaining({ reminderCooldownHours: 13 })])
 })
+
+test('monitoring export keeps the attention filter and teacher keyword', async ({ page }) => {
+  await moduleSession(page, 'SuperAdmin')
+  await page.route('**/api/licenses/status', route => route.fulfill({ json: { isLicensed: true } }))
+  await page.route('**/api/base-data/terms', route => route.fulfill({ json: [{ id: 'spring', name: '春季', isCurrent: true }] }))
+  await page.route('**/api/teaching-monitoring?*', route => route.fulfill({ json: { items: [], total: 0 } }))
+  await page.route('**/api/teaching-monitoring/export-columns', route => route.fulfill({ json: ['学期', '教师'] }))
+  await page.route('**/api/teaching-monitoring/export?*', route => route.fulfill({ body: 'test' }))
+  await page.goto('/teaching-monitoring')
+  await page.locator('.filter-panel .el-input input').last().fill(' T-MON ')
+  await page.getByText('仅看需跟进', { exact: true }).click()
+  await page.locator('.page-actions').getByRole('button', { name: '导出' }).click()
+  const exported = page.waitForRequest(request => request.url().includes('/teaching-monitoring/export?'))
+  await page.getByRole('dialog').locator('.el-dialog__footer .el-button--primary').click()
+  const params = new URL((await exported).url()).searchParams
+  expect(params.get('attentionOnly')).toBe('true')
+  expect(params.get('keyword')).toBe('T-MON')
+  expect(params.get('academicTermId')).toBe('spring')
+})

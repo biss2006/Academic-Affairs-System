@@ -51,6 +51,7 @@
   <data name="TeachingMonitoring.Attention.LabReturned" xml:space="preserve"><value>Lab grades returned</value></data>
   <data name="TeachingMonitoring.Messages.DeadlineBeforeTerm" xml:space="preserve"><value>The grade deadline must not be before the start of the term.</value></data>
   <data name="TeachingMonitoring.Messages.InvalidReminderCooldown" xml:space="preserve"><value>The reminder interval must be between 1 and 168 hours.</value></data>
+  <data name="TeachingMonitoring.Messages.InvalidReminderKind" xml:space="preserve"><value>Select a valid reminder type.</value></data>
   <data name="TeachingMonitoring.Messages.OperationFailed" xml:space="preserve"><value>The teaching monitoring operation could not be completed</value></data>
   <data name="TeachingMonitoring.Messages.ReminderCooldown" xml:space="preserve"><value>A reminder of this type was sent within the last {0} hours.</value></data>
   <data name="TeachingMonitoring.Messages.TeacherAccountUnavailable" xml:space="preserve"><value>This class has no linked teacher account that can receive messages.</value></data>
