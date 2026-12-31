@@ -12,6 +12,7 @@ using Jiaowu.Api.Domain.System;
 using Jiaowu.Api.Infrastructure.BackgroundJobs;
 using Jiaowu.Api.Infrastructure.Branding;
 using Jiaowu.Api.Infrastructure.Grades;
+using Jiaowu.Api.Modules.Graduation.Application.Commands;
 using Jiaowu.Api.Infrastructure.Configuration;
 using Jiaowu.Api.Infrastructure.Auth;
 using Jiaowu.Api.Infrastructure.Analytics;
@@ -559,6 +560,8 @@ builder.Services.AddOptions<GradeAppealOptions>()
         "GradeAppeals:WindowDays 必须在 1 到 180 天之间。")
     .ValidateOnStart();
 builder.Services.AddScoped<CourseGradeStatisticsRefreshScheduler>();
+builder.Services.AddScoped<Jiaowu.Api.Modules.Grades.Contracts.IGradeCorrectionPolicy,
+    Jiaowu.Api.Modules.Grades.Application.GradeCorrectionPolicy>();
 builder.Services.AddScoped<GraduationRetakeGradeReminderService>();
 builder.Services.AddOptions<NotificationDeliveryOptions>()
     .Bind(builder.Configuration.GetSection(NotificationDeliveryOptions.SectionName))

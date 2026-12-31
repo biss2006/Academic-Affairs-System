@@ -1,8 +1,11 @@
 using Jiaowu.Api.Controllers;
 using Jiaowu.Api.Domain.Academic;
 using Jiaowu.Api.Domain.Identity;
-using Jiaowu.Api.Infrastructure.Grades;
+using Jiaowu.Api.Modules.Grades.Application;
+using Jiaowu.Api.Modules.Graduation.Application.Commands;
+using Jiaowu.Api.Modules.Graduation.Contracts;
 using Jiaowu.Api.Infrastructure.Persistence;
+using Jiaowu.Api.Infrastructure.Localization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
@@ -80,13 +83,30 @@ public sealed class GraduationRetakeGradeReminderTests
 
         var controller = new GraduationRetakeGradeRemindersController(db, new FixedTimeProvider(now));
         var request = new GraduationRetakeGradeReminderRequest(term.Id, localSendAt);
+        var missing = Guid.NewGuid();
+        Assert.IsType<NotFoundResult>(await controller.Get(missing, default));
+        Assert.IsType<NotFoundResult>(await controller.Save(missing, request, default));
+        Assert.IsType<NotFoundResult>(await controller.Cancel(missing, default));
+        var pastTime = Assert.IsAssignableFrom<ObjectResult>(
+            await controller.Save(batch.Id, request with { SendAt = now }, default));
+        Assert.Equal(SharedResourceText.Get("GraduationRetakeGradeReminders.Messages.FutureTimeRequired"),
+            Assert.IsAssignableFrom<ProblemDetails>(pastTime.Value).Detail);
+        var unknownTerm = Assert.IsAssignableFrom<ObjectResult>(
+            await controller.Save(batch.Id, request with { AcademicTermId = missing }, default));
+        Assert.Equal(SharedResourceText.Get("GraduationRetakeGradeReminders.Messages.ActiveTermRequired"),
+            Assert.IsAssignableFrom<ProblemDetails>(unknownTerm.Value).Detail);
+        Assert.Empty(await db.GraduationRetakeGradeReminders.ToListAsync());
         Assert.IsType<NoContentResult>(await controller.Save(batch.Id, request, default));
         Assert.IsType<NoContentResult>(await controller.Cancel(batch.Id, default));
         Assert.IsType<NoContentResult>(await controller.Get(batch.Id, default));
         Assert.IsType<NoContentResult>(await controller.Save(batch.Id, request, default));
         Assert.IsType<NoContentResult>(await controller.Save(batch.Id, request with { SendAt = localSendAt.AddMinutes(1) }, default));
         var sendAt = localSendAt.AddMinutes(1).UtcDateTime;
-        var worker = new GraduationRetakeGradeReminderService(db, NullLogger<GraduationRetakeGradeReminderService>.Instance);
+        var settings = Assert.IsType<OkObjectResult>(await controller.Get(batch.Id, default));
+        var payload = System.Text.Json.JsonSerializer.SerializeToElement(settings.Value);
+        Assert.Equal(sendAt, payload.GetProperty("SendAt").GetDateTime());
+        Assert.Equal(DateTimeKind.Utc, payload.GetProperty("SendAt").GetDateTime().Kind);
+        var worker = new GraduationRetakeGradeReminderService(db, new GradeCorrectionPolicy(), NullLogger<GraduationRetakeGradeReminderService>.Instance);
         await worker.SendDueAsync(sendAt.AddSeconds(-1), default);
         Assert.Empty(await db.Notifications.ToListAsync());
 
@@ -118,6 +138,7 @@ public sealed class GraduationRetakeGradeReminderTests
         Assert.Equal($"/grades?taskId={noSheetTask.Id}", noSheetNotice.LinkUrl);
         Assert.All(notifications, x => Assert.NotNull(x.ExternalDeliveryPlannedAt));
         Assert.Equal(3, (await db.GraduationRetakeGradeReminders.AsNoTracking().SingleAsync()).NotificationCount);
+        Assert.IsType<ConflictObjectResult>(await controller.Save(batch.Id, request, default));
         Assert.IsType<ConflictObjectResult>(await controller.Cancel(batch.Id, default));
 
         Teacher AddTeacher(string number, bool enabled = true)
