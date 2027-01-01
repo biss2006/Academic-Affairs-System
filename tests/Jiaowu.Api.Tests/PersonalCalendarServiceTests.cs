@@ -1,4 +1,6 @@
 using System.Text;
+using Jiaowu.Api.Modules.Timetables.Application.Commands;
+using Jiaowu.Api.Modules.Timetables.Application.Queries;
 using Jiaowu.Api.Domain.Academic;
 using Jiaowu.Api.Domain.Identity;
 using Jiaowu.Api.Infrastructure.Auth;
@@ -466,6 +468,34 @@ public sealed class PersonalCalendarServiceTests : IAsyncLifetime
 
         user.CalendarSubscriptionStamp = null;
         Assert.False(service.IsAccessTokenValid(user, originalToken));
+    }
+
+    [Fact]
+    public async Task Enable_is_idempotent_and_rotation_and_disable_invalidate_saved_tokens()
+    {
+        var user = new ApplicationUser { Id = Guid.NewGuid(), UserName = "subscriber", DisplayName = "Subscriber" };
+        _db.Add(user);
+        await _db.SaveChangesAsync();
+        var service = CreateService();
+        var commands = new CalendarSubscriptions(_db);
+        var queries = new CalendarQueries(_db, service);
+        await commands.EnableAsync(user, false, default);
+        var token = service.CreateAccessToken(user);
+        await commands.EnableAsync(user, false, default);
+        Assert.Equal(token, service.CreateAccessToken(user));
+        await commands.EnableAsync(user, true, default);
+        _db.ChangeTracker.Clear();
+        var reloaded = await queries.EnabledUserAsync(user.Id, default);
+        Assert.NotNull(reloaded);
+        Assert.False(service.IsAccessTokenValid(reloaded, token));
+        var rotated = service.CreateAccessToken(reloaded);
+        Assert.True(service.IsAccessTokenValid(reloaded, rotated));
+        await commands.DisableAsync(reloaded, default);
+        _db.ChangeTracker.Clear();
+        var disabled = await queries.EnabledUserAsync(user.Id, default);
+        Assert.NotNull(disabled);
+        Assert.False(service.IsAccessTokenValid(disabled, rotated));
+        Assert.Null(disabled.CalendarSubscriptionCreatedAt);
     }
 
     private PersonalCalendarService CreateService() => new(

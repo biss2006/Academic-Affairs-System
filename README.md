@@ -187,6 +187,8 @@ Web 与 Capacitor 构建都会运行 `pnpm --dir web modules:check`。业务模�
 
 `src/Jiaowu.Api/Modules/Operations/` 负责运维摘要、告警、审计日志、失败任务查询和 Swagger 设置。`/api/operations` 的失败任务列表在数据库合并分页，按完成时间（缺失时用创建时间）、任务类型和 ID 排序。摘要统计最近 7 天，列表默认查询最近 30 天。
 
+`src/Jiaowu.Api/Modules/Timetables/` 提供已发布课表、个人课表、日历订阅、管理端课表和空闲教室查询。个人查询及 Excel、PDF 导出使用相同的师生身份解析，个人课表不进入公开课表缓存。管理端批量导出逐项检查权限。
+
 `src/Jiaowu.Api/Modules/Dashboard/` 提供工作台概览、分角色问候语和待办统计。独立问候语入口沿用轻量查询，完整概览复用已计算的统计与待办。
 
 `src/Jiaowu.Api/Modules/BaseData/` 提供基础数据与课程库的查询、维护和 Excel 批量导入导出。HTTP 入口沿用 `/api/base-data` 和 `/api/courses`，C# 请求与列表类型位于 `Jiaowu.Api.Modules.BaseData.Contracts`。课程列表和导出共用数据范围及筛选，导入预览与正式写入共用校验。模板支持中英文列头，兼容原中文模板。
