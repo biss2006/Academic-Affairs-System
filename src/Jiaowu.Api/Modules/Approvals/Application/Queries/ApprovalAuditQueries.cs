@@ -1,6 +1,7 @@
 using Jiaowu.Api.Domain.Academic;
 using Jiaowu.Api.Domain.Identity;
 using Jiaowu.Api.Infrastructure.Auth;
+using Jiaowu.Api.Infrastructure.Localization;
 using Jiaowu.Api.Infrastructure.Persistence;
 using Jiaowu.Api.Modules.Approvals.Contracts;
 using Microsoft.EntityFrameworkCore;
@@ -42,10 +43,14 @@ internal sealed class ApprovalAuditQueries(AppDbContext db, ApprovalQueryScope s
             if (receiving is not null && !events.Any(x => x.ActorId == receiving.ActorId && x.Time == receiving.Time)) events.Add(receiving);
         }
         if (type == "StudentDiscipline")
+        {
+            var legacyLabel = SharedResourceText.GetDefault("StudentDisciplines.History.BeforeEdit");
+            var editLabel = SharedResourceText.Get("StudentDisciplines.History.BeforeEdit");
             events.AddRange(await db.StudentDisciplineEvents.AsNoTracking().Where(x => x.StudentDisciplineId == id)
                 .Select(x => new ApprovalAuditEvent(x.OccurredAt, x.ActorUserId,
                     db.Users.Where(u => u.Id == x.ActorUserId).Select(u => u.DisplayName).FirstOrDefault(),
-                    x.ToState.ToString(), x.Comment)).ToListAsync(ct));
+                    x.ToState.ToString(), x.FromState == x.ToState && (x.Comment == null || x.Comment == legacyLabel) ? editLabel : x.Comment)).ToListAsync(ct));
+        }
         if (type == "TeachingImprovement")
             events.AddRange(await db.TeachingImprovementReviews.AsNoTracking().Where(x => x.TeachingImprovementPlanId == id)
                 .Select(x => new ApprovalAuditEvent(x.ReviewedAt, x.ReviewerUserId,

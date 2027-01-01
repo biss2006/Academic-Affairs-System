@@ -1,3 +1,4 @@
+using Jiaowu.Api.Modules.StudentDisciplines.Contracts;
 using Jiaowu.Api.Modules.Scheduling.Contracts;
 using Jiaowu.Api.Infrastructure.Localization;
 using Jiaowu.Api.Domain.Academic;

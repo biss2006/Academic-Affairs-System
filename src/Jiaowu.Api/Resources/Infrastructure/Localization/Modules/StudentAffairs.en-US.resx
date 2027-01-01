@@ -82,4 +82,5 @@
   <data name="StudentStatusChanges.Search.MinimumLength" xml:space="preserve"><value>Enter at least two characters of a student number or name.</value></data>
   <data name="StudentStatusChanges.Student.Archived" xml:space="preserve"><value>An archived student record cannot start a new status change.</value></data>
   <data name="StudentStatusChanges.StudentProfile.NotLinked" xml:space="preserve"><value>The current account is not linked to a student record.</value></data>
+  <data name="StudentDisciplines.History.BeforeEdit" xml:space="preserve"><value>Record before editing</value></data>
 </root>

@@ -183,6 +183,8 @@ Web 与 Capacitor 构建都会运行 `pnpm --dir web modules:check`。业务模�
 
 `src/Jiaowu.Api/Modules/CampusServices/` 负责收费项目、学费名单、学分核算快照、账单和支付。保留 `/api/fee-catalog` 和 `/api/tuition` 入口。校园报名、订单和钱包沿用 /api/campus-registrations 入口，申请和审核由 Approvals 模块处理。报名、学费与收费项目在各自的事务内共用余额条件扣减与流水写入逻辑。学费和余额调整模板支持中英文表头及旧中文模板。
 
+学生处分模块位于 `src/Jiaowu.Api/Modules/StudentDisciplines/`。沿用 `/api/student-disciplines` 入口，列表、详情、导出、附件和状态变更共用数据范围检查。提交仍受审批时间窗约束，修改前的内容保存在事件快照中。
+
 `src/Jiaowu.Api/Modules/BaseData/` 提供基础数据与课程库的查询、维护和 Excel 批量导入导出。HTTP 入口沿用 `/api/base-data` 和 `/api/courses`，C# 请求与列表类型位于 `Jiaowu.Api.Modules.BaseData.Contracts`。课程列表和导出共用数据范围及筛选，导入预览与正式写入共用校验。模板支持中英文列头，兼容原中文模板。
 
 `src/Jiaowu.Api/Modules/Graduation/` 提供培养方案管理、学生修读进度、学业规划、毕业资格审核、毕业生重修成绩提醒、离校办理和学位授予。HTTP 入口沿用 `/api/curriculum-plans`、`/api/student/curriculum-plan`、`/api/student/academic-planning`、`/api/graduation-audits`、`/api/graduation-clearance` 和 `/api/degree-awards`。直接调用 C# 的代码从 `Jiaowu.Api.Modules.Graduation.Contracts` 引用请求类型，从 `Jiaowu.Api.Modules.Graduation.Domain` 引用学业规划和审核规则。

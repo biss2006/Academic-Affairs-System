@@ -527,4 +527,13 @@
   <data name="Exports.Campus.Payment.Paid" xml:space="preserve"><value>Paid</value></data>
   <data name="Exports.Campus.Payment.Cancelled" xml:space="preserve"><value>Cancelled</value></data>
   <data name="Exports.Campus.Payment.None" xml:space="preserve"><value>—</value></data>
+  <data name="Exports.DisciplineState.Draft" xml:space="preserve"><value>Draft</value></data>
+  <data name="Exports.DisciplineState.Submitted" xml:space="preserve"><value>Pending college review</value></data>
+  <data name="Exports.DisciplineState.CollegeApproved" xml:space="preserve"><value>Pending university review</value></data>
+  <data name="Exports.DisciplineState.Effective" xml:space="preserve"><value>Approved</value></data>
+  <data name="Exports.DisciplineState.Rejected" xml:space="preserve"><value>Rejected</value></data>
+  <data name="Exports.DisciplineState.Withdrawn" xml:space="preserve"><value>Withdrawn</value></data>
+  <data name="Exports.DisciplineState.Lifted" xml:space="preserve"><value>Lifted</value></data>
+  <data name="Exports.DisciplineState.Revoked" xml:space="preserve"><value>Revoked</value></data>
+  <data name="Exports.DisciplineState.Unknown" xml:space="preserve"><value>Unknown</value></data>
 </root>
