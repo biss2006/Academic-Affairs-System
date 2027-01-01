@@ -80,4 +80,8 @@
   <data name="Sso.Messages.UnbindFirst" xml:space="preserve"><value>当前账号已绑定统一身份账号，请先解绑后再更换绑定。</value></data>
   <data name="Sso.Messages.NoPassword" xml:space="preserve"><value>当前账号没有本地密码，不能自行解绑，请联系管理员处理。</value></data>
   <data name="Sso.Messages.UnbindFailed" xml:space="preserve"><value>解除统一身份绑定失败，请稍后重试。</value></data>
+  <data name="Auth.Activation.RecordMismatch" xml:space="preserve"><value>填写的信息与在籍学生档案不完全一致，请核对后重试。</value></data>
+  <data name="Auth.Activation.TicketInvalid" xml:space="preserve"><value>激活凭据无效或已过期，请联系管理员。</value></data>
+  <data name="Auth.Activation.AlreadyActive" xml:space="preserve"><value>该学号已经激活，请直接登录；如忘记密码请联系管理员重置。</value></data>
+  <data name="Auth.Activation.AccountNotLinked" xml:space="preserve"><value>该学号已有登录账号但未正确关联，请联系管理员处理。</value></data>
 </root>

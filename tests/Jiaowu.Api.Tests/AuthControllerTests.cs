@@ -1,3 +1,4 @@
+using Jiaowu.Api.Modules.Identity.Contracts;
 using Microsoft.AspNetCore.DataProtection;
 using Jiaowu.Api.Controllers;
 using Jiaowu.Api.Domain.Academic;

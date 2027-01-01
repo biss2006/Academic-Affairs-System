@@ -80,4 +80,8 @@
   <data name="Sso.Messages.UnbindFirst" xml:space="preserve"><value>Unlink the current identity before linking another one.</value></data>
   <data name="Sso.Messages.NoPassword" xml:space="preserve"><value>This account has no local password. Contact an administrator to unlink it.</value></data>
   <data name="Sso.Messages.UnbindFailed" xml:space="preserve"><value>Could not unlink the identity. Try again later.</value></data>
+  <data name="Auth.Activation.RecordMismatch" xml:space="preserve"><value>The information does not match an active student record. Check your details and try again.</value></data>
+  <data name="Auth.Activation.TicketInvalid" xml:space="preserve"><value>The activation ticket is invalid or has expired. Contact an administrator.</value></data>
+  <data name="Auth.Activation.AlreadyActive" xml:space="preserve"><value>This account has already been activated. Sign in or contact an administrator to reset your password.</value></data>
+  <data name="Auth.Activation.AccountNotLinked" xml:space="preserve"><value>An account exists for this student number but is not correctly linked. Contact an administrator.</value></data>
 </root>

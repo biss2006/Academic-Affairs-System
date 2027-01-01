@@ -1,3 +1,5 @@
+using Jiaowu.Api.Modules.Identity.Application.Commands;
+using Jiaowu.Api.Modules.Identity.Contracts;
 using Jiaowu.Api.Infrastructure.Localization;
 using System.ComponentModel.DataAnnotations;
 using System.Security.Claims;
@@ -77,68 +79,15 @@ public sealed class AuthController(
         StudentActivationRequest request,
         CancellationToken cancellationToken)
     {
-        var name = request.Name.Trim();
-        var studentNumber = request.StudentNumber.Trim();
-        var executionStrategy = db.Database.CreateExecutionStrategy();
-        return await executionStrategy.ExecuteAsync<ActionResult>(async () =>
+        var command = new StudentActivationCommand(db, userManager, activationTickets);
+        return await command.ActivateAsync(request, cancellationToken) switch
         {
-            var student = await db.Students
-                .Include(x => x.AdministrativeClass)
-                .ThenInclude(x => x!.Major)
-                .FirstOrDefaultAsync(x =>
-                        x.Status == StudentStatus.Active && !x.IsArchived &&
-                        x.Name == name &&
-                        x.StudentNumber == studentNumber &&
-                        x.EnrollmentYear == request.Grade &&
-                        x.AdministrativeClassId == request.AdministrativeClassId &&
-                        x.AdministrativeClass!.Grade == request.Grade &&
-                        x.AdministrativeClass.MajorId == request.MajorId &&
-                        x.AdministrativeClass.Major!.CollegeId == request.CollegeId,
-                    cancellationToken);
-            if (student is null)
-                return ActivationProblem(
-                    "填写的信息与在籍学生档案不完全一致，请核对后重试。",
-                    StatusCodes.Status400BadRequest);
-            if (!activationTickets.Matches(request.ActivationTicket, student.Id, student.UpdatedAt.Ticks))
-                return ActivationProblem("激活凭据无效或已过期，请联系管理员。", StatusCodes.Status400BadRequest);
-            if (student.UserId.HasValue)
-                return ActivationProblem(
-                    "该学号已经激活，请直接登录；如忘记密码请联系管理员重置。",
-                    StatusCodes.Status409Conflict);
-            if (await userManager.FindByNameAsync(studentNumber) is not null)
-                return ActivationProblem(
-                    "该学号已有登录账号但未正确关联，请联系管理员处理。",
-                    StatusCodes.Status409Conflict);
-
-            await using var transaction =
-                await db.Database.BeginTransactionAsync(cancellationToken);
-            var user = new ApplicationUser
-            {
-                UserName = studentNumber,
-                DisplayName = student.Name,
-                StaffNumber = studentNumber,
-                CollegeId = request.CollegeId,
-                IsEnabled = true,
-                LockoutEnabled = true
-            };
-            var result = await userManager.CreateAsync(user, request.Password);
-            if (!result.Succeeded)
-            {
-                await transaction.RollbackAsync(cancellationToken);
-                return IdentityValidationProblem(result);
-            }
-            result = await userManager.AddToRoleAsync(user, SystemRoles.Student);
-            if (!result.Succeeded)
-            {
-                await transaction.RollbackAsync(cancellationToken);
-                return IdentityValidationProblem(result);
-            }
-
-            student.UserId = user.Id;
-            await db.SaveChangesAsync(cancellationToken);
-            await transaction.CommitAsync(cancellationToken);
-            return Ok(new { UserName = studentNumber });
-        });
+            ActivationResult.Activated account => Ok(new { account.UserName }),
+            ActivationResult.Invalid error => ActivationProblem(error.Detail, StatusCodes.Status400BadRequest),
+            ActivationResult.Conflict error => ActivationProblem(error.Detail, StatusCodes.Status409Conflict),
+            ActivationResult.Rejected error => IdentityValidationProblem(error.Result),
+            _ => throw new InvalidOperationException()
+        };
     }
 
     [AllowAnonymous]
@@ -385,16 +334,6 @@ public sealed record TwoFactorRequiredResponse(string TwoFactorTicket)
 
 public sealed record RefreshTokenRequest(
     [Required, MinLength(40), MaxLength(200)] string RefreshToken);
-
-public sealed record StudentActivationRequest(
-    [Required, MaxLength(50)] string Name,
-    [Required, MaxLength(30)] string StudentNumber,
-    Guid CollegeId,
-    Guid MajorId,
-    [Range(2000, 2200)] int Grade,
-    Guid AdministrativeClassId,
-    [Required, MinLength(8), MaxLength(100)] string Password,
-    [Required, MaxLength(1024)] string ActivationTicket);
 
 public sealed record LoginResponse(
     string Token,

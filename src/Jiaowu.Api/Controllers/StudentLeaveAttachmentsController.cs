@@ -1,3 +1,4 @@
+using Jiaowu.Api.Modules.Approvals.Application.Commands;
 using Jiaowu.Api.Infrastructure.Localization;
 using System.ComponentModel.DataAnnotations;
 using System.Net.Mime;
@@ -20,7 +21,7 @@ public sealed class StudentLeaveAttachmentsController(
     AppDbContext db, ICurrentUserDataScope scope, IConfiguration configuration, IWebHostEnvironment environment,
     ILogger<StudentLeaveAttachmentsController> logger) : ControllerBase
 {
-    private const string ApprovalType = "StudentLeave";
+    private const string ApprovalType = LeaveAttachmentCommand.ApprovalType;
     private readonly ApprovalAttachmentStorage storage = new(configuration, environment);
 
     [HttpGet("policy")]
@@ -28,7 +29,7 @@ public sealed class StudentLeaveAttachmentsController(
     public async Task<IActionResult> Policy(CancellationToken ct)
     {
         var policy = await db.ApprovalAttachmentPolicies.AsNoTracking().SingleOrDefaultAsync(x => x.ApprovalType == ApprovalType, ct)
-            ?? ApprovalAttachmentPoliciesController.Default(ApprovalType);
+            ?? ApprovalAttachmentPolicy.Default(ApprovalType);
         return Ok(new { policy.AllowedExtensions, policy.MaxFileBytes, policy.MaxFileCount });
     }
 
@@ -41,59 +42,11 @@ public sealed class StudentLeaveAttachmentsController(
     [ApprovalWindow("StudentLeave")]
     public async Task<IActionResult> Create([FromForm] CreateLeaveWithAttachments request, CancellationToken ct)
     {
-        if (!Enum.IsDefined(request.Type) || request.StartAt == default || request.EndAt <= request.StartAt ||
-            string.IsNullOrWhiteSpace(request.Reason) || request.Reason.Trim().Length > 500)
-            return BadRequest(new { message = SharedResourceText.Get("StudentLeaveAttachments.Messages.InvalidLeaveRequest") });
-        var studentId = await db.Students.Where(x => x.UserId == scope.Current.UserId).Select(x => (Guid?)x.Id).FirstOrDefaultAsync(ct);
-        if (studentId is null) return Forbid();
-        var policy = await db.ApprovalAttachmentPolicies.AsNoTracking().SingleOrDefaultAsync(x => x.ApprovalType == ApprovalType, ct)
-            ?? ApprovalAttachmentPoliciesController.Default(ApprovalType);
-        if (request.Files.Sum(x => x.Length) > 104_857_600)
-            return BadRequest(new { message = SharedResourceText.Get("StudentLeaveAttachments.Messages.AttachmentsTotalTooLarge") });
-        for (var i = 0; i < request.Files.Count; i++)
-        {
-            var file = request.Files[i];
-            var error = ApprovalAttachmentValidation.Validate(policy, file.FileName, file.Length, i);
-            if (error != AttachmentValidationError.None)
-                return BadRequest(new { message = SharedResourceText.Get("StudentLeaveAttachments.Messages.AttachmentLimits"), error = error.ToString() });
-        }
-        var provider = await db.ApprovalAttachmentStorageSettings.AsNoTracking()
-            .Where(x => x.Id == ApprovalAttachmentStorageController.SettingId).Select(x => x.Provider).SingleOrDefaultAsync(ct) ?? "Local";
-        var leave = new StudentLeave { StudentId = studentId.Value, Type = request.Type, StartAt = request.StartAt.UtcDateTime,
-            EndAt = request.EndAt.UtcDateTime, Reason = request.Reason.Trim() };
-        var writtenKeys = new List<string>();
-        var saving = false;
-        try
-        {
-            foreach (var file in request.Files)
-            {
-                var key = Guid.NewGuid().ToString("N");
-                await using var source = file.OpenReadStream();
-                try { await storage.PutAsync(provider, key, source, ct); }
-                catch (Exception ex)
-                {
-                    logger.LogWarning(ex, "Attachment write did not complete for storage key {StorageKey}; check for an orphaned remote object.", key);
-                    throw;
-                }
-                writtenKeys.Add(key);
-                db.ApprovalAttachments.Add(new ApprovalAttachment { ApprovalType = ApprovalType, ApprovalId = leave.Id,
-                    UploadedByUserId = scope.Current.UserId, FileName = file.FileName, Length = file.Length,
-                    StorageProvider = provider, StorageKey = key });
-            }
-            db.StudentLeaves.Add(leave);
-            saving = true;
-            await db.SaveChangesAsync(ct);
-            return Ok(new { leave.Id });
-        }
-        catch
-        {
-            if (saving)
-                logger.LogError("Attachment database save failed or its outcome is unknown for application {LeaveId}; retained storage keys {StorageKeys} for reconciliation.", leave.Id, string.Join(',', writtenKeys));
-            else foreach (var key in writtenKeys)
-                    try { await storage.DeleteAsync(provider, key, CancellationToken.None); }
-                    catch (Exception ex) { logger.LogError(ex, "Failed to remove orphaned attachment {StorageKey}.", key); }
-            throw;
-        }
+        var command = new LeaveAttachmentCommand(db, scope, storage, logger);
+        var result = await command.CreateAsync(request.Type, request.StartAt, request.EndAt, request.Reason, request.Files, ct);
+        return result is LeaveAttachmentError error
+            ? BadRequest(new { message = error.Message, error = error.Error })
+            : this.ApprovalMessageResponse(result);
     }
 
     [HttpGet("{leaveId:guid}")]

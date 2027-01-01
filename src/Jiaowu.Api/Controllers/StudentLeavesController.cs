@@ -1,3 +1,4 @@
+using Jiaowu.Api.Modules.Approvals.Contracts;
 using Jiaowu.Api.Modules.Approvals.Application.Commands;
 using Jiaowu.Api.Infrastructure.Localization;
 using System.ComponentModel.DataAnnotations;
@@ -54,25 +55,17 @@ public sealed class StudentLeavesController(AppDbContext db, ICurrentUserDataSco
         .Select(x => new { x.Id, x.Type, x.StartAt, x.EndAt, x.Reason, x.Status, x.CreatedAt, x.ReviewedAt, x.ReviewComment })
         .ToListAsync(ct));
 
+    private StudentLeaveCommands Commands => new(db, scope);
+
     [HttpPost]
     [Authorize(Roles = SystemRoles.Student)]
     [ApprovalWindow("StudentLeave")]
-    public async Task<IActionResult> Create(CreateStudentLeaveRequest request, CancellationToken ct)
-    {
-        if (!Enum.IsDefined(request.Type) || request.StartAt == default || request.EndAt == default || request.EndAt <= request.StartAt || string.IsNullOrWhiteSpace(request.Reason))
-            return BadRequest(new { message = SharedResourceText.Get("StudentLeaves.Messages.InvalidLeaveRequest") });
-        var studentId = await db.Students.Where(x => x.UserId == scope.Current.UserId).Select(x => (Guid?)x.Id).FirstOrDefaultAsync(ct);
-        if (studentId is null) return Forbid();
-        var leave = new StudentLeave { StudentId = studentId.Value, Type = request.Type, StartAt = request.StartAt.UtcDateTime,
-            EndAt = request.EndAt.UtcDateTime, Reason = request.Reason.Trim() };
-        db.StudentLeaves.Add(leave);
-        await db.SaveChangesAsync(ct);
-        return Ok(new { leave.Id });
-    }
+    public async Task<IActionResult> Create(CreateStudentLeaveRequest request, CancellationToken ct) =>
+        this.ApprovalMessageResponse(await Commands.CreateAsync(request, ct));
 
     [HttpGet("pending")]
     [Authorize(Roles = Managers)]
-    public async Task<IActionResult> Pending(CancellationToken ct, Guid? id = null) => Ok(await Scoped()
+    public async Task<IActionResult> Pending(CancellationToken ct, Guid? id = null) => Ok(await Commands.Scoped()
         .Where(x => x.Status == StudentLeaveStatus.Submitted && (id == null || x.Id == id))
         .OrderBy(x => x.CreatedAt).Take(200)
         .Select(x => new { x.Id, StudentName = x.Student!.Name, x.Student.StudentNumber, x.Type, x.StartAt, x.EndAt, x.Reason, x.CreatedAt })
@@ -80,40 +73,11 @@ public sealed class StudentLeavesController(AppDbContext db, ICurrentUserDataSco
 
     [HttpPost("{id:guid}/review")]
     [Authorize(Roles = Managers)]
-    public async Task<IActionResult> Review(Guid id, ReviewStudentLeaveRequest request, CancellationToken ct)
-    {
-        if (!request.Approved && string.IsNullOrWhiteSpace(request.Comment))
-            return BadRequest(new { message = SharedResourceText.Get("StudentLeaves.Messages.RejectionCommentRequired") });
-        return await db.ExecuteInRetriableTransactionAsync<IActionResult>(async transaction =>
-        {
-            db.ChangeTracker.Clear();
-            var writer = new ApprovalReviewWriter(db, scope.Current.UserId);
-            if (!await writer.ReviewLeaveAsync(Scoped(), id, request.Approved, request.Comment, ct))
-                return Conflict(new { message = SharedResourceText.Get("StudentLeaves.Messages.RequestUnavailableForReview") });
-            await db.SaveChangesAsync(ct);
-            await transaction.CommitAsync(ct);
-            return NoContent();
-        }, ct);
-    }
+    public async Task<IActionResult> Review(Guid id, ReviewStudentLeaveRequest request, CancellationToken ct) =>
+        this.ApprovalMessageResponse(await Commands.ReviewAsync(id, request, ct));
 
     [HttpPost("{id:guid}/withdraw")]
     [Authorize(Roles = SystemRoles.Student)]
-    public async Task<IActionResult> Withdraw(Guid id, CancellationToken ct)
-    {
-        var now = DateTime.UtcNow;
-        var updated = await db.StudentLeaves.Where(x => x.Id == id && x.Student!.UserId == scope.Current.UserId && x.Status == StudentLeaveStatus.Submitted)
-            .ExecuteUpdateAsync(s => s.SetProperty(x => x.Status, StudentLeaveStatus.Withdrawn).SetProperty(x => x.UpdatedAt, now), ct);
-        return updated == 1 ? NoContent() : Conflict(new { message = SharedResourceText.Get("StudentLeaves.Messages.RequestUnavailable") });
-    }
-
-    private IQueryable<StudentLeave> Scoped()
-    {
-        var query = db.StudentLeaves.AsNoTracking();
-        if (scope.Current.Scope == DataScope.All) return query;
-        var collegeId = scope.Current.RestrictedCollegeId;
-        return collegeId.HasValue ? query.Where(x => x.Student!.AdministrativeClass!.Major!.CollegeId == collegeId) : query.Where(x => false);
-    }
+    public async Task<IActionResult> Withdraw(Guid id, CancellationToken ct) =>
+        this.ApprovalMessageResponse(await Commands.WithdrawAsync(id, ct));
 }
-
-public sealed record CreateStudentLeaveRequest(StudentLeaveType Type, DateTimeOffset StartAt, DateTimeOffset EndAt, [Required, MaxLength(500)] string Reason);
-public sealed record ReviewStudentLeaveRequest(bool Approved, [MaxLength(500)] string? Comment);

@@ -1,4 +1,3 @@
-using Jiaowu.Api.Infrastructure.Notifications;
 using Jiaowu.Api.Infrastructure.Localization;
 using System.ComponentModel.DataAnnotations;
 using Jiaowu.Api.Contracts;
@@ -106,48 +105,9 @@ public sealed class GradeAppealsController(
     [ApprovalWindow("GradeAppeal")]
     public async Task<ActionResult> Create(
         CreateGradeAppealRequest request,
-        CancellationToken cancellationToken)
-    {
-        var studentId = await Access.CurrentStudentIdAsync(cancellationToken);
-        if (!studentId.HasValue) return ConflictProblem(SharedResourceText.Get("Grades.Errors.TheCurrentAccountIsNotLinkedToAValidStudentRecord"));
-        var record = await db.GradeRecords
-            .Include(x => x.GradeSheet).ThenInclude(x => x!.TeachingTask)
-            .FirstOrDefaultAsync(x => x.Id == request.GradeRecordId && x.StudentId == studentId,
-                cancellationToken);
-        if (record is null) return NotFound();
-        var sheet = record.GradeSheet!;
-        var publishedAt = record.PublishedAt ?? sheet.PublishedAt;
-        if (!publishedAt.HasValue) return ConflictProblem(SharedResourceText.Get("GradeAppeals.Messages.PublishedGradeRequired"));
-        if (sheet.TeachingTask!.Status == TeachingTaskStatus.Closed)
-            return ConflictProblem(SharedResourceText.Get("GradeAppeals.Messages.ArchivedClassCannotAppeal"));
-        var windowDays = await db.BusinessSettings.AsNoTracking().Where(x => x.Id == Jiaowu.Api.Infrastructure.Configuration.BusinessSettingsReader.SettingId)
-            .Select(x => (int?)x.GradeAppealWindowDays).SingleOrDefaultAsync(cancellationToken) ?? options.Value.WindowDays;
-        if (DateTime.UtcNow > publishedAt.Value.AddDays(windowDays))
-            return ConflictProblem(SharedResourceText.Get("GradeAppeals.Messages.AppealWindowExpired", windowDays));
-        if (await db.GradeAppeals.AnyAsync(x => x.GradeRecordId == record.Id &&
-            (x.Status == GradeAppealStatus.Submitted ||
-             x.Status == GradeAppealStatus.ModificationPending), cancellationToken))
-            return ConflictProblem(SharedResourceText.Get("GradeAppeals.Messages.PendingAppealOrChange"));
-
-        var appeal = new GradeAppeal
-        {
-            GradeRecordId = record.Id,
-            StudentId = studentId.Value,
-            Reason = request.Reason.Trim()
-        };
-        db.GradeAppeals.Add(appeal);
-        await db.SaveChangesAsync(cancellationToken);
-
-        var teacherUserIds = await db.TeachingTaskTeachers.AsNoTracking()
-            .Where(x => x.TeachingTaskId == sheet.TeachingTaskId && x.Teacher!.UserId != null)
-            .Select(x => x.Teacher!.UserId!.Value)
-            .Distinct()
-            .ToListAsync(cancellationToken);
-        await NotificationService.SendToUserIdsAsync(db, teacherUserIds,
-            NotificationText.Resource("Notifications.Templates.GradeAppeals.Submitted"), NotificationText.Resource("Notifications.Templates.GradeAppeals.SubmittedDetail"),
-            $"/grades?appealId={appeal.Id}", cancellationToken, NotificationCategory.Grade);
-        return Created(string.Empty, new { appeal.Id });
-    }
+        CancellationToken cancellationToken) =>
+        this.ApprovalResponse(await Commands.CreateAsync(request.GradeRecordId, request.Reason,
+            options.Value.WindowDays, cancellationToken), ConflictProblem);
 
     [HttpPost("{id:guid}/withdraw")]
     [Authorize(Roles = SystemRoles.Student)]
