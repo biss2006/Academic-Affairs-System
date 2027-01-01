@@ -32,11 +32,16 @@ async function activate() {
 async function onlineActivate() {
   loading.value = true
   try {
-    const { data } = await http.post<{ status: LicenseStatus; activationCode: string }>('/licenses/online-activate', {
+    const { data } = await http.post<LicenseStatus | { status: LicenseStatus; activationCode: string }>('/licenses/online-activate', {
       maintenanceOrganization: maintenanceOrganization.value.trim(), years: years.value, isAnnual: isAnnual.value,
     })
-    status.value = data.status
-    code.value = data.activationCode
+    if ('status' in data) {
+      status.value = data.status
+      code.value = data.activationCode
+    } else {
+      status.value = data
+      code.value = ''
+    }
     ElMessage.success(t('licenses.onlineActivated'))
   } catch (error) { ElMessage.error(apiErrorMessage(error)) } finally { loading.value = false }
 }

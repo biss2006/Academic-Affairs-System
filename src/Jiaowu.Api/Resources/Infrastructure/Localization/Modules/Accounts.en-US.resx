@@ -84,4 +84,6 @@
   <data name="Auth.Activation.TicketInvalid" xml:space="preserve"><value>The activation ticket is invalid or has expired. Contact an administrator.</value></data>
   <data name="Auth.Activation.AlreadyActive" xml:space="preserve"><value>This account has already been activated. Sign in or contact an administrator to reset your password.</value></data>
   <data name="Auth.Activation.AccountNotLinked" xml:space="preserve"><value>An account exists for this student number but is not correctly linked. Contact an administrator.</value></data>
+  <data name="NavigationPreferences.FavoriteLimit" xml:space="preserve"><value>You can save up to {0} favorites.</value></data>
+  <data name="NavigationPreferences.InvalidMenuId" xml:space="preserve"><value>The menu identifier format is invalid.</value></data>
 </root>

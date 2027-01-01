@@ -1,3 +1,4 @@
+using Jiaowu.Api.Modules.Identity.Application;
 using Jiaowu.Api.Modules.Identity.Application.Commands;
 using Jiaowu.Api.Modules.Identity.Contracts;
 using Jiaowu.Api.Infrastructure.Localization;
@@ -240,7 +241,7 @@ public sealed class AuthController(
         }
 
         var roles = await userManager.GetRolesAsync(user);
-        var navigationPreference = await NavigationPreferencesController.ReadAsync(
+        var navigationPreference = await NavigationPreferences.ReadAsync(
             db,
             user.Id);
         return new CurrentUserResponse(
@@ -286,7 +287,7 @@ public sealed class AuthController(
         AuthSessionResult session,
         CancellationToken cancellationToken = default)
     {
-        var navigationPreference = await NavigationPreferencesController.ReadAsync(
+        var navigationPreference = await NavigationPreferences.ReadAsync(
             db,
             session.User.Id,
             cancellationToken);

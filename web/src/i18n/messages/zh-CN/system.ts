@@ -54,7 +54,7 @@ export default {
     activationHint: "粘贴由本地授权工具或在线授权服务生成的激活码。激活码会绑定当前机器。",
     validateAndActivate: "验证并激活",
     activated: "授权激活成功。",
-    onlineActivated: "在线授权成功，激活码已显示并保存。",
+    onlineActivated: "在线授权成功，激活码已保存。",
     notice: {
       expired: "系统授权已过期，请联系超级管理员处理。",
       machineMismatch: "系统授权与当前机器不匹配，请联系超级管理员处理。",

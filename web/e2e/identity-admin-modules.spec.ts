@@ -71,3 +71,19 @@ test('role editing blocks incomplete assignments and preserves the next counselo
     roles: ['Counselor'], counselorClassIds: ['class-b'],
   })])
 })
+
+test('online activation refreshes the license status without requiring a returned code', async ({ page }) => {
+  await moduleSession(page, 'SuperAdmin')
+  await page.route('**/api/licenses/status', route => route.fulfill({ json: { isLicensed: false, machineCode: 'test-machine' } }))
+  await page.route('**/api/licenses/online-activate', route => route.fulfill({ json: {
+    isLicensed: true, isExpired: false, machineCode: 'test-machine',
+    expiresAt: '2035-01-01T00:00:00Z', maintenanceOrganization: 'Example Campus',
+  } }))
+  await page.goto('/licenses')
+  const panel = page.locator('.license-page')
+  await expect(panel.locator('.machine-code')).toHaveText('test-machine')
+  await panel.locator('input[maxlength="200"]').fill('Example Campus')
+  await panel.locator('.el-card').filter({ has: page.locator('.online-options') }).getByRole('button').click()
+  await expect(panel.locator('strong')).toHaveText('Example Campus')
+  await expect(panel.locator('textarea')).toHaveValue('')
+})

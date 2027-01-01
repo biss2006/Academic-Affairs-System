@@ -84,4 +84,6 @@
   <data name="Auth.Activation.TicketInvalid" xml:space="preserve"><value>激活凭据无效或已过期，请联系管理员。</value></data>
   <data name="Auth.Activation.AlreadyActive" xml:space="preserve"><value>该学号已经激活，请直接登录；如忘记密码请联系管理员重置。</value></data>
   <data name="Auth.Activation.AccountNotLinked" xml:space="preserve"><value>该学号已有登录账号但未正确关联，请联系管理员处理。</value></data>
+  <data name="NavigationPreferences.FavoriteLimit" xml:space="preserve"><value>常用功能最多只能保存 {0} 项。</value></data>
+  <data name="NavigationPreferences.InvalidMenuId" xml:space="preserve"><value>菜单标识格式不正确。</value></data>
 </root>

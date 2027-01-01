@@ -16,7 +16,7 @@
   <data name="Licenses.Messages.MachineMismatch" xml:space="preserve"><value>授权码与当前机器码不匹配。</value></data>
   <data name="Licenses.Messages.MaintenanceOrganizationRequired" xml:space="preserve"><value>请填写维护机构名称（最多 200 个字符）。</value></data>
   <data name="Licenses.Messages.MissingActivationCode" xml:space="preserve"><value>在线授权服务没有返回激活码。</value></data>
-  <data name="Licenses.Messages.OnlineServiceFailed" xml:space="preserve"><value>在线授权服务返回错误（{0}）：{1}</value></data>
+  <data name="Licenses.Messages.OnlineServiceFailed" xml:space="preserve"><value>在线授权服务返回错误（{0}）。</value></data>
   <data name="Licenses.Messages.OnlineServiceNotConfigured" xml:space="preserve"><value>在线授权服务未配置（需要 HTTPS 地址和 API 密钥）。</value></data>
   <data name="Licenses.Messages.PublicKeyMissing" xml:space="preserve"><value>系统尚未配置授权公钥。</value></data>
   <data name="Operations.Backup.NoErrorDetails" xml:space="preserve"><value>未返回错误详情。</value></data>

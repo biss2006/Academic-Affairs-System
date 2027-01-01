@@ -54,7 +54,7 @@ export default {
     activationHint: "Paste the activation code from the local licensing tool or online licensing service. The code is bound to this machine.",
     validateAndActivate: "Validate and activate",
     activated: "License activated.",
-    onlineActivated: "The online license is active. The activation code is displayed and saved.",
+    onlineActivated: "The online license is active. The activation code has been saved.",
     notice: {
       expired: "The system license has expired. Contact a super administrator.",
       machineMismatch: "The system license does not match this machine. Contact a super administrator.",
