@@ -1,3 +1,4 @@
+using Jiaowu.Api.Modules.Personnel.Contracts;
 using Jiaowu.Api.Controllers;
 using Jiaowu.Api.Domain.Academic;
 using Jiaowu.Api.Domain.Identity;
@@ -11,6 +12,9 @@ using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using ClosedXML.Excel;
+using System.Globalization;
+using System.Security.Claims;
+using Jiaowu.Api.Infrastructure.Excel;
 
 namespace Jiaowu.Api.Tests;
 
@@ -73,6 +77,62 @@ public sealed class PersonnelControllerTests
         var saved = Assert.Single(await db.Students.AsNoTracking().ToListAsync());
         Assert.Equal("原名", saved.Name);
         Assert.Equal(StudentStatus.Active, saved.Status);
+    }
+
+    [Fact]
+    public async Task English_teacher_template_rejects_a_cross_college_batch_without_leaving_pending_changes()
+    {
+        await using var connection = new SqliteConnection("Data Source=:memory:");
+        await connection.OpenAsync();
+        await using var db = new AppDbContext(new DbContextOptionsBuilder<AppDbContext>()
+            .UseSqlite(connection).Options);
+        await db.Database.EnsureCreatedAsync();
+        var own = new College { Code = "C", Name = "本院" };
+        db.AddRange(own, new College { Code = "D", Name = "外院" });
+        await db.SaveChangesAsync();
+        var excel = new PersonnelExcelController(db, new TestDataScope(own.Id), NoOpAppCache.Instance);
+        var previous = CultureInfo.CurrentUICulture;
+        try
+        {
+            CultureInfo.CurrentUICulture = new("en-US");
+            var template = Assert.IsType<FileContentResult>(excel.DownloadTemplate("teachers"));
+            using var input = new MemoryStream(template.FileContents);
+            using var book = new XLWorkbook(input);
+            var sheet = book.Worksheet("Personnel import");
+            Assert.NotEmpty(sheet.DataValidations);
+            for (int row = 2; row <= 3; row++)
+            {
+                sheet.Cell(row, 1).Value = $"00{row}";
+                sheet.Cell(row, 2).Value = "Teacher";
+                sheet.Cell(row, 3).Value = "Male";
+                sheet.Cell(row, 4).Value = row == 2 ? "C" : "D";
+                sheet.Cell(row, 6).Value = "Active";
+                sheet.Cell(row, 7).Value = "2025-01-01";
+                sheet.Cell(row, 8).Value = "Internal";
+            }
+            CultureInfo.CurrentUICulture = new("zh-CN");
+            async Task<ActionResult?> Import(MemoryStream stream)
+            {
+                book.SaveAs(stream);
+                stream.Position = 0;
+                var file = new FormFile(stream, 0, stream.Length, "file", "teachers.xlsx");
+                return (await excel.Import("teachers", file, default)).Result;
+            }
+            using var mixed = new MemoryStream();
+            var failure = Assert.IsAssignableFrom<ObjectResult>(await Import(mixed));
+            var details = Assert.IsType<ValidationProblemDetails>(failure.Value);
+            Assert.Single(details.Errors["file"]);
+            await db.SaveChangesAsync();
+            Assert.Empty(await db.Teachers.AsNoTracking().ToListAsync());
+            sheet.Row(3).Clear();
+            using var valid = new MemoryStream();
+            Assert.IsType<OkObjectResult>(await Import(valid));
+            Assert.Equal("002", (await db.Teachers.AsNoTracking().SingleAsync()).TeacherNumber);
+        }
+        finally
+        {
+            CultureInfo.CurrentUICulture = previous;
+        }
     }
 
     [Fact]
@@ -140,6 +200,59 @@ public sealed class PersonnelControllerTests
         db.ChangeTracker.Clear();
         var linkedTeacher = await db.Teachers.SingleAsync(x => x.Id == teacher.Id);
         Assert.Equal(user.Id, linkedTeacher.UserId);
+
+        var account = new UsersController(db, userManager, roleManager, NoOpAppCache.Instance)
+        {
+            ControllerContext = new ControllerContext
+            {
+                HttpContext = new DefaultHttpContext
+                {
+                    User = new ClaimsPrincipal(new ClaimsIdentity(
+                        [new Claim(ClaimTypes.NameIdentifier, user.Id.ToString())], "test"))
+                }
+            }
+        };
+        var denied = await account.SetStatus(user.Id, new SetUserStatusRequest(false));
+        Assert.IsAssignableFrom<ProblemDetails>(Assert.IsAssignableFrom<ObjectResult>(denied).Value);
+        Assert.True((await db.Users.AsNoTracking().SingleAsync()).IsEnabled);
+
+        var excel = new UsersExcelController(db, userManager)
+        {
+            ControllerContext = new ControllerContext { HttpContext = new DefaultHttpContext() }
+        };
+        var previous = CultureInfo.CurrentUICulture;
+        try
+        {
+            CultureInfo.CurrentUICulture = new("en-US");
+            var template = Assert.IsType<FileContentResult>(excel.DownloadTemplate());
+            using var templateStream = new MemoryStream(template.FileContents);
+            using var templateBook = new XLWorkbook(templateStream);
+            Assert.NotEmpty(templateBook.Worksheet(2).DataValidations);
+            var file = Assert.IsType<FileContentResult>(await excel.Export(
+                roleName: SystemRoles.Teacher, collegeId: college.Id, hasLoggedIn: false));
+            using var input = new MemoryStream(file.FileContents);
+            using var book = new XLWorkbook(input);
+            var sheet = book.Worksheet(1);
+            Assert.Equal("Username", sheet.Cell("A1").GetString());
+            Assert.Equal(user.UserName, sheet.Cell("A2").GetString());
+            Assert.True(sheet.Cell("C2").IsEmpty());
+            Assert.Equal(SystemRoles.Teacher, sheet.Cell("F2").GetString());
+            Assert.Equal("Enabled", sheet.Cell("G2").GetString());
+            sheet.Cell("B2").Value = "Preview";
+            using var data = new MemoryStream();
+            book.SaveAs(data);
+            data.Position = 0;
+            CultureInfo.CurrentUICulture = new("zh-CN");
+            var preview = await excel.Import(new FormFile(data, 0, data.Length, "file", "users.xlsx"), default, true);
+            var imported = Assert.IsType<ExcelImportResult>(Assert.IsType<OkObjectResult>(preview.Result).Value);
+            Assert.True(imported.Preview);
+            Assert.Equal(1, imported.Updated);
+            Assert.Equal(teacher.Name, (await db.Users.AsNoTracking().SingleAsync()).DisplayName);
+        }
+        finally
+        {
+            CultureInfo.CurrentUICulture = previous;
+        }
     }
 
     private sealed class TestDataScope(Guid collegeId) : ICurrentUserDataScope

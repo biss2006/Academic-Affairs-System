@@ -80,4 +80,15 @@
   <data name="ExcelImport.CourseCatalog.Codes" xml:space="preserve"><value>Existing course codes update records and new codes create records.</value></data>
   <data name="ExcelImport.CourseCatalog.Scope" xml:space="preserve"><value>College administrators may manage only major requirements, major electives and practical courses offered by their own college.</value></data>
   <data name="ExcelImport.CourseCatalog.Hours" xml:space="preserve"><value>Lecture and practice hours combined cannot exceed total hours. If any row is invalid, no changes are saved.</value></data>
+  <data name="ExcelImport.Templates.AccountSheet" xml:space="preserve"><value>Account import</value></data>
+  <data name="ExcelImport.Accounts.Username" xml:space="preserve"><value>Usernames are unique. Existing accounts are updated and new accounts are created.</value></data>
+  <data name="ExcelImport.Accounts.Roles" xml:space="preserve"><value>Available roles include {0}. Separate multiple roles with commas.</value></data>
+  <data name="ExcelImport.Accounts.Password" xml:space="preserve"><value>New accounts require an initial password of at least 8 characters. Leave the password blank to keep the current one.</value></data>
+  <data name="ExcelImport.Accounts.Profile" xml:space="preserve"><value>Teacher and student roles require an existing staff or student number that is not linked to another account.</value></data>
+  <data name="ExcelImport.Accounts.Status" xml:space="preserve"><value>Use Enabled or Disabled for status. No changes are saved if validation fails.</value></data>
+  <data name="ExcelImport.Personnel.Headers" xml:space="preserve"><value>Keep the first row unchanged. Enter one person per row.</value></data>
+  <data name="ExcelImport.Personnel.Teacher" xml:space="preserve"><value>Staff numbers are unique. Use an existing college code.</value></data>
+  <data name="ExcelImport.Personnel.Student" xml:space="preserve"><value>Student numbers are unique. Use an existing administrative class code.</value></data>
+  <data name="ExcelImport.Personnel.Upsert" xml:space="preserve"><value>Existing numbers update records. New numbers create records.</value></data>
+  <data name="ExcelImport.Personnel.Dates" xml:space="preserve"><value>Use yyyy-MM-dd for dates. Leave optional fields blank if not applicable.</value></data>
 </root>

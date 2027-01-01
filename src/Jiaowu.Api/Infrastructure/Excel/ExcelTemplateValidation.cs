@@ -11,6 +11,8 @@ internal static class ExcelTemplateValidation
     public static void Apply(string name, IXLWorksheet sheet, IReadOnlyList<string> headers,
         IReadOnlyList<string>? evaluationOptions, decimal? maximumScore)
     {
+        var isPersonnel = SharedResourceText.MatchesTranslation(name, "ExcelImport.Templates.PersonnelSheet");
+        var isAccount = SharedResourceText.MatchesTranslation(name, "ExcelImport.Templates.AccountSheet");
         var isCourseCatalog = SharedResourceText.MatchesTranslation(name, "ExcelImport.Templates.CoursesSheet");
         var isBaseData = SharedResourceText.MatchesTranslation(name, "ExcelImport.Templates.BaseDataSheet");
         var isAttendanceSheet = name == SharedResourceText.Get("Exports.FileNames.AttendanceSheet");
@@ -18,8 +20,7 @@ internal static class ExcelTemplateValidation
         // Only explicitly listed import sheets are configured; exports retain their existing behavior.
         var isLabSheet = name == SharedResourceText.Get("ExcelImport.LabGrades.Sheet");
         var isOtherExam = name == SharedResourceText.Get("ExcelImport.OtherExams.Sheet");
-        if (!isCourseCatalog && !isBaseData && !isOtherExam && !isLabSheet && !isGradeSheet && !isAttendanceSheet && name is not ("档案导入" or "账号导入" or
-            "宿舍基础数据" or "宿舍卫生成绩导入" or "体测数据" or
+        if (!isPersonnel && !isAccount && !isCourseCatalog && !isBaseData && !isOtherExam && !isLabSheet && !isGradeSheet && !isAttendanceSheet && name is not ("宿舍基础数据" or "宿舍卫生成绩导入" or "体测数据" or
             "余额批量调整" or "学费名单导入")) return;
 
         void Each(string header, Action<int> apply)
@@ -57,6 +58,32 @@ internal static class ExcelTemplateValidation
         foreach (var header in headers.Where(h => h.Contains("编码") || h.Contains("学号") ||
                      h.Contains("工号") || h.Contains("电话") || h == "证件号码" ||
                      h is "房间号" or "床位号" or "登录账号")) Text(header);
+
+        if (isAccount || isPersonnel)
+        {
+            foreach (var key in new[] { "Username", "StaffOrStudentNumber", "CollegeCode", "TeacherNumber",
+                         "StudentNumber", "AdministrativeClassCode", "IdentityNumber", "PostalCode", "Phone", "EmergencyPhone" })
+                Text(SharedResourceText.Get("Exports.Columns." + key));
+            void Options(string column, params string[] keys) =>
+                List(SharedResourceText.Get("Exports.Columns." + column),
+                    string.Join(",", keys.Select(key => SharedResourceText.Get("Exports.Values." + key))));
+            if (isAccount)
+            {
+                Options("Status", "Enabled", "Disabled");
+                return;
+            }
+
+            Options("Gender", "Male", "Female", "GenderNotSet");
+            Options("EmploymentStatus", "Employment.Active", "Employment.OnLeave", "Employment.Retired", "Employment.Departed");
+            Options("TeacherType", "TeacherType.Internal", "TeacherType.External");
+            Options("StudentStatus", "Enrollment.Active", "Enrollment.Suspended", "Enrollment.Retained",
+                "Enrollment.Graduated", "Enrollment.Withdrawn");
+            Number(SharedResourceText.Get("Exports.Columns.EnrollmentCohort"), 2000, 2200, true);
+            Date(SharedResourceText.Get("Exports.Columns.HireDate"));
+            Date(SharedResourceText.Get("Exports.Columns.EnrollmentDate"));
+            Date(SharedResourceText.Get("Exports.Columns.DateOfBirth"));
+            return;
+        }
 
         if (isCourseCatalog)
         {
@@ -163,12 +190,6 @@ internal static class ExcelTemplateValidation
 
         switch (name)
         {
-            case "档案导入":
-                List("性别", "男,女,未设置"); List("任职状态", "在职,离岗,退休,离职");
-                List("教师类别", "校内,外聘"); List("学籍状态", "在籍,休学,保留学籍,毕业,退学");
-                Number("入学年级", 2000, 2200, true);
-                Date("入职日期"); Date("入学日期"); Date("出生日期"); break;
-            case "账号导入": List("状态", "启用,停用"); break;
             case "宿舍基础数据":
                 List("楼栋住宿性别", "不限,男生,女生"); List("房间住宿性别", "不限,男生,女生");
                 List("楼栋状态", "启用,停用"); List("房间状态", "启用,停用"); List("床位状态", "启用,停用");

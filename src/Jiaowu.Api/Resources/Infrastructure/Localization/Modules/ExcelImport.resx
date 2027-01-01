@@ -80,4 +80,15 @@
   <data name="ExcelImport.CourseCatalog.Codes" xml:space="preserve"><value>课程编码已存在时更新课程，不存在时新增课程。</value></data>
   <data name="ExcelImport.CourseCatalog.Scope" xml:space="preserve"><value>学院管理员只能维护本学院的专业必修、专业选修和实践课程。</value></data>
   <data name="ExcelImport.CourseCatalog.Hours" xml:space="preserve"><value>讲授学时与实践学时之和不能超过总学时；整批任一行有误时均不会写入。</value></data>
+  <data name="ExcelImport.Templates.AccountSheet" xml:space="preserve"><value>账号导入</value></data>
+  <data name="ExcelImport.Accounts.Username" xml:space="preserve"><value>登录账号是唯一标识；已存在时更新账号，不存在时创建账号。</value></data>
+  <data name="ExcelImport.Accounts.Roles" xml:space="preserve"><value>角色可填写：{0}；多个角色用顿号或逗号分隔。</value></data>
+  <data name="ExcelImport.Accounts.Password" xml:space="preserve"><value>新账号必须填写不少于 8 位的初始密码；更新账号时密码留空表示不修改。</value></data>
+  <data name="ExcelImport.Accounts.Profile" xml:space="preserve"><value>教师或学生角色必须填写已存在且未关联其他账号的工号/学号。</value></data>
+  <data name="ExcelImport.Accounts.Status" xml:space="preserve"><value>状态填写“启用”或“停用”；整批校验失败时不会写入。</value></data>
+  <data name="ExcelImport.Personnel.Headers" xml:space="preserve"><value>请勿修改第一行列名；每行填写一位人员。</value></data>
+  <data name="ExcelImport.Personnel.Teacher" xml:space="preserve"><value>工号是唯一标识；学院编码必须已存在。</value></data>
+  <data name="ExcelImport.Personnel.Student" xml:space="preserve"><value>学号是唯一标识；行政班编码必须已存在。</value></data>
+  <data name="ExcelImport.Personnel.Upsert" xml:space="preserve"><value>编号已存在时更新档案，不存在时新增档案。</value></data>
+  <data name="ExcelImport.Personnel.Dates" xml:space="preserve"><value>日期填写为 yyyy-MM-dd；不适用的可选字段可以留空。</value></data>
 </root>

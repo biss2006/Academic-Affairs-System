@@ -1,3 +1,4 @@
+using Jiaowu.Api.Modules.Personnel.Contracts;
 using Jiaowu.Api.Controllers;
 using Jiaowu.Api.Domain.Academic;
 using Jiaowu.Api.Domain.Identity;

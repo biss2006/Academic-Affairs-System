@@ -179,6 +179,8 @@ Web 与 Capacitor 构建都会运行 `pnpm --dir web modules:check`。业务模�
 
 #### 毕业资格审核与学位授予
 
+`src/Jiaowu.Api/Modules/Personnel/` 提供用户与角色维护、师生档案、个人资料、身份变更审核及 Excel 导入导出。HTTP 入口沿用 `/api/users`、`/api/personnel`、`/api/student/profile` 和 `/api/student-identity-changes`。请求和响应类型位于 `Jiaowu.Api.Modules.Personnel.Contracts`，身份字段变更比较位于 `Domain`。账号与人员导入兼容原中文模板。
+
 `src/Jiaowu.Api/Modules/BaseData/` 提供基础数据与课程库的查询、维护和 Excel 批量导入导出。HTTP 入口沿用 `/api/base-data` 和 `/api/courses`，C# 请求与列表类型位于 `Jiaowu.Api.Modules.BaseData.Contracts`。课程列表和导出共用数据范围及筛选，导入预览与正式写入共用校验。模板支持中英文列头，兼容原中文模板。
 
 `src/Jiaowu.Api/Modules/Graduation/` 提供培养方案管理、学生修读进度、学业规划、毕业资格审核、毕业生重修成绩提醒、离校办理和学位授予。HTTP 入口沿用 `/api/curriculum-plans`、`/api/student/curriculum-plan`、`/api/student/academic-planning`、`/api/graduation-audits`、`/api/graduation-clearance` 和 `/api/degree-awards`。直接调用 C# 的代码从 `Jiaowu.Api.Modules.Graduation.Contracts` 引用请求类型，从 `Jiaowu.Api.Modules.Graduation.Domain` 引用学业规划和审核规则。
