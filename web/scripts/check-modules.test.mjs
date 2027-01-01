@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { checkSource } from './check-modules.mjs'
+import { checkProject, checkSource } from './check-modules.mjs'
 
 test('router loads views lazily, modules use local and shared code', () => {
   assert.deepEqual(checkSource('router/index.ts', "const view = () => import('../modules/grades/views/GradesView.vue')"), [])
@@ -98,4 +98,23 @@ test('shared UI cannot leak into module data layers and contracts have no runtim
   assert.equal(checkSource(types, "export { task } from '../../../utils/tasks'").length, 1)
   assert.deepEqual(checkSource(types, "import { type Task } from '../api/tasks'"), [])
   assert.deepEqual(checkSource(types, "export type { Task } from '../api/tasks'"), [])
+})
+
+test('detects runtime cycles through Vue scripts and directory imports', () => {
+  const sources = {
+    'shared/index.ts': "export { default } from './Panel.vue'",
+    'shared/Panel.vue': "<script setup lang='ts'>import { load } from './load'</script>",
+    'shared/load.ts': "export const load = () => import('../shared')",
+  }
+  const errors = checkProject(Object.keys(sources), file => sources[file])
+  assert.equal(errors.length, 1)
+  assert.match(errors[0], /Dependency cycle: .*Panel\.vue.*load\.ts/)
+})
+
+test('type-only imports do not close a runtime cycle', () => {
+  const sources = {
+    'a.ts': "import type { B } from './b'",
+    'b.ts': "import './a'",
+  }
+  assert.deepEqual(checkProject(Object.keys(sources), file => sources[file]), [])
 })

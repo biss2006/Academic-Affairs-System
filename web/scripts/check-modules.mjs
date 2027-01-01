@@ -1,9 +1,9 @@
-import { globSync, readFileSync } from 'node:fs'
+import { existsSync, globSync, readFileSync } from 'node:fs'
 import { posix } from 'node:path'
 import { parse } from '@vue/compiler-sfc'
 import ts from 'typescript'
 
-function checkReference(file, specifier, lazy, typeOnly) {
+function checkReference(file, specifier, lazy, typeOnly, onDependency) {
   const path = specifier.replaceAll('\\', '/').split(/[?#]/, 1)[0]
   let target
   if (path.startsWith('.')) target = posix.join('/src', posix.dirname(file), path)
@@ -13,6 +13,7 @@ function checkReference(file, specifier, lazy, typeOnly) {
   const source = file.toLowerCase().split('/')
   const [, root, directory, module, layer] = target.toLowerCase().split('/')
   if (root !== 'src') return
+  if (!typeOnly) onDependency?.(target.slice('/src/'.length))
   if (directory === 'views') return 'legacy page imports are forbidden'
   if (source[0] === 'modules' && ['api', 'types'].includes(source[2])) {
     if (['components', 'composables'].includes(directory) || target.toLowerCase().endsWith('.vue')) {
@@ -40,11 +41,11 @@ function isGlobCall(expression) {
     && expression.expression.name.text === 'meta'
 }
 
-export function checkSource(file, source, files = []) {
+export function checkSource(file, source, files = [], onDependency) {
   if (file.toLowerCase().startsWith('views/')) return [`${file}: move legacy source into a business module`]
   const errors = []
   function check(specifier, line, lazy = false, typeOnly = false) {
-    const reason = checkReference(file, specifier, lazy, typeOnly)
+    const reason = checkReference(file, specifier, lazy, typeOnly, onDependency)
     if (reason) errors.push(`${file}:${line}: ${reason} (${specifier})`)
   }
 
@@ -117,12 +118,59 @@ export function checkSource(file, source, files = []) {
   return errors
 }
 
+export function checkProject(files, read) {
+  const known = new Set(files)
+  const graph = new Map()
+  const errors = []
+  for (const file of files) {
+    const dependencies = new Set()
+    graph.set(file, dependencies)
+    const source = read(file)
+    if (!file.startsWith('i18n/') && !file.endsWith('.d.ts')) warnIfLarge(file, source)
+    errors.push(...checkSource(file, source, files, path => {
+      const target = [path, path + '.ts', path + '.js', path + '.vue', path + '/index.ts', path + '/index.js']
+        .find(candidate => known.has(candidate))
+      if (target) dependencies.add(target)
+    }))
+  }
+  const completed = new Set()
+  const stack = []
+  function visit(file) {
+    if (completed.has(file)) return
+    const start = stack.indexOf(file)
+    if (start !== -1) {
+      errors.push('Dependency cycle: ' + [...stack.slice(start), file].join(' -> '))
+      return
+    }
+    stack.push(file)
+    for (const dependency of graph.get(file)) visit(dependency)
+    stack.pop()
+    completed.add(file)
+  }
+  for (const file of files) visit(file)
+  return errors
+}
+
+function warnIfLarge(file, source) {
+  const count = source.replace(/\r?\n$/, '').split('\n').length
+  if (count >= 500) console.warn('Large source file: ' + file + ' (' + count + ' lines)')
+}
+
 if (import.meta.main) {
   const cwd = new URL('../src/', import.meta.url)
   const files = globSync('**/*.{vue,ts,tsx,js,jsx,mjs,mts,cjs,cts}', { cwd })
     .map(path => path.replaceAll('\\', '/')).sort()
   if (!files.some(file => file.startsWith('modules/'))) throw new Error('No frontend modules found')
-  const errors = files.flatMap(file => checkSource(file, readFileSync(new URL(file, cwd), 'utf8'), files))
+  const errors = checkProject(files, file => readFileSync(new URL(file, cwd), 'utf8'))
+  // Standalone frontend builds may not include the API checkout.
+  const api = new URL('../../src/Jiaowu.Api/', import.meta.url)
+  if (existsSync(api)) {
+    const exclude = ['bin/**', 'obj/**', '**/Migrations/**', '**/*.g.cs', '**/*.Designer.cs']
+    for (const path of globSync('**/*.cs', { cwd: api, exclude })) {
+      const file = path.replaceAll('\\', '/')
+      warnIfLarge('Jiaowu.Api/' + file, readFileSync(new URL(file, api), 'utf8'))
+    }
+  }
   if (errors.length) {
     console.error(errors.join('\n'))
     process.exitCode = 1

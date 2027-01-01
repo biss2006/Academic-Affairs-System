@@ -111,6 +111,12 @@
 
 `Infrastructure/Persistence` 下的 `AppDbContext.cs` 按顺序调用各业务域的模型配置。`DevelopmentSqliteMigrator.cs` 编排旧 SQLite 库的升级步骤，SQL 定义按业务域放在 `DevelopmentSqliteMigrator.*Statements.cs`。追加升级时检查前置表和列，保留已发布的迁移标识与执行顺序。`DemoDataSeeder.cs` 集中管理空库检查和事务，具体写入与数据定义见同名分文件。
 
+### 模块边界检查
+
+- `dotnet test Jiaowu.slnx -c Release --filter FullyQualifiedName~ModuleArchitectureTests` 检查模块命名空间、分层、跨模块契约和循环依赖。基础设施不得引用控制器，查询层不得直接写库。控制器中的历史写入点按文件限定数量，迁出后同步缩减 `ControllerDatabaseWritesDoNotExpand` 中的额度。新增业务写入放到所属模块的命令中。
+- `pnpm --dir web modules:check` 检查前端模块边界和本地导入环，类型导入不计入运行时依赖。前端构建会执行这项检查。达到 500 行的业务源码会触发维护提示，语言资源、类型声明和数据库迁移不计入。独立构建前端时，只有同一工作区包含主 API 源码才会一起检查 C# 文件行数。
+- 上述静态检查覆盖显式引用和常见写入调用。通过依赖注入、间接调用和动态解析访问的业务仍需结合权限、数据范围和事务测试验证。
+
 ### 前端业务模块
 
 路由从 `web/src/modules/<业务名>/views` 按需加载页面。构建检查禁止在 `web/src/views` 放置源码或从该目录加载页面。业务组件、组合式函数、请求和类型就近维护，跨模块请求仍复用 `web/src/api`，翻译通过原有语言入口加载。

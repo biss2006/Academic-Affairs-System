@@ -18,6 +18,11 @@
 
   <ItemGroup>
     <Using Include="Xunit" />
+    <EmbeddedResource Include="../../src/Jiaowu.Api/Controllers/**/*.cs"
+                      LogicalName="Controllers/%(RecursiveDir)%(Filename)%(Extension)" />
+    <EmbeddedResource Include="../../src/Jiaowu.Api/Infrastructure/**/*.cs"
+                      Exclude="../../src/Jiaowu.Api/Infrastructure/**/Migrations/**/*.cs"
+                      LogicalName="Infrastructure/%(RecursiveDir)%(Filename)%(Extension)" />
     <EmbeddedResource Include="../../src/Jiaowu.Api/Modules/**/*.cs"
                       LogicalName="Modules/%(RecursiveDir)%(Filename)%(Extension)" />
   </ItemGroup>
