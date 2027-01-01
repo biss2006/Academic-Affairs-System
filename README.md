@@ -113,7 +113,7 @@
 
 ### 模块边界检查
 
-- `dotnet test Jiaowu.slnx -c Release --filter FullyQualifiedName~ModuleArchitectureTests` 检查模块命名空间、分层、跨模块契约和循环依赖。基础设施不得引用控制器，查询层不得直接写库。控制器中的历史写入点按文件限定数量，迁出后同步缩减 `ControllerDatabaseWritesDoNotExpand` 中的额度。新增业务写入放到所属模块的命令中。
+- `dotnet test Jiaowu.slnx -c Release --filter FullyQualifiedName~ModuleArchitectureTests` 检查模块命名空间、分层、跨模块契约和循环依赖。基础设施不得引用控制器，控制器和查询层不得直接写库。新增业务写入放到所属模块的命令中。
 - `pnpm --dir web modules:check` 检查前端模块边界和本地导入环，类型导入不计入运行时依赖。前端构建会执行这项检查。达到 500 行的业务源码会触发维护提示，语言资源、类型声明和数据库迁移不计入。独立构建前端时，只有同一工作区包含主 API 源码才会一起检查 C# 文件行数。
 - 上述静态检查覆盖显式引用和常见写入调用。通过依赖注入、间接调用和动态解析访问的业务仍需结合权限、数据范围和事务测试验证。
 

@@ -32,29 +32,10 @@ public sealed class ModuleArchitectureTests
     }
 
     [Fact]
-    public void ControllerDatabaseWritesDoNotExpand()
+    public void ControllersDoNotWriteToDatabase()
     {
-        // Existing saves only. Remove the allowance when its workflow moves into a module.
-        var limits = new Dictionary<string, int>
-        {
-            ["ApprovalAttachmentPoliciesController.cs"] = 1,
-            ["ApprovalAttachmentStorageController.cs"] = 1,
-            ["BusinessSettingsController.cs"] = 2,
-            ["CourseGroupsController.cs"] = 2,
-            ["FilePreviewController.cs"] = 1,
-            ["LicensesController.cs"] = 1,
-            ["NavigationPreferencesController.cs"] = 2,
-            ["NotificationSettingsController.cs"] = 1,
-            ["PortalAnnouncementsController.cs"] = 2,
-            ["VenueDisplayAnnouncementsController.cs"] = 3
-        };
         foreach (var (file, source) in Sources("Controllers"))
-        {
-            var limit = limits.GetValueOrDefault(file["Controllers/".Length..]);
-            var count = WriteCall.Matches(source).Count;
-            Assert.True(count <= limit, $"{file} has {count} database writes, expected at most {limit}");
-            if (limit == 0) Assert.False(TrackedChange.IsMatch(source), file);
-        }
+            Assert.False(WriteCall.IsMatch(source) || TrackedChange.IsMatch(source), file);
     }
 
     [Theory]
