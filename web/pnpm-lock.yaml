@@ -184,10 +184,8 @@ settings:
 overrides:
   typescript: npm:typescript-native-bridge@6.0.3-tsgo.7.1.2.bridge.3
   lodash-es: 4.18.1
-  glob: 14.0.7
-  xcode>uuid: 11.1.1
-  readdir-glob>minimatch: 11.0.30
-  glob>minimatch: 11.0.30
+  glob: 15.0.20
+  readdir-glob>minimatch: 11.0.31
   '@capacitor/cli>tar': 8.2.3
 
 importers:
@@ -255,8 +253,8 @@ importers:
         specifier: ^3.5.48
         version: 3.5.48(typescript-native-bridge@6.0.3-tsgo.7.1.2.bridge.3)
       vue-i18n:
-        specifier: ^11.7.2
-        version: 11.7.2(vue@3.5.48(typescript-native-bridge@6.0.3-tsgo.7.1.2.bridge.3))
+        specifier: ^11.7.3
+        version: 11.7.3(vue@3.5.48(typescript-native-bridge@6.0.3-tsgo.7.1.2.bridge.3))
       vue-router:
         specifier: ^5.7.7
         version: 5.7.7(@vue/compiler-sfc@3.5.48)(pinia@4.1.1(@vue/devtools-api@8.2.1)(typescript-native-bridge@6.0.3-tsgo.7.1.2.bridge.3)(vue@3.5.48(typescript-native-bridge@6.0.3-tsgo.7.1.2.bridge.3)))(rolldown@1.6.0)(rollup@4.71.0)(vite@8.4.6(@types/node@26.6.12)(terser@5.51.4))(vue@3.5.48(typescript-native-bridge@6.0.3-tsgo.7.1.2.bridge.3))
@@ -1068,20 +1066,20 @@ packages:
   '@floating-ui/utils@0.2.12':
     resolution: {integrity: sha512-HpCo8tmWzLVad5s2d19EhAz5zqrrQ6s69qd6moPMQvkOuSwDT1YgRfWSVuc4ennqrgv3OHppiOGMQ7oC13yIww==}
 
-  '@intlify/core-base@11.7.2':
-    resolution: {integrity: sha512-fc+P+ySRISs0ELmJvQNoHjbvyRyKgwYegNKtlRQMEbwJpEyHQ6o4vRfuhjUt91KXavufc7YgcmM3Zc2piwErrg==}
+  '@intlify/core-base@11.7.3':
+    resolution: {integrity: sha512-ImCqObvSuUB0Nn23fB8ui7gVSsVRKd69kbPNwsrnn3sulnJoo0JV3KtGuFRrbcEF9j8/+jd77wtuj/7YOF1a6Q==}
     engines: {node: '>= 22'}
 
-  '@intlify/devtools-types@11.7.2':
-    resolution: {integrity: sha512-WoBOr5KLtQ0grh8TL9Hod8OzAuMNpMnZdJVSVjYD5e/hrH36VwjRN4ffUTjJsQ9StY+WL+2FcpvDKmg6Hvw9GA==}
+  '@intlify/devtools-types@11.7.3':
+    resolution: {integrity: sha512-qPpBGQr4hfDQGtVTknxQ/NzcYU8aSFFo5MuB3gATMwzEZjGYkGmJ/+zdHoTeQlw9ClGc/W9ZN/oiPqA7kFhwKQ==}
     engines: {node: '>= 22'}
 
-  '@intlify/message-compiler@11.7.2':
-    resolution: {integrity: sha512-ayzNYwc8jjWyuX/upKr8vcFDb5UOOICKtbr4dxgRN9FApDva042QKlNWlnQjKrJnBdmVzHVM+WzVDYsZ4+3geg==}
+  '@intlify/message-compiler@11.7.3':
+    resolution: {integrity: sha512-yNmSJP7QnwxMkYODkIthaKRJtJ0tkYGze4lgDuFHDf/GQo2LTWlt76RXlJhzn1N5BDtw70j+Uo756ZBSH8OCgQ==}
     engines: {node: '>= 22'}
 
-  '@intlify/shared@11.7.2':
-    resolution: {integrity: sha512-6Ahif3gBQt1SDP1OdLUIuWyhAnZowaglSi2IXR/nQ1+O8B40CO+HcvO3hnnC4tKdNLVwbXNwNhtfpzETo4AuGQ==}
+  '@intlify/shared@11.7.3':
+    resolution: {integrity: sha512-zWOW3tHZQii6RnE6RDlN2ZXE7f2Z9GDP2+BpSE7KMYS2D1gHtXBEWQRt+5v9aNhFNhBoFyLGP4EnMH1hzhVxoQ==}
     engines: {node: '>= 22'}
 
   '@ionic/cli-framework-output@2.2.8':
@@ -2263,9 +2261,9 @@ packages:
     resolution: {integrity: sha512-w9UMqWwJxHNOvoNzSJ2oPF5wvYcvP7jUvYzhp67yEhTi17ZDBBC1z9pTdGuzjD+EFIqLSYRweZjqfiPzQ06Ebg==}
     engines: {node: '>= 0.4'}
 
-  glob@14.0.7:
-    resolution: {integrity: sha512-ob8P0VbyEjcLG2ycNYmzYhZj65kkcN5b7tt5moGhTq3rkXtuU8MB+i0GIzPtLnSHVF2DkK4M+nQRojDvsOGVJw==}
-    engines: {node: 18 || 20 || >=22}
+  glob@15.0.20:
+    resolution: {integrity: sha512-zbhDoU5polLwHCs+HMtGxj9JmcOtIu/hZu1nJ2l5HPpG/63m5/RN+hxbbrkQ482YYTgcOLiU0XL8tTuHACVrzQ==}
+    engines: {node: 20 || >=22}
 
   globalthis@1.0.4:
     resolution: {integrity: sha512-DpLKbNU4WylpxJykQujfCcwYWiV/Jhm50Goo0wrVILAv5jOr9d+H+UR3PhSCD2rCCEIg0uc+G+muBTwD54JhDQ==}
@@ -2668,10 +2666,6 @@ packages:
   longest-streak@3.1.0:
     resolution: {integrity: sha512-9Ri+o0JYgehTaVBBDoMqIl8GXtbWg711O3srftcHhZ0dqnETqLaoIK0x17fUw9rFSlK/0NlsKe0Ahhyl5pXE2g==}
 
-  lru-cache@11.6.0:
-    resolution: {integrity: sha512-YkzBl7mf6lJnQyG73hQg/cP4ScPVne3glI5MWlBRdHawpugolNHSQE6hQQ98JhSLldiMpC0JC38DUgZsKqXrDQ==}
-    engines: {node: 20 || >=22}
-
   lru-cache@5.1.1:
     resolution: {integrity: sha512-KpNARQA3Iwv+jTA0utUVVbrh+Jlrr1Fv0e56GGzAFOXN7dk/FviaDW8LHmK52DlcH4WP2n6gI8vN1aesBFgo9w==}
 
@@ -2825,17 +2819,13 @@ packages:
     resolution: {integrity: sha512-ZDY+bPm5zTTF+YpCrAU9nK0UgICYPT0QtT1NZWFv4s++TNkcgVaT0g6+4R2uI4MjQjzysHB1zxuWL50hzaeXiw==}
     engines: {node: '>= 0.6'}
 
-  minimatch@11.0.30:
-    resolution: {integrity: sha512-7jF/p7FDA/FuNluiP75H1ZBHTpJLQNAVOv4GLorK2Dua+jONERuMawbEJ3Za5UHmK4RxIe4Nth/44zpMQDD+uw==}
+  minimatch@11.0.31:
+    resolution: {integrity: sha512-0VVQGntbs5RFfnaw6ANgBB/l2Vxwxah4TK+yhXnTkpSpnQiBksd+msHqiZj3qhn3iTwZpFWTXZPfnOQCMTtcfA==}
     engines: {node: 20 || >=22}
 
   minimatch@5.1.9:
     resolution: {integrity: sha512-7o1wEA2RyMP7Iu7GNba9vc0RWWGACJOCZBJX2GJWip0ikV+wcOsgVuY9uE8CPiyQhkGFSlhuSkZPavN7u1c2Fw==}
     engines: {node: '>=10'}
-
-  minipass@7.1.3:
-    resolution: {integrity: sha512-tEBHqDnIoM/1rXME1zgka9g6Q2lcoCkxHLuc7ODJ5BxbP5d4c2Z5cGgtXAku59200Cx7diuHTOYfSBD8n6mm8A==}
-    engines: {node: '>=16 || 14 >=14.17'}
 
   mlly@1.8.2:
     resolution: {integrity: sha512-d+ObxMQFmbt10sretNDytwt85VrbkhhUA/JBGm1MPaWJ65Cl4wOgLaB1NYvJSZ0Ef03MMEU/0xpPMXUIQ29UfA==}
@@ -2932,9 +2922,9 @@ packages:
   path-parse@1.0.7:
     resolution: {integrity: sha512-LDJzPVEEEPR+y48z93A0Ed0yXb8pAByGWo/k5YYdYgpY2/2EsOsksJrq7lOHxryrVOn1ejG6oAp8ahvOIQD8sw==}
 
-  path-scurry@3.0.3:
-    resolution: {integrity: sha512-Ie3c3F+7WJOUCr0r8V8uEunY5Sj4PGFDoBZvFw7JmHJs/+H5GZK+GsIM8tHMcZy7c27Zj+U1NOcVzqlC7tBJpg==}
-    engines: {node: 18 || 20 || >=22}
+  path-scurry@4.1.8:
+    resolution: {integrity: sha512-Mv6fY5Eyc8PaF4BzBYbAWaTzpcF8nEzFF9O6hRVuiPI7TdJg5HYVtqgkilP8HbGAHpfHzI5jtlaB8GDKFMAr3Q==}
+    engines: {node: 20 || >=22}
 
   pathe@2.0.3:
     resolution: {integrity: sha512-WUjGcAqP1gQacoQe+OBJsFA7Ld4DyXuUIjZ5cc75cLHvJ7dtNsTugphxIADwspS+AraAUePCKrSVtPLFj/F88w==}
@@ -3635,8 +3625,8 @@ packages:
   vue-component-type-helpers@3.4.1:
     resolution: {integrity: sha512-kQnhP/qB9F6tWk3vzGXXXYFBbLSDn8KGM+V1TkxzCPJCdcXyArxKUpcJwFoUDUzJ6fnBoXlcxX+RYPeNupQeBg==}
 
-  vue-i18n@11.7.2:
-    resolution: {integrity: sha512-yC04guO63eJXLgjFonX6/XUC2zzB8rE6VJRudoSFHg4ukvXpgPGDW+fDEea2uDvsglTGmL19o6ebli3JDNz+MQ==}
+  vue-i18n@11.7.3:
+    resolution: {integrity: sha512-8x2BdXO4a4XCAxRsTcoCb+lO91VigtRTa7oUiQX1up0bAEJcz5utd3qEP30LVB9D1aG43k5wNBHyJGQRSXMn2Q==}
     engines: {node: '>= 22'}
     peerDependencies:
       vue: ^3.0.0
@@ -5102,23 +5092,23 @@ snapshots:
 
   '@floating-ui/utils@0.2.12': {}
 
-  '@intlify/core-base@11.7.2':
+  '@intlify/core-base@11.7.3':
     dependencies:
-      '@intlify/devtools-types': 11.7.2
-      '@intlify/message-compiler': 11.7.2
-      '@intlify/shared': 11.7.2
+      '@intlify/devtools-types': 11.7.3
+      '@intlify/message-compiler': 11.7.3
+      '@intlify/shared': 11.7.3
 
-  '@intlify/devtools-types@11.7.2':
+  '@intlify/devtools-types@11.7.3':
     dependencies:
-      '@intlify/core-base': 11.7.2
-      '@intlify/shared': 11.7.2
+      '@intlify/core-base': 11.7.3
+      '@intlify/shared': 11.7.3
 
-  '@intlify/message-compiler@11.7.2':
+  '@intlify/message-compiler@11.7.3':
     dependencies:
-      '@intlify/shared': 11.7.2
+      '@intlify/shared': 11.7.3
       source-map-js: 1.3.0
 
-  '@intlify/shared@11.7.2': {}
+  '@intlify/shared@11.7.3': {}
 
   '@ionic/cli-framework-output@2.2.8':
     dependencies:
@@ -6350,11 +6340,10 @@ snapshots:
       es-errors: 1.3.0
       get-intrinsic: 1.3.0
 
-  glob@14.0.7:
+  glob@15.0.20:
     dependencies:
-      minimatch: 11.0.30
-      minipass: 7.1.3
-      path-scurry: 3.0.3
+      minimatch: 11.0.31
+      path-scurry: 4.1.8
 
   globalthis@1.0.4:
     dependencies:
@@ -6765,8 +6754,6 @@ snapshots:
 
   longest-streak@3.1.0: {}
 
-  lru-cache@11.6.0: {}
-
   lru-cache@5.1.1:
     dependencies:
       yallist: 3.1.1
@@ -7111,7 +7098,7 @@ snapshots:
     dependencies:
       mime-db: 1.52.0
 
-  minimatch@11.0.30:
+  minimatch@11.0.31:
     dependencies:
       '@isaacs/nonrecursive-glob-match': 1.1.14
       brace-expansion: 5.1.6
@@ -7119,8 +7106,6 @@ snapshots:
   minimatch@5.1.9:
     dependencies:
       brace-expansion: 2.1.8
-
-  minipass@7.1.3: {}
 
   mlly@1.8.2:
     dependencies:
@@ -7212,10 +7197,7 @@ snapshots:
 
   path-parse@1.0.7: {}
 
-  path-scurry@3.0.3:
-    dependencies:
-      lru-cache: 11.6.0
-      minipass: 7.1.3
+  path-scurry@4.1.8: {}
 
   pathe@2.0.3: {}
 
@@ -7326,7 +7308,7 @@ snapshots:
 
   readdir-glob@3.0.0:
     dependencies:
-      minimatch: 11.0.30
+      minimatch: 11.0.31
 
   readdirp@5.1.1: {}
 
@@ -7451,7 +7433,7 @@ snapshots:
 
   rimraf@6.1.5:
     dependencies:
-      glob: 14.0.7
+      glob: 15.0.20
       package-json-from-dist: 1.0.1
 
   rolldown@1.6.0:
@@ -8070,11 +8052,11 @@ snapshots:
 
   vue-component-type-helpers@3.4.1: {}
 
-  vue-i18n@11.7.2(vue@3.5.48(typescript-native-bridge@6.0.3-tsgo.7.1.2.bridge.3)):
+  vue-i18n@11.7.3(vue@3.5.48(typescript-native-bridge@6.0.3-tsgo.7.1.2.bridge.3)):
     dependencies:
-      '@intlify/core-base': 11.7.2
-      '@intlify/devtools-types': 11.7.2
-      '@intlify/shared': 11.7.2
+      '@intlify/core-base': 11.7.3
+      '@intlify/devtools-types': 11.7.3
+      '@intlify/shared': 11.7.3
       '@vue/devtools-api': 6.6.4
       vue: 3.5.48(typescript-native-bridge@6.0.3-tsgo.7.1.2.bridge.3)
 
@@ -8195,7 +8177,7 @@ snapshots:
       eta: 4.6.1
       fast-json-stable-stringify: 2.1.0
       fs-extra: 9.1.0
-      glob: 14.0.7
+      glob: 15.0.20
       pretty-bytes: 5.6.0
       rollup: 4.71.0
       source-map: 0.8.0
