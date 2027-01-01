@@ -74,10 +74,14 @@ internal sealed class DashboardOverviewQuery(AppDbContext db, IStringLocalizer<S
                  x.CourseSelectionOffering.TeachingTask!.Course!.CollegeId ==
                  restrictedCollegeId.Value));
 
-        var taskCount = await teachingTasks.CountAsync(cancellationToken);
-        var publishedTaskCount = await teachingTasks.CountAsync(
-            x => x.Status == TeachingTaskStatus.Published,
-            cancellationToken);
+        var taskStats = currentTermId.HasValue
+            ? await teachingTasks.GroupBy(x => x.AcademicTermId)
+                .Select(g => new
+                {
+                    Total = g.Count(),
+                    Published = g.Count(x => x.Status == TeachingTaskStatus.Published)
+                }).SingleOrDefaultAsync(cancellationToken)
+            : null;
         var scheduledTaskCount = currentTermId.HasValue
             ? await db.ScheduleEntries.AsNoTracking()
                 .Where(x =>
@@ -90,10 +94,15 @@ internal sealed class DashboardOverviewQuery(AppDbContext db, IStringLocalizer<S
                 .Distinct()
                 .CountAsync(cancellationToken)
             : 0;
-        var gradeSheetCount = await gradeSheets.CountAsync(cancellationToken);
-        var publishedGradeSheetCount = await gradeSheets.CountAsync(
-            x => x.Status == GradeSheetStatus.Published,
-            cancellationToken);
+        var sheetStats = currentTermId.HasValue
+            ? await gradeSheets.GroupBy(x => x.TeachingTask!.AcademicTermId)
+                .Select(g => new
+                {
+                    Total = g.Count(),
+                    Published = g.Count(x => x.Status == GradeSheetStatus.Published),
+                    Submitted = g.Count(x => x.Status == GradeSheetStatus.Submitted)
+                }).SingleOrDefaultAsync(cancellationToken)
+            : null;
 
         var counts = new DashboardCounts(
             await students.CountAsync(
@@ -105,15 +114,13 @@ internal sealed class DashboardOverviewQuery(AppDbContext db, IStringLocalizer<S
             await courses.CountAsync(
                 x => x.IsEnabled,
                 cancellationToken),
-            taskCount,
-            publishedTaskCount,
+            taskStats?.Total ?? 0,
+            taskStats?.Published ?? 0,
             scheduledTaskCount,
-            await enrollments.CountAsync(cancellationToken),
-            gradeSheetCount,
-            publishedGradeSheetCount,
-            await gradeSheets.CountAsync(
-                x => x.Status == GradeSheetStatus.Submitted,
-                cancellationToken),
+            currentTermId.HasValue ? await enrollments.CountAsync(cancellationToken) : 0,
+            sheetStats?.Total ?? 0,
+            sheetStats?.Published ?? 0,
+            sheetStats?.Submitted ?? 0,
             currentTermId.HasValue
                 ? await db.CourseSelectionRounds.AsNoTracking().CountAsync(
                     x => x.AcademicTermId == currentTermId.Value &&

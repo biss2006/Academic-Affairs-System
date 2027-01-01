@@ -8,6 +8,7 @@ using Jiaowu.Api.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.Localization;
 using System.Globalization;
 
@@ -15,10 +16,72 @@ namespace Jiaowu.Api.Tests;
 
 public sealed class DashboardControllerTests
 {
+    [Theory]
+    [InlineData(SystemRoles.Student)]
+    [InlineData(SystemRoles.Teacher)]
+    public async Task Greeting_aggregates_current_term_in_at_most_four_queries(string role)
+    {
+        var commands = 0;
+        await using var database = await DashboardDatabase.CreateAsync(_ => commands++);
+        var db = database.Db;
+        var scope = new TestDataScope(null, DataScope.Self, role);
+        db.Add(new ApplicationUser { Id = scope.Current.UserId, UserName = "test", DisplayName = "Test" });
+        var student = db.Students.Local.Single(x => x.StudentNumber == "S01");
+        var teacher = db.Teachers.Local.Single(x => x.TeacherNumber == "T01");
+        if (role == SystemRoles.Student)
+            student.UserId = scope.Current.UserId;
+        else
+            teacher.UserId = scope.Current.UserId;
+        foreach (var task in db.TeachingTasks.Local)
+        {
+            var first = task.TaskNumber == "TASK01";
+            task.Teachers.Add(new TeachingTaskTeacher { Teacher = teacher });
+            db.Add(new GradeSheet
+            {
+                TeachingTask = task,
+                Status = first ? GradeSheetStatus.Published : GradeSheetStatus.Submitted,
+                Records = [new GradeRecord
+                {
+                    Student = student,
+                    TotalScore = first ? 59.5m : 0m,
+                    ExamStatus = first ? GradeExamStatus.Normal : GradeExamStatus.Absent,
+                    PublishedAt = first ? null : DateTime.UtcNow
+                }]
+            });
+        }
+        await db.SaveChangesAsync();
+        var localizer = new TestStringLocalizer();
+        var controller = new DashboardController(db, scope, localizer);
+        commands = 0;
+        var result = await controller.GetGreeting(default);
+        var greeting = Assert.IsType<DashboardGreeting>(Assert.IsType<OkObjectResult>(result.Result).Value);
+        if (role == SystemRoles.Student)
+        {
+            Assert.Equal(localizer["Dashboard.Unit.Courses", 2].Value, greeting.Insights[1].Value);
+            Assert.Equal(localizer["Dashboard.Student.Average", 59.5m].Value, greeting.Insights[1].Hint);
+            Assert.Equal(localizer["Dashboard.Unit.Courses", 1].Value, greeting.Insights[2].Value);
+        }
+        else
+        {
+            Assert.Equal(localizer["Dashboard.Unit.Classes", 2].Value, greeting.Insights[0].Value);
+            Assert.Equal(localizer["Dashboard.Unit.Hours", 64].Value, greeting.Insights[0].Hint);
+            Assert.Equal(localizer["Dashboard.Unit.Sheets", 0].Value, greeting.Insights[1].Value);
+            Assert.Equal(localizer["Dashboard.Unit.Sheets", 1].Value, greeting.Insights[2].Value);
+        }
+        Assert.InRange(commands, 1, 4);
+    }
+
     [Fact]
     public async Task College_dashboard_is_scoped_and_only_counts_actionable_stage()
     {
         await using var database = await DashboardDatabase.CreateAsync();
+        foreach (var task in database.Db.TeachingTasks.Local)
+            database.Db.Add(new GradeSheet
+            {
+                TeachingTask = task,
+                Status = task.TaskNumber == "TASK01" ? GradeSheetStatus.Submitted : GradeSheetStatus.Published
+            });
+        await database.Db.SaveChangesAsync();
         var controller = new DashboardController(
             database.Db,
             new TestDataScope(
@@ -40,8 +103,34 @@ public sealed class DashboardControllerTests
         Assert.Equal(1, response.Counts.Students);
         Assert.Equal(1, response.Counts.Teachers);
         Assert.Equal(1, response.Counts.TeachingTasks);
+        Assert.Equal(1, response.Counts.PublishedTeachingTasks);
+        Assert.Equal(1, response.Counts.GradeSheets);
+        Assert.Equal(0, response.Counts.PublishedGradeSheets);
+        Assert.Equal(1, response.Counts.SubmittedGradeSheets);
         Assert.Equal(1, response.Pending.TeacherApplications);
         Assert.Equal(1, response.Pending.StudentStatusChanges);
+    }
+
+    [Fact]
+    public async Task Dashboard_without_current_term_keeps_people_counts_and_skips_term_queries()
+    {
+        var commands = 0;
+        await using var database = await DashboardDatabase.CreateAsync(_ => commands++);
+        database.Db.AcademicTerms.Local.Single().IsCurrent = false;
+        await database.Db.SaveChangesAsync();
+        var controller = new DashboardController(database.Db,
+            new TestDataScope(null, DataScope.All, SystemRoles.Leader), new TestStringLocalizer());
+
+        commands = 0;
+        var result = await controller.Get(default);
+        var response = Assert.IsType<DashboardResponse>(Assert.IsType<OkObjectResult>(result.Result).Value);
+        Assert.Null(response.CurrentTerm);
+        Assert.Equal(2, response.Counts.Students);
+        Assert.Equal(2, response.Counts.Teachers);
+        Assert.Equal(0, response.Counts.TeachingTasks);
+        Assert.Equal(0, response.Counts.GradeSheets);
+        Assert.Equal(0, response.Counts.CourseEnrollments);
+        Assert.InRange(commands, 1, 4);
     }
 
     [Fact]
@@ -85,14 +174,14 @@ public sealed class DashboardControllerTests
         public AppDbContext Db { get; }
         public Guid FirstCollegeId { get; }
 
-        public static async Task<DashboardDatabase> CreateAsync()
+        public static async Task<DashboardDatabase> CreateAsync(Action<string>? onCommand = null)
         {
             var connection = new SqliteConnection("Data Source=:memory:");
             await connection.OpenAsync();
-            var options = new DbContextOptionsBuilder<AppDbContext>()
-                .UseSqlite(connection)
-                .Options;
-            var db = new AppDbContext(options);
+            var options = new DbContextOptionsBuilder<AppDbContext>().UseSqlite(connection);
+            if (onCommand != null)
+                options.LogTo(onCommand, [RelationalEventId.CommandExecuted]);
+            var db = new AppDbContext(options.Options);
             await db.Database.EnsureCreatedAsync();
 
             var term = new AcademicTerm

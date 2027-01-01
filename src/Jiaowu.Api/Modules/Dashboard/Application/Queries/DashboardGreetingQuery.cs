@@ -49,18 +49,14 @@ internal sealed class DashboardGreetingQuery(AppDbContext db, IStringLocalizer<S
 
         if (!isManager && scope.IsInRole(SystemRoles.Student))
         {
-            var studentId = await db.Students.AsNoTracking()
+            var student = await db.Students.AsNoTracking()
                 .Where(x => x.UserId == scope.UserId)
-                .Select(x => (Guid?)x.Id)
+                .Select(x => new { x.Id, x.AdministrativeClassId })
                 .FirstOrDefaultAsync(cancellationToken);
-            if (!studentId.HasValue)
+            if (student is null)
                 return new DashboardGreeting("Student", greetingTitle, L("Dashboard.Student.Unbound.Subtitle"), L("Dashboard.Student.Label"), L("Dashboard.Student.Unbound.Narrative"), []);
 
-            var student = await db.Students.AsNoTracking()
-                .Where(x => x.Id == studentId.Value)
-                .Select(x => new { x.AdministrativeClassId })
-                .FirstAsync(cancellationToken);
-            var rosterTaskIds = TeachingTaskRosterQuery.TaskIdsForStudent(db, studentId.Value);
+            var rosterTaskIds = TeachingTaskRosterQuery.TaskIdsForStudent(db, student.Id);
             var currentTasks = db.TeachingTasks.AsNoTracking().Where(task =>
                 currentTermId.HasValue &&
                 task.AcademicTermId == currentTermId.Value &&
@@ -68,34 +64,33 @@ internal sealed class DashboardGreetingQuery(AppDbContext db, IStringLocalizer<S
                 rosterTaskIds.Contains(task.Id));
             var taskWorkload = await currentTasks.Select(task => new
             {
-                task.Id,
                 task.CourseId,
                 Credits = task.Course!.Credits,
                 IsClassAssigned = task.Classes.Any(item =>
                     item.AdministrativeClassId == student.AdministrativeClassId)
             }).ToListAsync(cancellationToken);
-            var currentCourses = taskWorkload
-                .GroupBy(x => x.CourseId)
-                .Select(x => x.First())
-                .ToList();
+            var currentCourses = taskWorkload.DistinctBy(x => x.CourseId).ToList();
             var courseCount = currentCourses.Count;
             var courseCredits = currentCourses.Sum(x => x.Credits);
             var classAssignedCount = taskWorkload.Count(x => x.IsClassAssigned);
-            var selfSelectedCount = taskWorkload.Count(x => !x.IsClassAssigned);
+            var selfSelectedCount = taskWorkload.Count - classAssignedCount;
             var publishedGrades = db.GradeRecords.AsNoTracking().Where(x =>
-                x.StudentId == studentId.Value &&
+                x.StudentId == student.Id &&
                 (x.PublishedAt != null ||
                  x.GradeSheet!.Status == GradeSheetStatus.Published) &&
                 currentTermId.HasValue &&
                 x.GradeSheet!.TeachingTask!.AcademicTermId == currentTermId.Value);
-            var gradeCount = await publishedGrades.CountAsync(cancellationToken);
-            var average = await publishedGrades
-                .Where(x => x.ExamStatus == GradeExamStatus.Normal && x.TotalScore.HasValue)
-                .AverageAsync(x => (decimal?)x.TotalScore, cancellationToken);
-            var failed = await publishedGrades.CountAsync(x =>
-                x.ExamStatus == GradeExamStatus.Normal &&
-                (x.IsPassed == false || x.IsPassed == null && x.TotalScore.HasValue && x.TotalScore < 60),
-                cancellationToken);
+            var grades = await publishedGrades.GroupBy(x => x.StudentId)
+                .Select(g => new
+                {
+                    Count = g.Count(),
+                    Average = g.Average(x => x.ExamStatus == GradeExamStatus.Normal ? x.TotalScore : null),
+                    Failed = g.Count(x => x.ExamStatus == GradeExamStatus.Normal &&
+                        (x.IsPassed == false || x.IsPassed == null && x.TotalScore.HasValue && x.TotalScore < 60))
+                }).SingleOrDefaultAsync(cancellationToken);
+            var gradeCount = grades?.Count ?? 0;
+            var average = grades?.Average;
+            var failed = grades?.Failed ?? 0;
 
             var subtitle = failed > 0
                 ? L("Dashboard.Student.Subtitle.Failed", failed)
@@ -129,16 +124,25 @@ internal sealed class DashboardGreetingQuery(AppDbContext db, IStringLocalizer<S
             var tasks = db.TeachingTasks.AsNoTracking().Where(x =>
                 currentTermId.HasValue && x.AcademicTermId == currentTermId.Value &&
                 x.Teachers.Any(t => t.TeacherId == teacherId.Value));
-            var teachingClasses = await tasks.CountAsync(cancellationToken);
-            var estimatedHours = await tasks.SumAsync(
-                x => (int?)(x.WeeklyHours * (x.EndWeek - x.StartWeek + 1)), cancellationToken) ?? 0;
+            var workload = await tasks.GroupBy(x => x.AcademicTermId)
+                .Select(g => new
+                {
+                    Classes = g.Count(),
+                    Hours = g.Sum(x => x.WeeklyHours * (x.EndWeek - x.StartWeek + 1))
+                }).SingleOrDefaultAsync(cancellationToken);
+            var teachingClasses = workload?.Classes ?? 0;
+            var estimatedHours = workload?.Hours ?? 0;
             var gradeSheets = db.GradeSheets.AsNoTracking().Where(x =>
                 x.TeachingTask!.Teachers.Any(t => t.TeacherId == teacherId.Value) &&
                 currentTermId.HasValue && x.TeachingTask.AcademicTermId == currentTermId.Value);
-            var pendingGrades = await gradeSheets.CountAsync(x =>
-                x.Status == GradeSheetStatus.Draft ||
-                x.Status == GradeSheetStatus.Returned, cancellationToken);
-            var submittedGrades = await gradeSheets.CountAsync(x => x.Status == GradeSheetStatus.Submitted, cancellationToken);
+            var sheets = await gradeSheets.GroupBy(x => x.TeachingTask!.AcademicTermId)
+                .Select(g => new
+                {
+                    Pending = g.Count(x => x.Status == GradeSheetStatus.Draft || x.Status == GradeSheetStatus.Returned),
+                    Submitted = g.Count(x => x.Status == GradeSheetStatus.Submitted)
+                }).SingleOrDefaultAsync(cancellationToken);
+            var pendingGrades = sheets?.Pending ?? 0;
+            var submittedGrades = sheets?.Submitted ?? 0;
             var subtitle = pendingGrades > 0
                 ? L("Dashboard.Teacher.Subtitle.Pending", pendingGrades)
                 : teachingClasses > 0
