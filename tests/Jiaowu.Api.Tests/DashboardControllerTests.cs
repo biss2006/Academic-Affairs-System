@@ -1,4 +1,5 @@
 using Jiaowu.Api.Controllers;
+using Jiaowu.Api.Modules.Dashboard.Contracts;
 using Jiaowu.Api.Domain.Academic;
 using Jiaowu.Api.Domain.Identity;
 using Jiaowu.Api.Infrastructure.Auth;
@@ -30,6 +31,10 @@ public sealed class DashboardControllerTests
 
         var response = Assert.IsType<DashboardResponse>(
             Assert.IsType<OkObjectResult>(result.Result).Value);
+        var greeting = await controller.GetGreeting(default);
+        var standalone = Assert.IsType<DashboardGreeting>(Assert.IsType<OkObjectResult>(greeting.Result).Value);
+        Assert.Equal("Manager", standalone.Role);
+        Assert.Equal(response.Greeting.Role, standalone.Role);
         Assert.Equal("College", response.Audience.Level);
         Assert.Equal("第一学院", response.Audience.ScopeName);
         Assert.Equal(1, response.Counts.Students);
