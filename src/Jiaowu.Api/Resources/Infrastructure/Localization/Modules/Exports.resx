@@ -513,4 +513,6 @@
   <data name="Exports.VenueNature.Separator" xml:space="preserve"><value>、</value></data>
   <data name="Exports.Columns.InitialPassword" xml:space="preserve"><value>初始密码</value></data>
   <data name="Exports.Users.RoleSeparator" xml:space="preserve"><value>、</value></data>
+  <data name="Exports.Columns.BaseTuition" xml:space="preserve"><value>基础学费</value></data>
+  <data name="Exports.Columns.AccommodationFee" xml:space="preserve"><value>住宿费</value></data>
 </root>

@@ -513,4 +513,6 @@
   <data name="Exports.VenueNature.Separator" xml:space="preserve"><value>, </value></data>
   <data name="Exports.Columns.InitialPassword" xml:space="preserve"><value>Initial password</value></data>
   <data name="Exports.Users.RoleSeparator" xml:space="preserve"><value>, </value></data>
+  <data name="Exports.Columns.BaseTuition" xml:space="preserve"><value>Base Tuition</value></data>
+  <data name="Exports.Columns.AccommodationFee" xml:space="preserve"><value>Accommodation Fee</value></data>
 </root>

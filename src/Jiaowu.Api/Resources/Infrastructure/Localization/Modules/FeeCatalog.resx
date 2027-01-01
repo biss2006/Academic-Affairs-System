@@ -13,4 +13,5 @@
   <data name="FeeCatalog.Validation.DescriptionLength" xml:space="preserve"><value>项目说明不能超过 500 个字符。</value></data>
   <data name="FeeCatalog.Validation.InvalidPresetAmounts" xml:space="preserve"><value>预置金额须为大于零的金额，最多 20 项，精确到分。</value></data>
   <data name="FeeCatalog.Validation.NameLength" xml:space="preserve"><value>项目名称须为 1 至 100 个字符。</value></data>
+  <data name="FeeCatalog.Wallet.Payment" xml:space="preserve"><value>项目缴费：{0}</value></data>
 </root>

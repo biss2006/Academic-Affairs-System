@@ -21,4 +21,8 @@
   <data name="Tuition.Messages.RecalculationUnavailable" xml:space="preserve"><value>Credit fees cannot be recalculated once a term is in reconciliation or closed.</value></data>
   <data name="Tuition.Messages.ReceiptNumberTooLong" xml:space="preserve"><value>The reference number must be at most 100 characters.</value></data>
   <data name="Tuition.Messages.UnmatchedStudentNumbers" xml:space="preserve"><value>No student records match these student numbers: {0}.</value></data>
+  <data name="Tuition.Wallet.BaseTuition" xml:space="preserve"><value>Tuition payment: base tuition</value></data>
+  <data name="Tuition.Wallet.CreditFee" xml:space="preserve"><value>Tuition payment: credit fee</value></data>
+  <data name="Tuition.Wallet.AccommodationFee" xml:space="preserve"><value>Tuition payment: accommodation fee</value></data>
+  <data name="Tuition.Wallet.ReconciliationAdjustment" xml:space="preserve"><value>Tuition payment: reconciliation adjustment</value></data>
 </root>

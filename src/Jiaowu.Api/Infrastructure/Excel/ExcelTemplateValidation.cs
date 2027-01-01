@@ -11,6 +11,7 @@ internal static class ExcelTemplateValidation
     public static void Apply(string name, IXLWorksheet sheet, IReadOnlyList<string> headers,
         IReadOnlyList<string>? evaluationOptions, decimal? maximumScore)
     {
+        var isTuition = SharedResourceText.MatchesTranslation(name, "ExcelImport.Tuition.Sheet");
         var isPersonnel = SharedResourceText.MatchesTranslation(name, "ExcelImport.Templates.PersonnelSheet");
         var isAccount = SharedResourceText.MatchesTranslation(name, "ExcelImport.Templates.AccountSheet");
         var isCourseCatalog = SharedResourceText.MatchesTranslation(name, "ExcelImport.Templates.CoursesSheet");
@@ -20,8 +21,8 @@ internal static class ExcelTemplateValidation
         // Only explicitly listed import sheets are configured; exports retain their existing behavior.
         var isLabSheet = name == SharedResourceText.Get("ExcelImport.LabGrades.Sheet");
         var isOtherExam = name == SharedResourceText.Get("ExcelImport.OtherExams.Sheet");
-        if (!isPersonnel && !isAccount && !isCourseCatalog && !isBaseData && !isOtherExam && !isLabSheet && !isGradeSheet && !isAttendanceSheet && name is not ("宿舍基础数据" or "宿舍卫生成绩导入" or "体测数据" or
-            "余额批量调整" or "学费名单导入")) return;
+        if (!isTuition && !isPersonnel && !isAccount && !isCourseCatalog && !isBaseData && !isOtherExam && !isLabSheet && !isGradeSheet && !isAttendanceSheet && name is not ("宿舍基础数据" or "宿舍卫生成绩导入" or "体测数据" or
+            "余额批量调整")) return;
 
         void Each(string header, Action<int> apply)
         {
@@ -58,6 +59,14 @@ internal static class ExcelTemplateValidation
         foreach (var header in headers.Where(h => h.Contains("编码") || h.Contains("学号") ||
                      h.Contains("工号") || h.Contains("电话") || h == "证件号码" ||
                      h is "房间号" or "床位号" or "登录账号")) Text(header);
+
+        if (isTuition)
+        {
+            Text(SharedResourceText.Get("Exports.Columns.StudentNumber"));
+            Number(SharedResourceText.Get("Exports.Columns.BaseTuition"), 0, 1e100);
+            Number(SharedResourceText.Get("Exports.Columns.AccommodationFee"), 0, 1e100);
+            return;
+        }
 
         if (isAccount || isPersonnel)
         {
@@ -201,7 +210,6 @@ internal static class ExcelTemplateValidation
                 List("状态", "正常,缺测,缓测,免测"); Number("年级", int.MinValue, int.MaxValue, true);
                 foreach (var h in headers.Skip(3).Take(8)) Number(h, -1e100, 1e100); break;
             case "余额批量调整": Number("调整金额", -1e100, 1e100); break;
-            case "学费名单导入": Number("基础学费", 0, 1e100); Number("住宿费", 0, 1e100); break;
         }
     }
 
@@ -214,4 +222,3 @@ internal static class ExcelTemplateValidation
         validation.ErrorMessage = message;
     }
 }
-

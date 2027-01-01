@@ -13,4 +13,5 @@
   <data name="FeeCatalog.Validation.DescriptionLength" xml:space="preserve"><value>The fee item description cannot exceed 500 characters.</value></data>
   <data name="FeeCatalog.Validation.InvalidPresetAmounts" xml:space="preserve"><value>Enter up to 20 positive preset amounts, rounded to the nearest cent.</value></data>
   <data name="FeeCatalog.Validation.NameLength" xml:space="preserve"><value>The fee item name must contain 1 to 100 characters.</value></data>
+  <data name="FeeCatalog.Wallet.Payment" xml:space="preserve"><value>Item payment: {0}</value></data>
 </root>

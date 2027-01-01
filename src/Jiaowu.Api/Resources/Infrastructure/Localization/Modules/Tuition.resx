@@ -21,4 +21,8 @@
   <data name="Tuition.Messages.RecalculationUnavailable" xml:space="preserve"><value>学期已进入结算或关闭，不能重新计算学分费。</value></data>
   <data name="Tuition.Messages.ReceiptNumberTooLong" xml:space="preserve"><value>凭证号不能超过 100 个字符。</value></data>
   <data name="Tuition.Messages.UnmatchedStudentNumbers" xml:space="preserve"><value>以下学号未匹配学生：{0}。</value></data>
+  <data name="Tuition.Wallet.BaseTuition" xml:space="preserve"><value>学费缴纳：基础学费</value></data>
+  <data name="Tuition.Wallet.CreditFee" xml:space="preserve"><value>学费缴纳：学分费</value></data>
+  <data name="Tuition.Wallet.AccommodationFee" xml:space="preserve"><value>学费缴纳：住宿费</value></data>
+  <data name="Tuition.Wallet.ReconciliationAdjustment" xml:space="preserve"><value>学费缴纳：结算调整</value></data>
 </root>
