@@ -1,0 +1,435 @@
+.student-overview {
+  display: grid;
+  gap: 18px;
+}
+
+.student-overview-hero {
+  min-height: 168px;
+  padding: 32px 36px;
+  display: flex;
+  align-items: flex-end;
+  gap: 30px;
+  overflow: hidden;
+  position: relative;
+}
+
+.student-overview-hero::after {
+  content: "";
+  width: 280px;
+  height: 280px;
+  position: absolute;
+  right: -52px;
+  top: -118px;
+  border: 48px solid rgba(255, 255, 255, .055);
+  border-radius: 50%;
+}
+
+.student-hero-copy {
+  position: relative;
+  z-index: 1;
+}
+
+.student-overview-hero .section-kicker {
+  color: #70d9c9;
+}
+
+.student-overview-hero h2 {
+  margin: 12px 0 8px;
+  font-family: "STZhongsong", "Songti SC", serif;
+  font-size: clamp(26px, 3vw, 38px);
+  letter-spacing: .04em;
+}
+
+.student-overview-hero p {
+  margin: 0;
+  color: #c9d3ef;
+  font-size: 13px;
+}
+
+.student-greeting-insights {
+  padding: 15px 21px;
+  display: grid;
+  grid-template-columns: 105px repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  border: 1px solid var(--line);
+  background: #f7faf9;
+}
+
+.student-greeting-insights > span {
+  align-self: center;
+  color: var(--teal);
+  font: 700 10px/1.5 Consolas, monospace;
+  letter-spacing: .11em;
+}
+
+.student-greeting-insights article {
+  min-width: 0;
+  padding-left: 12px;
+  display: grid;
+  gap: 3px;
+  border-left: 2px solid #a9bcc6;
+}
+
+.student-greeting-insights article.positive { border-color: var(--teal); }
+.student-greeting-insights article.attention { border-color: #c4812a; }
+.student-greeting-insights small { color: #667488; font-size: 10px; }
+.student-greeting-insights strong { color: var(--ink); font-size: 19px; }
+.student-greeting-insights em { overflow: hidden; color: var(--muted); font-size: 10px; font-style: normal; text-overflow: ellipsis; white-space: nowrap; }
+
+.student-greeting-narrative {
+  margin: -5px 0 0;
+  padding: 0 3px;
+  color:var(--muted);
+  font-size: 12px;
+  line-height: 1.7;
+}
+
+.student-risk-radar {
+  padding: 20px 22px;
+  border: 1px solid var(--line);
+  background: #fbfdfd;
+}
+.graduation-nav{padding:19px 22px;display:flex;justify-content:space-between;align-items:center;gap:18px;border:1px solid var(--line);background:#f7faf9}.graduation-nav h3{margin:7px 0;color:var(--ink);font-size:17px}.graduation-nav p{margin:0;color:#59677a;font-size:12px;line-height:1.6}.graduation-nav button{display:inline-flex;align-items:center;gap:5px;border:0;background:transparent;color:var(--indigo);font-size:12px;white-space:nowrap}
+
+.student-risk-radar.attention { border-left: 3px solid #c4812a; background: #fffcf6; }
+.student-risk-radar header { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
+.student-risk-radar h3 { margin: 6px 0 0; color: var(--ink); font-size: 17px; }
+.student-risk-radar header button { padding: 4px 0; display: inline-flex; align-items: center; gap: 4px; border: 0; color:var(--muted); background: transparent; font-size: 12px; white-space: nowrap; }
+.student-risk-radar header button:hover { color: var(--indigo); }
+.student-risk-radar > p { margin: 13px 0 0; color: #59677a; font-size: 12px; line-height: 1.7; }
+.risk-list { margin-top: 13px; display: grid; }
+.risk-list button { padding: 12px 0; display: grid; grid-template-columns: 76px minmax(0, 1fr) auto; gap: 10px; text-align: left; border: 0; border-top: 1px solid #eee6d8; background: transparent; }
+.risk-list span { align-self: center; color: #a16b1c; font: 700 9px/1.4 Consolas, monospace; letter-spacing: .06em; }
+.risk-list strong { color: #38475a; font-size: 12px; font-weight: 600; line-height: 1.55; }
+.risk-list i { align-self: center; color: #9a743d; font-size: 11px; font-style: normal; white-space: nowrap; }
+
+.today-status {
+  min-width: 180px;
+  margin-left: auto;
+  padding-left: 26px;
+  display: grid;
+  grid-template-columns: auto auto;
+  align-items: end;
+  position: relative;
+  z-index: 1;
+  border-left: 1px solid rgba(255, 255, 255, .24);
+}
+
+.today-status span {
+  color: #bdc8e8;
+  font-size: 12px;
+}
+
+.today-status strong {
+  grid-row: 1 / span 2;
+  grid-column: 2;
+  padding-left: 22px;
+  font: 700 52px/.9 Consolas, monospace;
+}
+
+.today-status small {
+  margin-top: 6px;
+  color: #70d9c9;
+  font-size: 11px;
+}
+
+.student-overview-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, .8fr);
+  gap: 18px;
+  align-items: stretch;
+}
+
+.overview-panel {
+  min-height: 320px;
+  padding: 25px 27px;
+  border: 1px solid var(--line);
+  background: white;
+}
+
+.panel-heading {
+  min-height: 48px;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 18px;
+  border-bottom: 1px solid #e8ebf0;
+}
+
+.panel-heading h3 {
+  margin: 5px 0 16px;
+  font-size: 18px;
+}
+
+.panel-kicker {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--teal);
+  font: 700 9px/1 Consolas, monospace;
+  letter-spacing: .14em;
+}
+
+.panel-heading button {
+  min-height: 30px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  border: 0;
+  color:var(--muted);
+  background: transparent;
+  font-size: 12px;
+}
+
+.panel-heading button:hover {
+  color: var(--indigo);
+}
+
+.unread-count {
+  padding: 3px 6px;
+  color: #116f68;
+  background: #e4f4f1;
+  font-size: 10px;
+}
+
+.today-course-list,
+.overview-message-list,
+.upcoming-exams,
+.recent-grades {
+  display: grid;
+}
+
+.today-course {
+  width: 100%;
+  min-height: 92px;
+  padding: 16px 0;
+  display: grid;
+  grid-template-columns: 82px 12px minmax(0, 1fr);
+  gap: 11px;
+  text-align: left;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  background: transparent;
+}
+
+.today-course:last-child {
+  border-bottom: 0;
+}
+
+.today-course:hover .course-copy h4 {
+  color: var(--indigo);
+}
+
+.today-course time {
+  display: grid;
+  align-content: center;
+}
+
+.today-course time b {
+  font: 700 17px/1.2 Consolas, monospace;
+}
+
+.today-course time span {
+  margin-top: 6px;
+  color: var(--muted);
+  font-size: 10px;
+  white-space: nowrap;
+}
+
+.course-line {
+  width: 2px;
+  min-height: 52px;
+  justify-self: center;
+  background: var(--teal);
+  box-shadow: 0 0 0 4px #e9f5f3;
+}
+
+.course-copy {
+  min-width: 0;
+  align-self: center;
+}
+
+.course-copy > span,
+.overview-message-list button div > span,
+.upcoming-exams button > div:last-child > span,
+.recent-grades button div > span {
+  color: var(--text-subtle);
+  font-size: 10px;
+}
+
+.course-copy h4,
+.overview-message-list h4,
+.upcoming-exams h4,
+.recent-grades h4 {
+  margin: 5px 0;
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 650;
+}
+
+.course-copy p,
+.overview-message-list p,
+.upcoming-exams p,
+.recent-grades p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.course-copy p {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.overview-message-list button {
+  width: 100%;
+  min-height: 64px;
+  padding: 12px 0;
+  display: grid;
+  grid-template-columns: 8px minmax(0, 1fr) auto;
+  gap: 10px;
+  text-align: left;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  background: transparent;
+}
+
+.overview-message-list button:last-child {
+  border-bottom: 0;
+}
+
+.overview-message-list button:hover h4 {
+  color: var(--indigo);
+}
+
+.message-dot {
+  width: 6px;
+  height: 6px;
+  margin-top: 21px;
+  border: 1px solid #aeb5c1;
+  border-radius: 50%;
+}
+
+.overview-message-list button.unread .message-dot {
+  border-color: var(--teal);
+  background: var(--teal);
+  box-shadow: 0 0 0 3px #e5f3f1;
+}
+
+.overview-message-list button.unread h4 {
+  font-weight: 750;
+}
+
+.overview-message-list p {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.overview-message-list time {
+  padding-top: 17px;
+  color: var(--text-subtle);
+  font-size: 10px;
+}
+
+.upcoming-exams button {
+  width: 100%;
+  min-height: 78px;
+  padding: 13px 0;
+  display: grid;
+  grid-template-columns: 112px minmax(0, 1fr);
+  gap: 17px;
+  text-align: left;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  background: transparent;
+}
+
+.upcoming-exams button:last-child,
+.recent-grades button:last-child {
+  border-bottom: 0;
+}
+
+.upcoming-exams button:hover h4,
+.recent-grades button:hover h4 {
+  color: var(--indigo);
+}
+
+.exam-date {
+  padding: 5px 13px;
+  display: grid;
+  align-content: center;
+  border-left: 3px solid var(--amber);
+  background: #fbf8f0;
+}
+
+.exam-date b {
+  font-size: 12px;
+}
+
+.exam-date span {
+  margin-top: 4px;
+  color: #805000;
+  font-size: 10px;
+}
+
+.recent-grades button {
+  width: 100%;
+  min-height: 67px;
+  padding: 11px 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 18px;
+  text-align: left;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  background: transparent;
+}
+
+.recent-grades strong {
+  min-width: 52px;
+  text-align: right;
+  color: var(--ink);
+  font: 700 27px/1 Consolas, monospace;
+}
+
+.recent-grades strong.excellent {
+  color: var(--teal);
+}
+
+.recent-grades strong.attention {
+  color: #b64e45;
+}
+
+.recent-grades strong.muted {
+  color: var(--muted);
+  font: 600 13px/1 sans-serif;
+}
+
+.panel-empty {
+  min-height: 220px;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  color: #9ba4b3;
+  text-align: center;
+}
+
+.panel-empty .el-icon {
+  margin-bottom: 13px;
+  font-size: 28px;
+  color: #b3bac5;
+}
+
+.panel-empty strong {
+  color: #596377;
+  font-size: 14px;
+}
+
+.panel-empty span {
+  margin-top: 6px;
+  font-size: 11px;
+}

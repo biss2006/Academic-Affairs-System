@@ -1,0 +1,195 @@
+.reservation-page {
+  display: grid;
+  gap: 20px;
+}
+
+.card-title,
+.submit-row,
+.review-toolbar,
+.record-item header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.card-title h3,
+.review-toolbar h3 {
+  margin: 0;
+  color: var(--ink);
+}
+
+.card-title p,
+.review-toolbar p {
+  margin: 5px 0 0;
+  color: var(--muted);
+}
+
+.scope-alert {
+  border: 1px solid #f3d7a5;
+}
+
+.application-card,
+.records-card {
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+}
+
+.card-title > span {
+  color: #17867c;
+  font-weight: 700;
+}
+
+.form-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0 16px;
+}
+
+.span-2 {
+  grid-column: span 2;
+}
+
+.room-picker {
+  display: flex;
+  width: 100%;
+  gap: 8px;
+}
+
+.room-picker .el-select {
+  flex: 1;
+}
+
+.submit-row {
+  padding-top: 10px;
+  border-top: 1px dashed var(--line);
+}
+
+.submit-row p,
+.submit-row span {
+  margin: 0;
+  color:var(--muted);
+  font-size: 13px;
+}
+
+.submit-row b {
+  color: #17867c;
+}
+
+.desktop-table b,
+.desktop-table span,
+.desktop-table small {
+  display: block;
+}
+
+.desktop-table small {
+  margin-top: 4px;
+  color: #7a8a99;
+}
+
+.review-toolbar {
+  margin-bottom: 16px;
+}
+
+.mobile-records {
+  display: none;
+}
+
+.record-item {
+  align-items: stretch;
+  flex-direction: column;
+  padding: 15px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+}
+
+.record-item + .record-item {
+  margin-top: 10px;
+}
+
+.record-item header {
+  align-items: flex-start;
+}
+
+.record-item header b,
+.record-item header span,
+.record-item small {
+  display: block;
+}
+
+.record-item header span,
+.record-item small {
+  margin-top: 4px;
+  color:var(--muted);
+}
+
+.record-item p {
+  margin: 12px 0 2px;
+  color: #29495f;
+}
+
+.record-item blockquote {
+  margin: 10px 0 0;
+  padding: 9px 12px;
+  border-left: 3px solid #e4a74e;
+  background: #fff9ef;
+  color: #805d2c;
+}
+
+.review-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.el-pagination {
+  justify-content: flex-end;
+  margin-top: 16px;
+}
+
+@media (max-width: 1100px) {
+  .form-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 720px) {
+  .page-heading,
+  .card-title,
+  .submit-row,
+  .review-toolbar {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .form-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .span-2 {
+    grid-column: span 1;
+  }
+
+  .room-picker {
+    flex-direction: column;
+  }
+
+  .submit-row .el-button,
+  .review-toolbar .el-select {
+    width: 100% !important;
+  }
+
+  .desktop-table {
+    display: none;
+  }
+
+  .mobile-records {
+    display: block;
+  }
+
+  .el-pagination {
+    justify-content: center;
+  }
+}

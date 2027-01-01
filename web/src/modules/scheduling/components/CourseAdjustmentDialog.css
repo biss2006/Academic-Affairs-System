@@ -1,0 +1,93 @@
+.adjustment-form {
+  display: grid;
+  gap: 14px;
+}
+.adjustment-step {
+  padding: 16px;
+  border: 1px solid var(--line);
+  background: var(--surface-muted);
+}
+.adjustment-step > header {
+  display: flex;
+  align-items: flex-start;
+  gap: 11px;
+  margin-bottom: 14px;
+}
+.adjustment-step > header > b {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  flex: 0 0 26px;
+  color: white;
+  background: var(--indigo);
+  font:
+    700 12px/1 Consolas,
+    monospace;
+}
+.adjustment-step > header h3 {
+  margin: 1px 0 3px;
+  font-size: 14px;
+}
+.adjustment-step > header p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 11px;
+}
+.adjustment-step .el-form-item:last-child {
+  margin-bottom: 0;
+}
+.target-step {
+  border-color: #b9d9d4;
+  background: #f4faf8;
+}
+.source-target-strip {
+  display: grid;
+  grid-template-columns: 1fr 34px 1fr;
+  align-items: stretch;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+.source-target-strip > div {
+  display: grid;
+  gap: 5px;
+  padding: 11px;
+  background: white;
+  border: 1px solid #d9e3e6;
+}
+.source-target-strip span {
+  color: var(--muted);
+  font-size: 10px;
+}
+.source-target-strip strong {
+  font-size: 11px;
+  line-height: 1.55;
+}
+.source-target-strip > i {
+  align-self: center;
+  color: var(--teal);
+  font:
+    700 20px/1 Consolas,
+    monospace;
+  text-align: center;
+}
+.session-used {
+  float: right;
+  color: #b34e48;
+}
+.reason-field {
+  padding: 14px 16px 0;
+  border-top: 1px solid var(--line);
+}
+@media (max-width: 680px) {
+  .source-target-strip {
+    grid-template-columns: 1fr;
+  }
+  .source-target-strip > i {
+    transform: rotate(90deg);
+    padding: 2px;
+  }
+  .adjustment-step {
+    padding: 13px;
+  }
+}

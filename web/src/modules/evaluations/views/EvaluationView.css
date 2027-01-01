@@ -1,0 +1,87 @@
+.metrics-strip {
+  display: flex;
+  gap: 16px;
+  margin-bottom: 16px;
+  flex-wrap: wrap;
+}
+.metric-chip {
+  background: var(--el-color-primary-light-9, #ecf5ff);
+  color: var(--el-color-primary, #409eff);
+  padding: 4px 14px;
+  border-radius: var(--radius-2xl);
+  font-size: 13px;
+}
+
+.teacher-result-card {
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  padding: 16px;
+  margin-bottom: 12px;
+}
+.result-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  margin-bottom: 12px;
+}
+.result-header b {
+  display: block;
+  font-size: 16px;
+}
+.result-header span {
+  font-size: 13px;
+  color:var(--muted);
+}
+.result-header small {
+  display: block;
+  font-size: 12px;
+  color:var(--muted);
+}
+.result-total {
+  text-align: right;
+}
+.result-total span {
+  font-size: 28px;
+  font-weight: 700;
+}
+.result-total small {
+  display: block;
+  font-size: 12px;
+  color:var(--muted);
+}
+
+.result-dims {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.result-dim-item {
+  display: flex;
+  align-items: center;
+}
+.result-dim-item > span {
+  width: 80px;
+  font-size: 13px;
+  flex-shrink: 0;
+}
+.result-dim-item b {
+  font-size: 14px;
+  min-width: 60px;
+  text-align: right;
+}
+.result-dim-item b small {
+  font-size: 11px;
+  color:var(--muted);
+  font-weight: 400;
+}
+
+.form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 12px;
+}
+@media (max-width: 600px) {
+  .result-header { flex-direction: column; gap: 8px; }
+  .result-total { text-align: left; }
+  .form-grid { grid-template-columns: minmax(0, 1fr); }
+}

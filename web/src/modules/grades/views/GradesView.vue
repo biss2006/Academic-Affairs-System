@@ -491,31 +491,4 @@ onMounted(async () => {
   </div>
 </template>
 
-<style scoped>
-/* College review */
-.college-meta {
-  color: var(--muted);
-  font-size: 12px;
-  margin-top: 2px;
-}
-.status-badge-group {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 4px;
-}
-.status-badge-group small {
-  font-size: 11px;
-  color: var(--muted);
-}
-.grade-record-pagination {
-  justify-content: flex-end;
-  padding: 14px 16px;
-  border-top: 1px solid var(--line);
-}
-@media (max-width: 760px) {
-  .grade-record-pagination {
-    justify-content: center;
-  }
-}
-</style>
+<style scoped src="./GradesView.css"></style>

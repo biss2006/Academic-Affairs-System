@@ -1,0 +1,60 @@
+.partial-submit-items {
+  display: grid;
+  width: 100%;
+  padding-left: 24px;
+}
+.workflow-status {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.workflow-status span {
+  font-weight: 650;
+  font-size: 13px;
+}
+.workflow-status small {
+  color: var(--muted);
+  font-size: 11px;
+}
+.workflow-status .college-hint {
+  color: #6b4e16;
+  font-weight: 600;
+}
+.grade-actions {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 12px 16px;
+  border-top: 1px solid var(--line);
+  background: #fafbfc;
+}
+.grade-actions-buttons {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.experiment-import {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  padding-right: 8px;
+  border-right: 1px solid var(--line);
+}
+.experiment-import .el-select {
+  width: 165px;
+}
+@media (max-width: 760px) {
+  .experiment-import {
+    width: 100%;
+    padding-right: 0;
+    padding-bottom: 8px;
+    border-right: 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .experiment-import .el-select {
+    flex: 1;
+    width: auto;
+  }
+}

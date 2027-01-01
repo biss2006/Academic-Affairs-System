@@ -1,0 +1,127 @@
+.adj-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 16px;
+  flex-wrap: wrap;
+}
+.adj-list {
+  display: grid;
+  gap: 12px;
+}
+.adj-card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  padding: 16px 20px;
+}
+.adj-card header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+}
+.adj-card header h3 {
+  font-size: 15px;
+  margin: 4px 0;
+}
+.adj-card header p {
+  font-size: 12px;
+  color: var(--muted);
+  margin: 0;
+}
+.adj-card header span {
+  font-size: 11px;
+  color: var(--muted);
+  text-transform: uppercase;
+}
+.adj-tags {
+  display: flex;
+  gap: 6px;
+  flex-shrink: 0;
+}
+.adj-body {
+  margin: 12px 0;
+  font-size: 13px;
+}
+.adj-details {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  color: var(--muted);
+  font-size: 12px;
+  margin-top: 8px;
+}
+.adj-meta {
+  font-size: 11px;
+  color: var(--muted);
+  margin-top: 8px;
+}
+.adj-card footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  border-top: 1px solid #ebeef5;
+  padding-top: 12px;
+}
+.adj-card.review {
+  border-left: 4px solid #e6a23c;
+}
+.adj-card.draft {
+  border-left: 4px solid #909399;
+}
+.adj-card.submitted {
+  border-left: 4px solid #e6a23c;
+}
+.adj-card.approved {
+  border-left: 4px solid #67c23a;
+}
+.adj-card.rejected {
+  border-left: 4px solid #f56c6c;
+}
+.adjustment-route {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 34px minmax(0, 1fr);
+  align-items: stretch;
+  gap: 8px;
+  margin: 12px 0;
+  padding: 10px;
+  background: #f4f7f9;
+  border: 1px solid #dfe7eb;
+}
+.adjustment-route > div {
+  display: grid;
+  gap: 4px;
+  padding: 9px 11px;
+  background: white;
+  border-left: 3px solid var(--teal);
+}
+.adjustment-route small {
+  color: var(--muted);
+  font-size: 10px;
+}
+.adjustment-route b {
+  font-size: 12px;
+  color: var(--ink);
+}
+.adjustment-route span {
+  color: var(--muted);
+  font-size: 11px;
+}
+.adjustment-route > i {
+  align-self: center;
+  color: var(--indigo);
+  font:
+    700 20px/1 Consolas,
+    monospace;
+  text-align: center;
+}
+@media (max-width: 680px) {
+  .adjustment-route {
+    grid-template-columns: 1fr;
+  }
+  .adjustment-route > i {
+    transform: rotate(90deg);
+    padding: 2px;
+  }
+}

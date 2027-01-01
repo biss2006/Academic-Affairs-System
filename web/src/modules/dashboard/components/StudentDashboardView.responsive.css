@@ -1,0 +1,81 @@
+@media (max-width: 980px) {
+  .student-greeting-insights { grid-template-columns: 1fr repeat(3, minmax(0, 1fr)); }
+  .student-overview-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 600px) {
+  .student-greeting-insights { padding: 15px 18px; grid-template-columns: 1fr; }
+  .student-risk-radar { padding: 18px; }
+  .graduation-nav{padding:18px;align-items:flex-start;flex-direction:column}
+  .risk-list button { grid-template-columns: 1fr auto; }
+  .risk-list span { grid-column: 1 / -1; }
+  .student-overview {
+    gap: 12px;
+  }
+
+  .student-overview-hero {
+    min-height: 190px;
+    padding: 24px 21px;
+    align-items: flex-end;
+  }
+
+  .student-overview-hero h2 {
+    font-size: 25px;
+  }
+
+  .today-status {
+    min-width: 0;
+    padding-left: 16px;
+  }
+
+  .today-status span,
+  .today-status small {
+    display: none;
+  }
+
+  .today-status strong {
+    padding-left: 0;
+    font-size: 42px;
+  }
+
+  .overview-panel {
+    min-height: 0;
+    padding: 21px 18px;
+  }
+
+  .panel-heading {
+    gap: 10px;
+  }
+
+  .panel-heading button {
+    white-space: nowrap;
+  }
+
+  .unread-count {
+    display: none;
+  }
+
+  .today-course {
+    grid-template-columns: 68px 8px minmax(0, 1fr);
+    gap: 8px;
+  }
+
+  .today-course time b {
+    font-size: 14px;
+  }
+
+  .upcoming-exams button {
+    grid-template-columns: 95px minmax(0, 1fr);
+    gap: 11px;
+  }
+
+  .overview-message-list time {
+    display: none;
+  }
+
+  .overview-message-list button {
+    grid-template-columns: 8px minmax(0, 1fr);
+  }
+}

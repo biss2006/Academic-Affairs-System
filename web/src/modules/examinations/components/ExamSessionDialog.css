@@ -1,0 +1,30 @@
+.task-filter-grid,
+.task-selection-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.task-filter-grid {
+  display: grid;
+  grid-template-columns: minmax(240px, 1.5fr) minmax(160px, 1fr) minmax(
+      160px,
+      1fr
+    );
+  margin-bottom: 10px;
+}
+.task-selection-actions {
+  justify-content: flex-end;
+  margin-bottom: 8px;
+}
+.task-selection-actions span {
+  margin-right: auto;
+}
+@media (max-width: 720px) {
+  .task-filter-grid {
+    grid-template-columns: 1fr;
+  }
+  .task-selection-actions {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+}

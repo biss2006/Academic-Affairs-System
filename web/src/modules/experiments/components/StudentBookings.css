@@ -1,0 +1,140 @@
+.student-project-table :deep(td.el-table__cell) {
+  vertical-align: middle;
+}
+.student-project-detail {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(220px, 1fr));
+  gap: 7px 20px;
+  padding: 11px 18px 13px;
+  background: var(--surface-muted);
+}
+.student-project-detail p {
+  margin: 0;
+  display: grid;
+  grid-template-columns: 70px 1fr;
+  gap: 8px;
+  color: #5f7682;
+  font-size: 11px;
+  line-height: 1.55;
+}
+.student-project-detail b {
+  color:var(--ink);
+}
+.mobile-project-cards {
+  display: none;
+}
+@media (max-width: 760px) {
+  .student-project-detail {
+    grid-template-columns: 1fr;
+  }
+  .desktop-project-table {
+    display: none;
+  }
+  .mobile-project-cards {
+    display: grid;
+    gap: 1px;
+    background: #dce5ea;
+  }
+  .mobile-project-card {
+    padding: 15px 14px;
+    background: var(--surface);
+  }
+  .mobile-project-card > header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  .mobile-project-card > header > div {
+    min-width: 0;
+  }
+  .mobile-project-card > header span {
+    color: #68808d;
+    font:
+      700 10px/1.2 Consolas,
+      monospace;
+    letter-spacing: 0.06em;
+  }
+  .mobile-project-card h4 {
+    margin: 4px 0 0;
+    color: var(--lab-ink);
+    font-size: 15px;
+    line-height: 1.45;
+  }
+  .mobile-project-card > p {
+    margin: 9px 0 0;
+    color:var(--muted);
+    font-size: 12px;
+    line-height: 1.6;
+  }
+  .mobile-project-arrangement {
+    display: grid;
+    gap: 5px;
+    margin-top: 13px;
+    padding: 11px 12px;
+    border-left: 3px solid #a6bbc6;
+    background: #f6fafb;
+  }
+  .mobile-project-arrangement > b {
+    color:var(--ink);
+    font-size: 12px;
+  }
+  .mobile-project-arrangement > span {
+    color: #405d6c;
+    font-size: 12px;
+    line-height: 1.5;
+  }
+  .mobile-project-arrangement > small {
+    color: #718792;
+    font-size: 11px;
+    line-height: 1.45;
+  }
+  .mobile-session-list {
+    display: grid;
+    gap: 7px;
+    margin-top: 3px;
+  }
+  .mobile-session-list > article {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 8px;
+    padding: 9px;
+    border: 1px solid #dce6e9;
+    background: var(--surface);
+  }
+  .mobile-session-list > article.is-selected {
+    border-color: #69a99d;
+    box-shadow: inset 3px 0 0 var(--lab-teal);
+  }
+  .mobile-session-list > article > div {
+    display: grid;
+    gap: 3px;
+    min-width: 0;
+  }
+  .mobile-session-list strong {
+    color:var(--ink);
+    font-size: 12px;
+  }
+  .mobile-session-list small {
+    overflow: hidden;
+    color: #718792;
+    font-size: 10px;
+    line-height: 1.4;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .mobile-session-list .el-button {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+    align-self: center;
+    min-height: 34px;
+  }
+  .mobile-session-list .el-tag {
+    grid-column: 1;
+    width: fit-content;
+  }
+  .mobile-cancel-booking {
+    justify-self: start;
+    margin-top: 2px;
+  }
+}
