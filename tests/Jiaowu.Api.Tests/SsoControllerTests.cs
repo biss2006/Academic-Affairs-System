@@ -1,6 +1,8 @@
 using System.Text.Json;
 using System.Security.Claims;
 using Jiaowu.Api.Controllers;
+using Jiaowu.Api.Modules.Sso.Application;
+using Jiaowu.Api.Modules.Sso.Contracts;
 using Jiaowu.Api.Domain.Identity;
 using Jiaowu.Api.Infrastructure.Auth;
 using Jiaowu.Api.Infrastructure.Persistence;
@@ -117,6 +119,53 @@ public sealed class SsoControllerTests
         string expected)
     {
         Assert.Equal(expected, SsoController.NormalizeReturnUrl(value));
+    }
+
+    [Fact]
+    public async Task Exchange_checks_native_state_before_consuming_ticket_and_rejects_sequential_reuse()
+    {
+        await using var fixture = await BindingFixture.CreateAsync();
+        var tickets = new SsoTickets(fixture.Cache);
+        var state = Guid.NewGuid().ToString("N");
+        var code = await tickets.IssueExchangeAsync(new(fixture.User.Id, state), default);
+        var request = new SsoExchangeRequest(code, true, state);
+        var mismatch = await fixture.Controller.Exchange(request with { NativeState = null }, default);
+        Assert.Equal(401, Assert.IsType<ObjectResult>(mismatch.Result).StatusCode);
+        var success = await fixture.Controller.Exchange(request, default);
+        Assert.Equal(fixture.User.Id, Assert.IsType<LoginResponse>(success.Value).User.Id);
+        var repeated = await fixture.Controller.Exchange(request, default);
+        Assert.Equal(401, Assert.IsType<ObjectResult>(repeated.Result).StatusCode);
+    }
+
+    [Fact]
+    public async Task Binding_intent_is_removed_after_link_and_expired_intent_cannot_fall_back_to_login()
+    {
+        await using var fixture = await BindingFixture.CreateAsync();
+        var tickets = new SsoTickets(fixture.Cache);
+        var identities = new SsoIdentities(fixture.UserManager, new SsoOptions(), tickets);
+        var intent = await tickets.IssueIntentAsync(fixture.User.Id, default);
+        var principal = new ClaimsPrincipal(new ClaimsIdentity());
+        var linked = await identities.ResolveAsync(principal, "external-id", intent, default);
+        Assert.Null(linked.Error);
+        Assert.Equal(fixture.User.Id, linked.User?.Id);
+        Assert.Null(await tickets.IntentUserAsync(intent, default));
+        var repeated = await identities.ResolveAsync(principal, "external-id", intent, default);
+        Assert.Equal("binding_intent_expired", repeated.Error);
+        Assert.Null(repeated.User);
+    }
+
+    [Fact]
+    public async Task Binding_rejects_another_identity_without_replacing_existing_login()
+    {
+        await using var fixture = await BindingFixture.CreateAsync();
+        var original = new UserLoginInfo(SsoAuthSchemes.LoginProvider, "original", "SSO");
+        Assert.True((await fixture.UserManager.AddLoginAsync(fixture.User, original)).Succeeded);
+        var tickets = new SsoTickets(fixture.Cache);
+        var code = await tickets.IssueBindingAsync(new("replacement", "external.name"), default);
+        var request = new SsoBindRequest(code, fixture.User.UserName!, "LocalUser@123");
+        var result = await fixture.Controller.Bind(request, default);
+        Assert.Equal(409, Assert.IsType<ObjectResult>(result.Result).StatusCode);
+        Assert.Equal("original", Assert.Single(await fixture.UserManager.GetLoginsAsync(fixture.User)).ProviderKey);
     }
 
     private sealed class BindingFixture : IAsyncDisposable

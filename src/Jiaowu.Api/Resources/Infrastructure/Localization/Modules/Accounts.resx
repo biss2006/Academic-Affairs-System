@@ -68,4 +68,16 @@
   <data name="Users.Messages.TeacherOrStudentNumberRequired" xml:space="preserve"><value>教师或学生角色必须填写对应的工号/学号。</value></data>
   <data name="Users.Messages.TeacherRecordNotFound" xml:space="preserve"><value>未找到与该工号对应的教师档案。</value></data>
   <data name="UsersExcel.Messages.NoAccountsToImport" xml:space="preserve"><value>Excel 中没有可导入的账号。</value></data>
+  <data name="Sso.Messages.Disabled" xml:space="preserve"><value>统一身份认证尚未启用。</value></data>
+  <data name="Sso.Messages.NativeStateExpired" xml:space="preserve"><value>原生应用登录校验已失效，请返回应用重新发起登录。</value></data>
+  <data name="Sso.Messages.ExchangeExpired" xml:space="preserve"><value>统一身份认证结果已失效，请重新登录。</value></data>
+  <data name="Sso.Messages.AccountUnavailable" xml:space="preserve"><value>本地账号不存在、已停用或已锁定。</value></data>
+  <data name="Sso.Messages.BindingExpired" xml:space="preserve"><value>账户绑定请求已失效，请重新使用统一身份认证登录。</value></data>
+  <data name="Sso.Messages.IdentityAlreadyBound" xml:space="preserve"><value>该统一身份账号已绑定其他平台账号。</value></data>
+  <data name="Sso.Messages.AccountAlreadyBound" xml:space="preserve"><value>该平台账号已绑定其他统一身份账号。</value></data>
+  <data name="Sso.Messages.LinkFailed" xml:space="preserve"><value>账户绑定失败，请重新发起统一身份认证。</value></data>
+  <data name="Sso.Messages.UpdateFailed" xml:space="preserve"><value>本地账号状态更新失败，请稍后重试。</value></data>
+  <data name="Sso.Messages.UnbindFirst" xml:space="preserve"><value>当前账号已绑定统一身份账号，请先解绑后再更换绑定。</value></data>
+  <data name="Sso.Messages.NoPassword" xml:space="preserve"><value>当前账号没有本地密码，不能自行解绑，请联系管理员处理。</value></data>
+  <data name="Sso.Messages.UnbindFailed" xml:space="preserve"><value>解除统一身份绑定失败，请稍后重试。</value></data>
 </root>

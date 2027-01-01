@@ -187,6 +187,8 @@ Web 与 Capacitor 构建都会运行 `pnpm --dir web modules:check`。业务模�
 
 `src/Jiaowu.Api/Modules/Operations/` 负责运维摘要、告警、审计日志、失败任务查询和 Swagger 设置。`/api/operations` 的失败任务列表在数据库合并分页，按完成时间（缺失时用创建时间）、任务类型和 ID 排序。摘要统计最近 7 天，列表默认查询最近 30 天。
 
+`src/Jiaowu.Api/Modules/Sso/` 负责单点登录票据、身份关联、本地密码校验和会话创建。Keycloak 质询与回调、账号绑定及解绑沿用 /api/auth/sso 下的入口，浏览器与原生应用继续使用原有回调地址和票据格式。
+
 `src/Jiaowu.Api/Modules/Timetables/` 提供已发布课表、个人课表、日历订阅、管理端课表和空闲教室查询。个人查询及 Excel、PDF 导出使用相同的师生身份解析，个人课表不进入公开课表缓存。管理端批量导出逐项检查权限。
 
 `src/Jiaowu.Api/Modules/Dashboard/` 提供工作台概览、分角色问候语和待办统计。独立问候语入口沿用轻量查询，完整概览复用已计算的统计与待办。

@@ -68,4 +68,16 @@
   <data name="Users.Messages.TeacherOrStudentNumberRequired" xml:space="preserve"><value>Enter an employee or student number for teacher or student roles.</value></data>
   <data name="Users.Messages.TeacherRecordNotFound" xml:space="preserve"><value>No teacher record matches this employee number.</value></data>
   <data name="UsersExcel.Messages.NoAccountsToImport" xml:space="preserve"><value>The Excel file contains no accounts to import.</value></data>
+  <data name="Sso.Messages.Disabled" xml:space="preserve"><value>Single sign-on is not enabled.</value></data>
+  <data name="Sso.Messages.NativeStateExpired" xml:space="preserve"><value>Login verification expired. Return to the app and sign in again.</value></data>
+  <data name="Sso.Messages.ExchangeExpired" xml:space="preserve"><value>The sign-in result expired. Sign in again.</value></data>
+  <data name="Sso.Messages.AccountUnavailable" xml:space="preserve"><value>The local account does not exist, is disabled, or is locked.</value></data>
+  <data name="Sso.Messages.BindingExpired" xml:space="preserve"><value>The linking request expired. Sign in again using single sign-on.</value></data>
+  <data name="Sso.Messages.IdentityAlreadyBound" xml:space="preserve"><value>This identity is already linked to another platform account.</value></data>
+  <data name="Sso.Messages.AccountAlreadyBound" xml:space="preserve"><value>This platform account is already linked to another identity.</value></data>
+  <data name="Sso.Messages.LinkFailed" xml:space="preserve"><value>Linking failed. Start single sign-on again.</value></data>
+  <data name="Sso.Messages.UpdateFailed" xml:space="preserve"><value>Could not update the local account. Try again later.</value></data>
+  <data name="Sso.Messages.UnbindFirst" xml:space="preserve"><value>Unlink the current identity before linking another one.</value></data>
+  <data name="Sso.Messages.NoPassword" xml:space="preserve"><value>This account has no local password. Contact an administrator to unlink it.</value></data>
+  <data name="Sso.Messages.UnbindFailed" xml:space="preserve"><value>Could not unlink the identity. Try again later.</value></data>
 </root>
