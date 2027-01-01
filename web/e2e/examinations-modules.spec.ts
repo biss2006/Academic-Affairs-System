@@ -166,3 +166,29 @@ for (const path of ['exams', 'makeup-exams']) {
     await expect(heading).toHaveText('最新计划')
   })
 }
+
+for (const path of ['exams', 'makeup-exams']) {
+  test(path + ' ignores a queued job returned after switching plans', async ({ page }) => {
+    await mockExamPlan(page, path, true)
+    const submission = '**/api/' + path + '/plans/plan/auto-arrange'
+    let release = () => {}
+    const gate = new Promise<void>(resolve => { release = resolve })
+    await page.route(submission, async route => {
+      await gate
+      await route.fulfill({ json: { jobId: 'old-job', status: 'Queued', message: '旧计划已排队' } })
+    })
+    await page.goto('/' + path)
+    const arrange = page.getByRole('button', { name: '一键分配考场', exact: true })
+    await arrange.click()
+    const request = page.waitForRequest(submission)
+    await page.getByRole('button', { name: '开始分配' }).click()
+    await request
+    await page.getByText('最新计划', { exact: true }).click()
+    await expect(page.locator('h3').filter({ hasText: '最新计划' })).toBeVisible()
+    const pending = page.waitForResponse(submission)
+    release()
+    await (await pending).finished()
+    await expect(arrange).toBeEnabled()
+    await expect(page.getByText('旧计划已排队')).toHaveCount(0)
+  })
+}

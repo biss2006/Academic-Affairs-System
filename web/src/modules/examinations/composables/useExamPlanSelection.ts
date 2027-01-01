@@ -14,7 +14,11 @@ export function useExamPlanSelection(endpoint: "/exams" | "/makeup-exams") {
 
   function beginSelection() {
     listVersion++;
-    const request = ++version;
+    version++;
+    return captureSelection();
+  }
+  function captureSelection() {
+    const request = version;
     return () => !disposed && request === version;
   }
   onBeforeUnmount(() => { disposed = true; });
@@ -36,5 +40,5 @@ export function useExamPlanSelection(endpoint: "/exams" | "/makeup-exams") {
       : selectedSessionIds.value.filter((value) => value !== id);
   }
 
-  return { beginList, beginSelection, loadPlanResources, selectedSessionIds, clearSessionSelection, toggleSessionSelection };
+  return { beginList, beginSelection, captureSelection, loadPlanResources, selectedSessionIds, clearSessionSelection, toggleSessionSelection };
 }

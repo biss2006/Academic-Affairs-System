@@ -53,7 +53,7 @@ export function useMakeupExamsPage() {
   const teachers = ref<Invigilator[]>([]);
   const roster = ref<InstanceType<typeof ExamRosterDrawer>>();
   const enrollment = ref<InstanceType<typeof MakeupEnrollmentDialog>>();
-  const { beginList, beginSelection, loadPlanResources, selectedSessionIds, clearSessionSelection, toggleSessionSelection } =
+  const { beginList, beginSelection, captureSelection, loadPlanResources, selectedSessionIds, clearSessionSelection, toggleSessionSelection } =
     useExamPlanSelection("/makeup-exams");
   const sessionFilter = reactive({ keyword: "", allocation: "" });
   const statusLabels = computed<Record<string, string>>(() => ({
@@ -114,6 +114,7 @@ export function useMakeupExamsPage() {
       if (plan) await selectPlan(plan.id);
       else {
         beginSelection();
+        clearAutoJob();
         stopArrangementPolling();
         selected.value = null;
         clearSessionSelection();
@@ -128,6 +129,7 @@ export function useMakeupExamsPage() {
   }
   async function selectPlan(id: string) {
     const current = beginSelection();
+    if (autoPlanId !== id) clearAutoJob();
     stopArrangementPolling();
     arrangementJob.value = null;
     selected.value = null;
@@ -171,6 +173,9 @@ export function useMakeupExamsPage() {
     );
   }
   async function autoArrange(mode: "rooms" | "invigilators" | "all") {
+    const current = captureSelection();
+    const planId = selected.value?.id;
+    if (!planId) return;
     try {
       const target = selectedSessionIds.value.length
         ? t("examsScript.selected", { count: selectedSessionIds.value.length })
@@ -186,25 +191,27 @@ export function useMakeupExamsPage() {
         t("examsScript.assignTitle", { action }),
         { type: "info", confirmButtonText: t("examsScript.startAssignment") },
       );
+      if (!current()) return;
       arrangeLoading.value = true;
       const res = await http.post(
-        `/makeup-exams/plans/${selected.value.id}/auto-arrange`,
+        `/makeup-exams/plans/${planId}/auto-arrange`,
         {
           sessionIds: selectedSessionIds.value,
           assignClassrooms: mode !== "invigilators",
           assignInvigilators: mode !== "rooms",
         },
       );
+      if (!current()) return;
       arrangementJob.value = {
         id: res.data.jobId,
-        planId: selected.value.id,
+        planId,
         status: res.data.status,
         currentStep: t("examsScript.waitingForBackgroundScheduling"),
       };
       ElMessage.success(res.data.message);
       scheduleArrangementPoll(true);
     } catch (error: any) {
-      if (error !== "cancel" && error !== "close")
+      if (current() && error !== "cancel" && error !== "close")
         ElMessage.error(apiErrorMessage(error));
     } finally {
       arrangeLoading.value = false;
@@ -251,9 +258,20 @@ export function useMakeupExamsPage() {
   const autoJobStatus = ref<string | null>(null);
   const autoJobProgress = ref(0);
   const autoJobMessage = ref("");
-  let pollTimer: ReturnType<typeof setInterval> | null = null;
+  let pollTimer: ReturnType<typeof setTimeout> | null = null;
+
+  let autoPlanId: string | undefined;
+  function clearAutoJob() {
+    stopPolling();
+    autoPlanId = undefined;
+    autoJobId.value = null;
+    autoJobStatus.value = null;
+  }
 
   async function startAutoCreate() {
+    const current = captureSelection();
+    const planId = selected.value?.id;
+    if (!planId) return;
     try {
       await ElMessageBox.confirm(
         t(
@@ -262,29 +280,35 @@ export function useMakeupExamsPage() {
         t("examsScript.generateMakeupExamSchedule"),
         { type: "info", confirmButtonText: t("examsScript.startGeneration") },
       );
+      if (!current()) return;
       const res = await http.post(
-        `/makeup-exams/plans/${selected.value.id}/auto-create`,
+        `/makeup-exams/plans/${planId}/auto-create`,
       );
+      if (!current()) return;
+      autoPlanId = planId;
       autoJobId.value = res.data.jobId;
       autoJobStatus.value = "Queued";
       autoJobProgress.value = 0;
       autoJobMessage.value = t("examsScript.jobSubmittedAndQueued");
       startPolling();
     } catch (error: any) {
-      if (error !== "cancel" && error !== "close")
+      if (current() && error !== "cancel" && error !== "close")
         ElMessage.error(apiErrorMessage(error));
     }
   }
 
   function startPolling() {
-    if (pollTimer) clearInterval(pollTimer);
-    pollTimer = setInterval(pollAutoJob, 1500);
+    if (pollTimer) clearTimeout(pollTimer);
+    pollTimer = setTimeout(pollAutoJob, 1500);
   }
 
   async function pollAutoJob() {
-    if (!autoJobId.value) return;
+    const jobId = autoJobId.value;
+    const planId = autoPlanId;
+    if (!jobId || !planId) return;
     try {
       const res = await http.get(`/makeup-exams/auto-jobs/${autoJobId.value}`);
+      if (autoJobId.value !== jobId || autoPlanId !== planId) return;
       const job = res.data;
       autoJobStatus.value = job.status;
       if (job.totalCourses > 0) {
@@ -306,23 +330,27 @@ export function useMakeupExamsPage() {
                 processed: job.processedCourses,
                 total: job.totalCourses,
               });
-      if (job.status === "Succeeded" || job.status === "Failed") {
+      if (job.status !== "Succeeded" && job.status !== "Failed") {
+        startPolling();
+      } else {
         stopPolling();
         if (job.status === "Succeeded") {
           ElMessage.success(autoJobMessage.value);
-          await selectPlan(selected.value.id);
+          await selectPlan(planId);
         } else {
           ElMessage.error(autoJobMessage.value);
         }
       }
-    } catch (_) {
-      stopPolling();
+    } catch (error) {
+      if (autoJobId.value !== jobId) return;
+      clearAutoJob();
+      ElMessage.error(apiErrorMessage(error));
     }
   }
 
   function stopPolling() {
     if (pollTimer) {
-      clearInterval(pollTimer);
+      clearTimeout(pollTimer);
       pollTimer = null;
     }
   }
@@ -342,7 +370,7 @@ export function useMakeupExamsPage() {
     }
   });
   onBeforeUnmount(() => {
-    stopPolling();
+    clearAutoJob();
     stopArrangementPolling();
   });
 

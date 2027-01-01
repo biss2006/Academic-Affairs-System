@@ -57,7 +57,7 @@ export function useExamsPage() {
   const sessionEditor = ref<InstanceType<typeof ExamSessionDialog>>();
   const teachers = ref<Invigilator[]>([]);
   const roster = ref<InstanceType<typeof ExamRosterDrawer>>();
-  const { beginList, beginSelection, loadPlanResources, selectedSessionIds, clearSessionSelection, toggleSessionSelection } =
+  const { beginList, beginSelection, captureSelection, loadPlanResources, selectedSessionIds, clearSessionSelection, toggleSessionSelection } =
     useExamPlanSelection("/exams");
   const sessionFilter = reactive({ keyword: "", allocation: "" });
   const statusLabels = computed<Record<string, string>>(() => ({
@@ -258,6 +258,9 @@ export function useExamsPage() {
     selectedSessionIds.value = selectedIds.slice(0, 100);
   }
   async function autoArrange(mode: "rooms" | "invigilators" | "all") {
+    const current = captureSelection();
+    const planId = selected.value?.id;
+    if (!planId) return;
     try {
       const target = selectedSessionIds.value.length
         ? t("examsScript.selected", { count: selectedSessionIds.value.length })
@@ -283,25 +286,27 @@ export function useExamsPage() {
         t("examsScript.assignTitle", { action }),
         { type: "info", confirmButtonText: t("examsScript.startAssignment") },
       );
+      if (!current()) return;
       arrangeLoading.value = true;
       const res = await http.post(
-        `/exams/plans/${selected.value.id}/auto-arrange`,
+        `/exams/plans/${planId}/auto-arrange`,
         {
           sessionIds: selectedSessionIds.value,
           assignClassrooms: mode !== "invigilators",
           assignInvigilators: mode !== "rooms",
         },
       );
+      if (!current()) return;
       arrangementJob.value = {
         id: res.data.jobId,
-        planId: selected.value.id,
+        planId,
         status: res.data.status,
         currentStep: t("examsScript.waitingForBackgroundScheduling"),
       };
       ElMessage.success(res.data.message);
       scheduleArrangementPoll(true);
     } catch (error: any) {
-      if (error !== "cancel" && error !== "close")
+      if (current() && error !== "cancel" && error !== "close")
         ElMessage.error(apiErrorMessage(error));
     } finally {
       arrangeLoading.value = false;
