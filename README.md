@@ -105,6 +105,12 @@
 └─ .gitea/workflows/    发布、打包及多架构镜像工作流
 ```
 
+### 后端启动与持久化
+
+`src/Jiaowu.Api/Program.cs` 编排配置校验、服务注册和运行模式。数据库与缓存、身份认证与授权、业务服务、HTTP 策略、中间件管道和健康检查分别在同目录的 `Program.*.cs` 中维护。Worker 分支独立启动，数据库初始化仍由 API 负责。
+
+`Infrastructure/Persistence` 下的 `AppDbContext.cs` 按顺序调用各业务域的模型配置。`DevelopmentSqliteMigrator.cs` 编排旧 SQLite 库的升级步骤，SQL 定义按业务域放在 `DevelopmentSqliteMigrator.*Statements.cs`。追加升级时检查前置表和列，保留已发布的迁移标识与执行顺序。`DemoDataSeeder.cs` 集中管理空库检查和事务，具体写入与数据定义见同名分文件。
+
 ### 前端业务模块
 
 路由从 `web/src/modules/<业务名>/views` 按需加载页面。构建检查禁止在 `web/src/views` 放置源码或从该目录加载页面。业务组件、组合式函数、请求和类型就近维护，跨模块请求仍复用 `web/src/api`，翻译通过原有语言入口加载。
