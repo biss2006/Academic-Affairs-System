@@ -16,4 +16,5 @@
   <data name="MoodleCourses.Messages.TaskChangedAfterCopy" xml:space="preserve"><value>The teaching task has changed. Check the copy in Moodle and link it manually.</value></data>
   <data name="MoodleCourses.Messages.TaskOrLinkChanged" xml:space="preserve"><value>The task status or course link has changed. Check the Moodle course before trying again.</value></data>
   <data name="MoodleCourses.Messages.TeacherSyncFailed" xml:space="preserve"><value>Moodle teacher synchronization failed</value></data>
+  <data name="MoodleCourses.Messages.CheckIncompleteCopy" xml:space="preserve"><value>{0} If copying has started, check Moodle for an incomplete course.</value></data>
 </root>

@@ -1,8 +1,6 @@
+using Jiaowu.Api.Modules.Operations.Application.Commands;
 using Jiaowu.Api.Infrastructure.Localization;
 using System.ComponentModel.DataAnnotations;
-using System.Data;
-using System.IO.Compression;
-using System.Security.Cryptography;
 using System.Text.RegularExpressions;
 using Jiaowu.Api.Contracts;
 using Jiaowu.Api.Domain.Identity;
@@ -20,8 +18,7 @@ namespace Jiaowu.Api.Controllers;
 public sealed partial class AppUpdatesController(AppDbContext db) : ControllerBase
 {
     private const long MaximumBundleBytes = 30 * 1024 * 1024;
-    private const long MaximumExpandedBytes = 150 * 1024 * 1024;
-    private const int MaximumZipEntries = 10_000;
+    private ReleaseCommands Commands => new(db);
 
     [AllowAnonymous]
     [EnableRateLimiting("app-updates")]
@@ -207,51 +204,16 @@ public sealed partial class AppUpdatesController(AppDbContext db) : ControllerBa
         if (request.Bundle.Length is <= 0 or > MaximumBundleBytes)
             return ValidationProblem(SharedResourceText.Get("AppUpdates.Messages.InvalidPackageSize"));
 
-        var exists = await db.AppUpdateReleases.AsNoTracking()
-            .AnyAsync(
-                x =>
-                    x.Platform == platform &&
-                    x.Channel == channel &&
-                    x.NativeVersion == nativeVersion &&
-                    x.Version == version,
-                cancellationToken);
-        if (exists)
+        var (release, error) = await Commands.UploadAsync(platform, channel, version, nativeVersion,
+            request.ReleaseNotes, request.Bundle, User.Identity?.Name ?? "unknown", cancellationToken);
+        if (error is not null) return ValidationProblem(error);
+        if (release is null)
             return Conflict(new ProblemDetails
             {
                 Title = SharedResourceText.Get("AppUpdates.Messages.VersionExistsTitle"),
                 Detail = SharedResourceText.Get("AppUpdates.Messages.VersionExists"),
                 Status = StatusCodes.Status409Conflict
             });
-
-        await using var source = request.Bundle.OpenReadStream();
-        await using var buffer = new MemoryStream(
-            checked((int)request.Bundle.Length));
-        await source.CopyToAsync(buffer, cancellationToken);
-        var content = buffer.ToArray();
-        var archiveError = ValidateArchive(content);
-        if (archiveError is not null) return ValidationProblem(archiveError);
-
-        var fileName = Path.GetFileName(request.Bundle.FileName.Trim());
-        if (string.IsNullOrWhiteSpace(fileName) || fileName.Length > 180)
-            fileName = $"jiaowu-web-{version}.zip";
-
-        var release = new AppUpdateRelease
-        {
-            Platform = platform,
-            Channel = channel,
-            Version = version,
-            NativeVersion = nativeVersion,
-            ReleaseNotes = NullIfWhiteSpace(request.ReleaseNotes),
-            FileName = fileName,
-            FileSize = content.LongLength,
-            Sha256 = Convert.ToHexString(
-                    SHA256.HashData(content))
-                .ToLowerInvariant(),
-            BundleContent = content,
-            CreatedByUserName = User.Identity?.Name ?? "unknown"
-        };
-        db.AppUpdateReleases.Add(release);
-        await db.SaveChangesAsync(cancellationToken);
 
         return CreatedAtAction(
             nameof(GetReleases),
@@ -265,36 +227,8 @@ public sealed partial class AppUpdatesController(AppDbContext db) : ControllerBa
         Guid id,
         CancellationToken cancellationToken)
     {
-        var strategy = db.Database.CreateExecutionStrategy();
-        var published = await strategy.ExecuteAsync(async () =>
-        {
-            await using var transaction = await db.Database.BeginTransactionAsync(
-                IsolationLevel.Serializable,
-                cancellationToken);
-            var target = await db.AppUpdateReleases
-                .FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
-            if (target is null) return null;
-
-            var currentlyPublished = await db.AppUpdateReleases
-                .Where(x =>
-                    x.Id != target.Id &&
-                    x.Platform == target.Platform &&
-                    x.Channel == target.Channel &&
-                    x.NativeVersion == target.NativeVersion &&
-                    x.Status == AppUpdateReleaseStatus.Published)
-                .ToListAsync(cancellationToken);
-            foreach (var release in currentlyPublished)
-                release.Status = AppUpdateReleaseStatus.Archived;
-
-            target.Status = AppUpdateReleaseStatus.Published;
-            target.PublishedAt = DateTime.UtcNow;
-            target.PublishedByUserName = User.Identity?.Name ?? "unknown";
-            await db.SaveChangesAsync(cancellationToken);
-            await transaction.CommitAsync(cancellationToken);
-            return ToItem(target);
-        });
-
-        return published is null ? NotFound() : Ok(published);
+        var published = await Commands.PublishAsync(id, User.Identity?.Name ?? "unknown", cancellationToken);
+        return published is null ? NotFound() : Ok(ToItem(published));
     }
 
     [Authorize(Roles = SystemRoles.SuperAdmin)]
@@ -303,65 +237,16 @@ public sealed partial class AppUpdatesController(AppDbContext db) : ControllerBa
         Guid id,
         CancellationToken cancellationToken)
     {
-        var release = await db.AppUpdateReleases
-            .FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
-        if (release is null) return NotFound();
-        if (release.Status == AppUpdateReleaseStatus.Published)
+        var result = await Commands.DeleteAsync(id, cancellationToken);
+        if (result == ReleaseDeletion.Missing) return NotFound();
+        if (result == ReleaseDeletion.Published)
             return Conflict(new ProblemDetails
             {
                 Title = SharedResourceText.Get("AppUpdates.Messages.PublishedVersionCannotDelete"),
                 Detail = SharedResourceText.Get("AppUpdates.Messages.PublishReplacementFirst"),
                 Status = StatusCodes.Status409Conflict
             });
-
-        db.AppUpdateReleases.Remove(release);
-        await db.SaveChangesAsync(cancellationToken);
         return NoContent();
-    }
-
-    private static string? ValidateArchive(byte[] content)
-    {
-        try
-        {
-            using var stream = new MemoryStream(content, writable: false);
-            using var archive = new ZipArchive(
-                stream,
-                ZipArchiveMode.Read,
-                leaveOpen: false);
-            if (archive.Entries.Count is 0 or > MaximumZipEntries)
-                return SharedResourceText.Get("AppUpdates.Archive.EntryCount", MaximumZipEntries);
-
-            long expandedBytes = 0;
-            var hasRootIndex = false;
-            foreach (var entry in archive.Entries)
-            {
-                var normalized = entry.FullName.Replace('\\', '/');
-                if (normalized.StartsWith('/') ||
-                    normalized.Split('/').Any(part => part == ".."))
-                {
-                    return SharedResourceText.Get("AppUpdates.Archive.InvalidEntryPath");
-                }
-                if (string.Equals(
-                        normalized,
-                        "index.html",
-                        StringComparison.OrdinalIgnoreCase))
-                {
-                    hasRootIndex = true;
-                }
-                expandedBytes = checked(expandedBytes + entry.Length);
-                if (expandedBytes > MaximumExpandedBytes)
-                    return SharedResourceText.Get("AppUpdates.Archive.ExpandedSizeLimit", MaximumExpandedBytes / (1024 * 1024));
-            }
-
-            return hasRootIndex
-                ? null
-                : SharedResourceText.Get("AppUpdates.Archive.MissingRootIndex");
-        }
-        catch (Exception exception) when (
-            exception is InvalidDataException or IOException or OverflowException)
-        {
-            return SharedResourceText.Get("AppUpdates.Archive.InvalidZip");
-        }
     }
 
     private static bool TryParsePlatform(
@@ -375,9 +260,6 @@ public sealed partial class AppUpdatesController(AppDbContext db) : ControllerBa
         out AppUpdateChannel channel) =>
         Enum.TryParse(value.Trim(), ignoreCase: true, out channel) &&
         Enum.IsDefined(channel);
-
-    private static string? NullIfWhiteSpace(string? value) =>
-        string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 
     private static AppUpdateReleaseItem ToItem(AppUpdateRelease release) =>
         new(

@@ -16,4 +16,5 @@
   <data name="MoodleCourses.Messages.TaskChangedAfterCopy" xml:space="preserve"><value>教学任务已更改，请在 Moodle 检查复制结果并手动关联。</value></data>
   <data name="MoodleCourses.Messages.TaskOrLinkChanged" xml:space="preserve"><value>教学任务状态或课程关联已更改；请检查 Moodle 课程后重新操作。</value></data>
   <data name="MoodleCourses.Messages.TeacherSyncFailed" xml:space="preserve"><value>Moodle 教师同步失败</value></data>
+  <data name="MoodleCourses.Messages.CheckIncompleteCopy" xml:space="preserve"><value>{0} 如已开始复制，请在 Moodle 检查是否产生未完成的课程。</value></data>
 </root>

@@ -1,7 +1,7 @@
+using Jiaowu.Api.Modules.Identity.Application.Commands;
 using Jiaowu.Api.Infrastructure.Localization;
 using System.ComponentModel.DataAnnotations;
 using System.Security.Claims;
-using System.Security.Cryptography;
 using Fido2NetLib;
 using Fido2NetLib.Objects;
 using Jiaowu.Api.Domain.Identity;
@@ -28,6 +28,7 @@ public sealed class PasskeyController(
     IOptions<PasskeyOptions> options) : ControllerBase
 {
     private readonly PasskeyOptions _options = options.Value;
+    private PasskeyCommands Commands => new(db, userManager, fido2, ceremonies, authSessionService);
 
     [AllowAnonymous]
     [HttpGet("settings")]
@@ -122,46 +123,16 @@ public sealed class PasskeyController(
         CancellationToken cancellationToken)
     {
         if (!_options.Enabled) return PasskeysDisabled();
-        var userId = CurrentUserId();
-        var ceremony = await ceremonies.TakeAsync(request.CeremonyId, cancellationToken);
-        if (userId is null || ceremony is not
-            {
-                Kind: PasskeyCeremonyKind.Registration,
-                UserId: not null
-            } || ceremony.UserId != userId)
-            return InvalidCeremony();
-
         try
         {
-            var result = await fido2.MakeNewCredentialAsync(new MakeNewCredentialParams
+            var result = await Commands.RegisterAsync(CurrentUserId(), request.CeremonyId, request.Credential, cancellationToken);
+            return result switch
             {
-                AttestationResponse = request.Credential,
-                OriginalOptions = CredentialCreateOptions.FromJson(ceremony.OptionsJson),
-                IsCredentialIdUniqueToUserCallback = async (args, token) =>
-                    !await db.PasskeyCredentials.AsNoTracking().AnyAsync(
-                        x => x.CredentialIdHash == Hash(args.CredentialId), token)
-            }, cancellationToken);
-            var credential = new PasskeyCredential
-            {
-                UserId = userId.Value,
-                CredentialId = WebEncoders.Base64UrlEncode(result.Id),
-                CredentialIdHash = Hash(result.Id),
-                PublicKey = result.PublicKey,
-                SignatureCounter = result.SignCount,
-                FriendlyName = ceremony.FriendlyName ?? "Passkey",
-                Transports = result.Transports.Length == 0
-                    ? null
-                    : string.Join(',', result.Transports.Select(x => x.ToString())),
-                IsBackupEligible = result.IsBackupEligible,
-                IsBackedUp = result.IsBackedUp
+                PasskeyResult.InvalidCeremony => InvalidCeremony(),
+                PasskeyResult.InvalidCredential => InvalidCredential(),
+                PasskeyResult.Registered(var credential) => Ok(new { credential.Id, credential.FriendlyName }),
+                _ => throw new InvalidOperationException()
             };
-            db.PasskeyCredentials.Add(credential);
-            await db.SaveChangesAsync(cancellationToken);
-            return Ok(new { credential.Id, credential.FriendlyName });
-        }
-        catch (Fido2VerificationException)
-        {
-            return InvalidCredential();
         }
         catch (DbUpdateException)
         {
@@ -204,62 +175,16 @@ public sealed class PasskeyController(
         CancellationToken cancellationToken)
     {
         if (!_options.Enabled) return PasskeysDisabled();
-        var ceremony = await ceremonies.TakeAsync(request.CeremonyId, cancellationToken);
-        if (ceremony is not { Kind: PasskeyCeremonyKind.Authentication })
-            return InvalidCeremony();
-        if (request.Credential.RawId is not { Length: > 0 })
-            return InvalidCredential();
-        var hash = Hash(request.Credential.RawId);
-        var credential = await db.PasskeyCredentials.Include(x => x.User)
-            .SingleOrDefaultAsync(x => x.CredentialIdHash == hash, cancellationToken);
-        var user = credential?.User;
-        if (credential is null || user is null || !user.IsEnabled ||
-            (ceremony.UserId.HasValue && ceremony.UserId != user.Id) ||
-            await userManager.IsLockedOutAsync(user))
-            return Unauthorized(LoginProblem());
-
-        try
+        var result = await Commands.AuthenticateAsync(request.CeremonyId, request.Credential, cancellationToken);
+        return result switch
         {
-            var result = await fido2.MakeAssertionAsync(new MakeAssertionParams
-            {
-                AssertionResponse = request.Credential,
-                OriginalOptions = AssertionOptions.FromJson(ceremony.OptionsJson),
-                StoredPublicKey = credential.PublicKey,
-                StoredSignatureCounter = credential.SignatureCounter,
-                IsUserHandleOwnerOfCredentialIdCallback = (args, _) =>
-                    Task.FromResult(
-                        args.CredentialId.SequenceEqual(
-                            WebEncoders.Base64UrlDecode(credential.CredentialId)) &&
-                        args.UserHandle is { Length: > 0 } &&
-                        args.UserHandle.SequenceEqual(user.Id.ToByteArray()))
-            }, cancellationToken);
-            var now = DateTime.UtcNow;
-            await db.PasskeyCredentials.Where(x => x.Id == credential.Id)
-                .ExecuteUpdateAsync(setters => setters
-                    .SetProperty(x => x.SignatureCounter,
-                        x => x.SignatureCounter < result.SignCount
-                            ? result.SignCount
-                            : x.SignatureCounter)
-                    .SetProperty(x => x.IsBackedUp, result.IsBackedUp)
-                    .SetProperty(x => x.LastUsedAt, now), cancellationToken);
-            await userManager.ResetAccessFailedCountAsync(user);
-            user.LastLoginAt = now;
-            await db.SaveChangesAsync(cancellationToken);
-            var roles = await userManager.GetRolesAsync(user);
-            var session = await authSessionService.CreateAsync(
-                user,
-                roles,
-                ceremony.IsNativeApp
-                    ? AuthenticationClientType.App
-                    : AuthenticationClientType.Web,
-                cancellationToken);
-            return await AuthController.CreateLoginResponseAsync(
-                db, session, cancellationToken);
-        }
-        catch (Fido2VerificationException)
-        {
-            return Unauthorized(LoginProblem());
-        }
+            PasskeyResult.InvalidCeremony => InvalidCeremony(),
+            PasskeyResult.InvalidCredential => InvalidCredential(),
+            PasskeyResult.Denied => Unauthorized(LoginProblem()),
+            PasskeyResult.Authenticated(var session) => await AuthController.CreateLoginResponseAsync(
+                db, session, cancellationToken),
+            _ => throw new InvalidOperationException()
+        };
     }
 
     [Authorize]
@@ -270,12 +195,8 @@ public sealed class PasskeyController(
         CancellationToken cancellationToken)
     {
         var userId = CurrentUserId();
-        var credential = await db.PasskeyCredentials.SingleOrDefaultAsync(
-            x => x.Id == id && x.UserId == userId, cancellationToken);
-        if (credential is null) return NotFound();
-        credential.FriendlyName = request.FriendlyName.Trim();
-        await db.SaveChangesAsync(cancellationToken);
-        return NoContent();
+        return await Commands.RenameAsync(id, userId, request.FriendlyName, cancellationToken)
+            ? NoContent() : NotFound();
     }
 
     [Authorize]
@@ -290,12 +211,7 @@ public sealed class PasskeyController(
         if (user is null) return Unauthorized();
         if (!await SensitiveOperationVerification.PasswordAsync(userManager, user, request.CurrentPassword))
             return Unauthorized(PasswordProblem());
-        var credential = await db.PasskeyCredentials.SingleOrDefaultAsync(
-            x => x.Id == id && x.UserId == user.Id, cancellationToken);
-        if (credential is null) return NotFound();
-        db.PasskeyCredentials.Remove(credential);
-        await db.SaveChangesAsync(cancellationToken);
-        return NoContent();
+        return await Commands.DeleteAsync(id, user.Id, cancellationToken) ? NoContent() : NotFound();
     }
 
     private Guid? CurrentUserId()
@@ -311,9 +227,6 @@ public sealed class PasskeyController(
             ? await userManager.FindByIdAsync(id.Value.ToString("D"))
             : null;
     }
-
-    private static string Hash(byte[] credentialId) =>
-        Convert.ToHexString(SHA256.HashData(credentialId)).ToLowerInvariant();
 
     private ObjectResult PasskeysDisabled() => StatusCode(
         StatusCodes.Status503ServiceUnavailable,
