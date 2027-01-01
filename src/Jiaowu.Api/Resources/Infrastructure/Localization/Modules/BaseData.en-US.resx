@@ -39,4 +39,6 @@
   <data name="BaseDataExcel.Messages.ImportFailed" xml:space="preserve"><value>Import failed</value></data>
   <data name="BaseDataExcel.Messages.InvalidImportReferences" xml:space="preserve"><value>Duplicate codes or invalid references were found. No data was imported.</value></data>
   <data name="BusinessSettings.Messages.AllSettingsRequired" xml:space="preserve"><value>All settings are required.</value></data>
+  <data name="BaseData.Term.ArchiveReason" xml:space="preserve"><value>Archived through term management</value></data>
+  <data name="BaseData.Term.RestoreReason" xml:space="preserve"><value>Restored through term management</value></data>
 </root>

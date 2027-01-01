@@ -503,4 +503,12 @@
   <data name="Exports.Values.Warning.Resolved" xml:space="preserve"><value>Resolved</value></data>
   <data name="Exports.Values.Warning.Dismissed" xml:space="preserve"><value>Dismissed</value></data>
   <data name="Exports.Values.Warning.Unknown" xml:space="preserve"><value>Unknown</value></data>
+  <data name="Exports.VenueNature.GeneralClassroom" xml:space="preserve"><value>General classroom</value></data>
+  <data name="Exports.VenueNature.Laboratory" xml:space="preserve"><value>Laboratory</value></data>
+  <data name="Exports.VenueNature.TrainingRoom" xml:space="preserve"><value>Training room</value></data>
+  <data name="Exports.VenueNature.ComputerLab" xml:space="preserve"><value>Computer lab</value></data>
+  <data name="Exports.VenueNature.LanguageLab" xml:space="preserve"><value>Language lab</value></data>
+  <data name="Exports.VenueNature.SportsVenue" xml:space="preserve"><value>Sports venue</value></data>
+  <data name="Exports.VenueNature.ArtsVenue" xml:space="preserve"><value>Arts venue</value></data>
+  <data name="Exports.VenueNature.Separator" xml:space="preserve"><value>, </value></data>
 </root>

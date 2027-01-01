@@ -11,12 +11,14 @@ internal static class ExcelTemplateValidation
     public static void Apply(string name, IXLWorksheet sheet, IReadOnlyList<string> headers,
         IReadOnlyList<string>? evaluationOptions, decimal? maximumScore)
     {
+        var isCourseCatalog = SharedResourceText.MatchesTranslation(name, "ExcelImport.Templates.CoursesSheet");
+        var isBaseData = SharedResourceText.MatchesTranslation(name, "ExcelImport.Templates.BaseDataSheet");
         var isAttendanceSheet = name == SharedResourceText.Get("Exports.FileNames.AttendanceSheet");
         var isGradeSheet = name == SharedResourceText.Get("ExcelImport.Grades.Sheet");
         // Only explicitly listed import sheets are configured; exports retain their existing behavior.
         var isLabSheet = name == SharedResourceText.Get("ExcelImport.LabGrades.Sheet");
         var isOtherExam = name == SharedResourceText.Get("ExcelImport.OtherExams.Sheet");
-        if (!isOtherExam && !isLabSheet && !isGradeSheet && !isAttendanceSheet && name is not ("数据导入" or "档案导入" or "课程库导入" or "账号导入" or
+        if (!isCourseCatalog && !isBaseData && !isOtherExam && !isLabSheet && !isGradeSheet && !isAttendanceSheet && name is not ("档案导入" or "账号导入" or
             "宿舍基础数据" or "宿舍卫生成绩导入" or "体测数据" or
             "余额批量调整" or "学费名单导入")) return;
 
@@ -55,6 +57,54 @@ internal static class ExcelTemplateValidation
         foreach (var header in headers.Where(h => h.Contains("编码") || h.Contains("学号") ||
                      h.Contains("工号") || h.Contains("电话") || h == "证件号码" ||
                      h is "房间号" or "床位号" or "登录账号")) Text(header);
+
+        if (isCourseCatalog)
+        {
+            foreach (var key in new[] { "CatalogCourseCode", "OfferingCollegeCode", "CourseCategoryCode" })
+                Text(SharedResourceText.Get("Exports.Columns." + key));
+            List(SharedResourceText.Get("Exports.Columns.CourseNature"), string.Join(",",
+                SharedResourceText.Get("Exports.Values.CourseType.GeneralRequired"),
+                SharedResourceText.Get("Exports.Values.CourseType.MajorRequired"),
+                SharedResourceText.Get("Exports.Values.CourseType.MajorElective"),
+                SharedResourceText.Get("Exports.Values.CourseType.GeneralElective"),
+                SharedResourceText.Get("Exports.Values.CourseType.Practice")));
+            List(SharedResourceText.Get("Exports.Columns.AssessmentMethod"), string.Join(",",
+                SharedResourceText.Get("Exports.Values.Assessment.Examination"),
+                SharedResourceText.Get("Exports.Values.Assessment.Coursework")));
+            List(SharedResourceText.Get("Exports.Columns.GradeEvaluationMethod"), string.Join(",",
+                SharedResourceText.Get("Exports.Values.Grading.Percentage"),
+                SharedResourceText.Get("Exports.Values.Grading.PassFail"),
+                SharedResourceText.Get("Exports.Values.Grading.Letter")));
+            List(SharedResourceText.Get("Exports.Columns.Enabled"), string.Join(",",
+                SharedResourceText.Get("Exports.Values.Yes"), SharedResourceText.Get("Exports.Values.No")));
+            Number(SharedResourceText.Get("Exports.Columns.Credits"), 0.1, 99);
+            Number(SharedResourceText.Get("Exports.Columns.TotalHours"), 1, 1000, true);
+            Number(SharedResourceText.Get("Exports.Columns.LectureHours"), 0, 1000, true);
+            Number(SharedResourceText.Get("Exports.Columns.PracticeHours"), 0, 1000, true);
+            Number(SharedResourceText.Get("Exports.Columns.SortOrder"), 0, int.MaxValue, true);
+            return;
+        }
+
+        if (isBaseData)
+        {
+            foreach (var key in new[] { "Code", "ParentCampusCode", "ParentCollegeCode", "ParentMajorCode", "ParentBuildingCode", "CounselorNumber" })
+                Text(SharedResourceText.Get("Exports.Columns." + key));
+            List(SharedResourceText.Get("Exports.Columns.Status"), string.Join(",",
+                SharedResourceText.Get("Exports.Values.Enabled"), SharedResourceText.Get("Exports.Values.Disabled")));
+            List(SharedResourceText.Get("Exports.Columns.CurrentTerm"), string.Join(",",
+                SharedResourceText.Get("Exports.Values.Yes"), SharedResourceText.Get("Exports.Values.No")));
+            List(SharedResourceText.Get("Exports.Columns.TermSeason"), string.Join(",",
+                SharedResourceText.Get("Exports.Values.TermSeason.Autumn"),
+                SharedResourceText.Get("Exports.Values.TermSeason.Spring"),
+                SharedResourceText.Get("Exports.Values.TermSeason.Summer")));
+            Number(SharedResourceText.Get("Exports.Columns.ProgramLength"), 1, 8, true);
+            Number(SharedResourceText.Get("Exports.Columns.Cohort"), 2000, 2200, true);
+            Number(SharedResourceText.Get("Exports.Columns.Capacity"), 1, 1000, true);
+            Number(SharedResourceText.Get("Exports.Columns.SortOrder"), 0, int.MaxValue, true);
+            Date(SharedResourceText.Get("Exports.Columns.StartDate"));
+            Date(SharedResourceText.Get("Exports.Columns.EndDate"));
+            return;
+        }
 
         if (isOtherExam)
         {
@@ -113,22 +163,11 @@ internal static class ExcelTemplateValidation
 
         switch (name)
         {
-            case "数据导入":
-                List("状态", "启用,停用"); List("当前学期", "是,否"); List("学期季", "秋季,春季,夏季");
-                Number("学制", 1, 8, true); Number("年级", 2000, 2200, true);
-                Number("容量", 1, 1000, true); Number("排序", 0, int.MaxValue, true);
-                Date("开始日期"); Date("结束日期"); break;
             case "档案导入":
                 List("性别", "男,女,未设置"); List("任职状态", "在职,离岗,退休,离职");
                 List("教师类别", "校内,外聘"); List("学籍状态", "在籍,休学,保留学籍,毕业,退学");
                 Number("入学年级", 2000, 2200, true);
                 Date("入职日期"); Date("入学日期"); Date("出生日期"); break;
-            case "课程库导入":
-                List("课程性质", "通识必修,专业必修,专业选修,通识选修,实践课程");
-                List("考核方式", "考试,考查"); List("成绩评价方式", "百分制,合格/不合格,ABCDE等级制");
-                List("启用状态", "是,否"); Number("学分", 0.1, 99);
-                Number("总学时", 1, 1000, true); Number("讲授学时", 0, 1000, true);
-                Number("实践学时", 0, 1000, true); Number("排序", 0, int.MaxValue, true); break;
             case "账号导入": List("状态", "启用,停用"); break;
             case "宿舍基础数据":
                 List("楼栋住宿性别", "不限,男生,女生"); List("房间住宿性别", "不限,男生,女生");

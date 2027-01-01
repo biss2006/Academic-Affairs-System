@@ -68,4 +68,16 @@
   <data name="ExcelImport.OtherExams.Sheet" xml:space="preserve"><value>Other exam results</value></data>
   <data name="ExcelImport.OtherExams.Rows" xml:space="preserve"><value>Leave the header row unchanged. Enter one student per row.</value></data>
   <data name="ExcelImport.OtherExams.Match" xml:space="preserve"><value>Student numbers identify names, colleges and classes. Attempts are calculated automatically.</value></data>
+  <data name="ExcelImport.BaseData.Headers" xml:space="preserve"><value>Keep the first row unchanged. Do not merge cells.</value></data>
+  <data name="ExcelImport.BaseData.Codes" xml:space="preserve"><value>Codes are unique. Existing codes update records and new codes create records.</value></data>
+  <data name="ExcelImport.BaseData.References" xml:space="preserve"><value>Use codes for related records. Import parent records first.</value></data>
+  <data name="ExcelImport.BaseData.Values" xml:space="preserve"><value>Use Enabled or Disabled for status, and Yes or No for yes/no fields.</value></data>
+  <data name="ExcelImport.BaseData.Atomic" xml:space="preserve"><value>All rows are validated before import. If any row is invalid, no changes are saved.</value></data>
+  <data name="ExcelImport.CourseCatalog.Headers" xml:space="preserve"><value>Keep the header row unchanged. Enter one course per row with a unique institution-wide course code.</value></data>
+  <data name="ExcelImport.CourseCatalog.References" xml:space="preserve"><value>Use existing offering college and course category codes. The category must be enabled.</value></data>
+  <data name="ExcelImport.CourseCatalog.Nature" xml:space="preserve"><value>Choose a course type from the list of general education, major or practical courses.</value></data>
+  <data name="ExcelImport.CourseCatalog.Assessment" xml:space="preserve"><value>Choose the assessment and grading methods from the lists. Use Yes or No for enabled status.</value></data>
+  <data name="ExcelImport.CourseCatalog.Codes" xml:space="preserve"><value>Existing course codes update records and new codes create records.</value></data>
+  <data name="ExcelImport.CourseCatalog.Scope" xml:space="preserve"><value>College administrators may manage only major requirements, major electives and practical courses offered by their own college.</value></data>
+  <data name="ExcelImport.CourseCatalog.Hours" xml:space="preserve"><value>Lecture and practice hours combined cannot exceed total hours. If any row is invalid, no changes are saved.</value></data>
 </root>

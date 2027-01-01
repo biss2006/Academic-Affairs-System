@@ -68,4 +68,16 @@
   <data name="ExcelImport.OtherExams.Sheet" xml:space="preserve"><value>其他考试成绩导入</value></data>
   <data name="ExcelImport.OtherExams.Rows" xml:space="preserve"><value>第一行为表头，请勿修改；每行填写一名学生。</value></data>
   <data name="ExcelImport.OtherExams.Match" xml:space="preserve"><value>学号用于自动匹配姓名、学院和班级，参加次数由系统自动计算。</value></data>
+  <data name="ExcelImport.BaseData.Headers" xml:space="preserve"><value>请勿修改第一行列名，不要合并单元格。</value></data>
+  <data name="ExcelImport.BaseData.Codes" xml:space="preserve"><value>编码是唯一标识；编码已存在时更新，不存在时新增。</value></data>
+  <data name="ExcelImport.BaseData.References" xml:space="preserve"><value>关联字段填写对应数据的编码，请先导入上级基础数据。</value></data>
+  <data name="ExcelImport.BaseData.Values" xml:space="preserve"><value>状态填写“启用”或“停用”；是/否字段填写“是”或“否”。</value></data>
+  <data name="ExcelImport.BaseData.Atomic" xml:space="preserve"><value>整批数据会先校验，任一行有误时均不会写入。</value></data>
+  <data name="ExcelImport.CourseCatalog.Headers" xml:space="preserve"><value>请勿修改第一行列名；每行填写一门课程，课程编码是全校唯一标识。</value></data>
+  <data name="ExcelImport.CourseCatalog.References" xml:space="preserve"><value>开课学院编码、课程分类编码必须已在系统中存在；课程分类还必须处于启用状态。</value></data>
+  <data name="ExcelImport.CourseCatalog.Nature" xml:space="preserve"><value>课程性质请填写：通识必修、专业必修、专业选修、通识选修或实践课程。</value></data>
+  <data name="ExcelImport.CourseCatalog.Assessment" xml:space="preserve"><value>考核方式请填写考试或考查；成绩评价方式请填写百分制、合格/不合格或ABCDE等级制；启用状态请填写是或否。</value></data>
+  <data name="ExcelImport.CourseCatalog.Codes" xml:space="preserve"><value>课程编码已存在时更新课程，不存在时新增课程。</value></data>
+  <data name="ExcelImport.CourseCatalog.Scope" xml:space="preserve"><value>学院管理员只能维护本学院的专业必修、专业选修和实践课程。</value></data>
+  <data name="ExcelImport.CourseCatalog.Hours" xml:space="preserve"><value>讲授学时与实践学时之和不能超过总学时；整批任一行有误时均不会写入。</value></data>
 </root>

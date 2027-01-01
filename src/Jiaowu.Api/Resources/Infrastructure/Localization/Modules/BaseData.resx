@@ -39,4 +39,6 @@
   <data name="BaseDataExcel.Messages.ImportFailed" xml:space="preserve"><value>导入失败</value></data>
   <data name="BaseDataExcel.Messages.InvalidImportReferences" xml:space="preserve"><value>存在重复编码或无效关联，未写入任何数据。</value></data>
   <data name="BusinessSettings.Messages.AllSettingsRequired" xml:space="preserve"><value>所有设置均不能为空。</value></data>
+  <data name="BaseData.Term.ArchiveReason" xml:space="preserve"><value>通过学期管理归档</value></data>
+  <data name="BaseData.Term.RestoreReason" xml:space="preserve"><value>通过学期管理恢复</value></data>
 </root>
