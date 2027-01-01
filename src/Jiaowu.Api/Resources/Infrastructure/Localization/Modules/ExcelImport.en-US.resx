@@ -96,4 +96,8 @@
   <data name="ExcelImport.Tuition.Match" xml:space="preserve"><value>Students are matched by student number. Only unpaid base tuition and accommodation fees are overwritten.</value></data>
   <data name="ExcelImport.Tuition.Adjustment" xml:space="preserve"><value>Differences for paid items are recorded as end-of-term adjustments.</value></data>
   <data name="ExcelImport.Tuition.MissingStudent" xml:space="preserve"><value>Row {0} ({1})</value></data>
+  <data name="ExcelImport.Wallet.Sheet" xml:space="preserve"><value>Wallet Adjustments</value></data>
+  <data name="ExcelImport.Wallet.File" xml:space="preserve"><value>Student-Wallet-Adjustments-Template</value></data>
+  <data name="ExcelImport.Wallet.Amount" xml:space="preserve"><value>Positive amounts add funds and negative amounts deduct funds. The balance cannot fall below zero.</value></data>
+  <data name="ExcelImport.Wallet.Reason" xml:space="preserve"><value>Each row creates a separate transaction. A reason is required.</value></data>
 </root>

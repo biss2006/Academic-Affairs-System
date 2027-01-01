@@ -96,4 +96,8 @@
   <data name="ExcelImport.Tuition.Match" xml:space="preserve"><value>按学号匹配学生；仅覆盖未缴的基础学费和住宿费。</value></data>
   <data name="ExcelImport.Tuition.Adjustment" xml:space="preserve"><value>已缴项目的差额不会覆盖，将自动记为期末多退少补调整项。</value></data>
   <data name="ExcelImport.Tuition.MissingStudent" xml:space="preserve"><value>第 {0} 行（{1}）</value></data>
+  <data name="ExcelImport.Wallet.Sheet" xml:space="preserve"><value>余额批量调整</value></data>
+  <data name="ExcelImport.Wallet.File" xml:space="preserve"><value>学生余额批量调整-导入模板</value></data>
+  <data name="ExcelImport.Wallet.Amount" xml:space="preserve"><value>调整金额：正数充值，负数扣减；调整后余额不得小于零。</value></data>
+  <data name="ExcelImport.Wallet.Reason" xml:space="preserve"><value>每行都会生成独立余额流水，调整原因必填。</value></data>
 </root>

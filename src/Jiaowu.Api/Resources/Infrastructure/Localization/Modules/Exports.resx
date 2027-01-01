@@ -515,4 +515,16 @@
   <data name="Exports.Users.RoleSeparator" xml:space="preserve"><value>、</value></data>
   <data name="Exports.Columns.BaseTuition" xml:space="preserve"><value>基础学费</value></data>
   <data name="Exports.Columns.AccommodationFee" xml:space="preserve"><value>住宿费</value></data>
+  <data name="Exports.Columns.AdjustmentAmount" xml:space="preserve"><value>调整金额</value></data>
+  <data name="Exports.Columns.AdjustmentReason" xml:space="preserve"><value>调整原因</value></data>
+  <data name="Exports.Campus.Application.PendingReview" xml:space="preserve"><value>待审核</value></data>
+  <data name="Exports.Campus.Application.PendingPayment" xml:space="preserve"><value>待缴费</value></data>
+  <data name="Exports.Campus.Application.Confirmed" xml:space="preserve"><value>已确认</value></data>
+  <data name="Exports.Campus.Application.Waitlisted" xml:space="preserve"><value>候补</value></data>
+  <data name="Exports.Campus.Application.Rejected" xml:space="preserve"><value>已驳回</value></data>
+  <data name="Exports.Campus.Application.Cancelled" xml:space="preserve"><value>已取消</value></data>
+  <data name="Exports.Campus.Payment.Pending" xml:space="preserve"><value>待支付</value></data>
+  <data name="Exports.Campus.Payment.Paid" xml:space="preserve"><value>已支付</value></data>
+  <data name="Exports.Campus.Payment.Cancelled" xml:space="preserve"><value>已取消</value></data>
+  <data name="Exports.Campus.Payment.None" xml:space="preserve"><value>—</value></data>
 </root>

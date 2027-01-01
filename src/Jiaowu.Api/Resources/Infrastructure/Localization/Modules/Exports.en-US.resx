@@ -515,4 +515,16 @@
   <data name="Exports.Users.RoleSeparator" xml:space="preserve"><value>, </value></data>
   <data name="Exports.Columns.BaseTuition" xml:space="preserve"><value>Base Tuition</value></data>
   <data name="Exports.Columns.AccommodationFee" xml:space="preserve"><value>Accommodation Fee</value></data>
+  <data name="Exports.Columns.AdjustmentAmount" xml:space="preserve"><value>Adjustment Amount</value></data>
+  <data name="Exports.Columns.AdjustmentReason" xml:space="preserve"><value>Adjustment Reason</value></data>
+  <data name="Exports.Campus.Application.PendingReview" xml:space="preserve"><value>Pending review</value></data>
+  <data name="Exports.Campus.Application.PendingPayment" xml:space="preserve"><value>Pending payment</value></data>
+  <data name="Exports.Campus.Application.Confirmed" xml:space="preserve"><value>Confirmed</value></data>
+  <data name="Exports.Campus.Application.Waitlisted" xml:space="preserve"><value>Waitlisted</value></data>
+  <data name="Exports.Campus.Application.Rejected" xml:space="preserve"><value>Rejected</value></data>
+  <data name="Exports.Campus.Application.Cancelled" xml:space="preserve"><value>Cancelled</value></data>
+  <data name="Exports.Campus.Payment.Pending" xml:space="preserve"><value>Pending</value></data>
+  <data name="Exports.Campus.Payment.Paid" xml:space="preserve"><value>Paid</value></data>
+  <data name="Exports.Campus.Payment.Cancelled" xml:space="preserve"><value>Cancelled</value></data>
+  <data name="Exports.Campus.Payment.None" xml:space="preserve"><value>—</value></data>
 </root>

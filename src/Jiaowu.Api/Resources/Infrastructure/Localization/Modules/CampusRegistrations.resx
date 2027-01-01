@@ -24,4 +24,10 @@
   <data name="CampusRegistrations.Messages.RegistrationClosed" xml:space="preserve"><value>当前不在报名时间内。</value></data>
   <data name="CampusRegistrations.Messages.ReviewNotNeeded" xml:space="preserve"><value>该报名当前无需审核。</value></data>
   <data name="CampusRegistrations.Messages.Waitlisted" xml:space="preserve"><value>名额已满，报名已转为候补。</value></data>
+  <data name="CampusRegistrations.Validation.Code" xml:space="preserve"><value>请填写不超过 40 字的项目编码。</value></data>
+  <data name="CampusRegistrations.Validation.Name" xml:space="preserve"><value>请填写不超过 120 字的项目名称。</value></data>
+  <data name="CampusRegistrations.Validation.Window" xml:space="preserve"><value>报名结束时间必须晚于开始时间。</value></data>
+  <data name="CampusRegistrations.Validation.Capacity" xml:space="preserve"><value>名额必须至少为 1。</value></data>
+  <data name="CampusRegistrations.Validation.Fee" xml:space="preserve"><value>金额不能为负数。</value></data>
+  <data name="CampusRegistrations.Wallet.Payment" xml:space="preserve"><value>支付报名项目：{0}</value></data>
 </root>

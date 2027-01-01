@@ -1,9 +1,8 @@
 using Jiaowu.Api.Domain.Academic;
-using Jiaowu.Api.Infrastructure.Auth;
 using Jiaowu.Api.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 
-namespace Jiaowu.Api.Modules.Approvals.Application;
+namespace Jiaowu.Api.Infrastructure.Auth;
 
 internal sealed class CampusRegistrationAccess(AppDbContext db, CurrentUserScope current)
 {

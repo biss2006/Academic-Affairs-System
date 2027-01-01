@@ -24,4 +24,10 @@
   <data name="CampusRegistrations.Messages.RegistrationClosed" xml:space="preserve"><value>Registration is currently closed.</value></data>
   <data name="CampusRegistrations.Messages.ReviewNotNeeded" xml:space="preserve"><value>This registration does not currently require review.</value></data>
   <data name="CampusRegistrations.Messages.Waitlisted" xml:space="preserve"><value>All places are taken. The registration has been waitlisted.</value></data>
+  <data name="CampusRegistrations.Validation.Code" xml:space="preserve"><value>Enter a project code of up to 40 characters.</value></data>
+  <data name="CampusRegistrations.Validation.Name" xml:space="preserve"><value>Enter a project name of up to 120 characters.</value></data>
+  <data name="CampusRegistrations.Validation.Window" xml:space="preserve"><value>Registration must end after it starts.</value></data>
+  <data name="CampusRegistrations.Validation.Capacity" xml:space="preserve"><value>Capacity must be at least 1.</value></data>
+  <data name="CampusRegistrations.Validation.Fee" xml:space="preserve"><value>The fee cannot be negative.</value></data>
+  <data name="CampusRegistrations.Wallet.Payment" xml:space="preserve"><value>Registration payment: {0}</value></data>
 </root>

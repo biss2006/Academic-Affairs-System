@@ -181,7 +181,7 @@ Web 与 Capacitor 构建都会运行 `pnpm --dir web modules:check`。业务模�
 
 `src/Jiaowu.Api/Modules/Personnel/` 提供用户与角色维护、师生档案、个人资料、身份变更审核及 Excel 导入导出。HTTP 入口沿用 `/api/users`、`/api/personnel`、`/api/student/profile` 和 `/api/student-identity-changes`。请求和响应类型位于 `Jiaowu.Api.Modules.Personnel.Contracts`，身份字段变更比较位于 `Domain`。账号与人员导入兼容原中文模板。
 
-`src/Jiaowu.Api/Modules/CampusServices/` 负责收费项目、学费名单、学分核算快照、账单和支付。保留 `/api/fee-catalog` 和 `/api/tuition` 入口。两类支付在各自的事务内共用余额条件扣减与流水写入逻辑。学费模板支持中英文表头和旧中文模板。
+`src/Jiaowu.Api/Modules/CampusServices/` 负责收费项目、学费名单、学分核算快照、账单和支付。保留 `/api/fee-catalog` 和 `/api/tuition` 入口。校园报名、订单和钱包沿用 /api/campus-registrations 入口，申请和审核由 Approvals 模块处理。报名、学费与收费项目在各自的事务内共用余额条件扣减与流水写入逻辑。学费和余额调整模板支持中英文表头及旧中文模板。
 
 `src/Jiaowu.Api/Modules/BaseData/` 提供基础数据与课程库的查询、维护和 Excel 批量导入导出。HTTP 入口沿用 `/api/base-data` 和 `/api/courses`，C# 请求与列表类型位于 `Jiaowu.Api.Modules.BaseData.Contracts`。课程列表和导出共用数据范围及筛选，导入预览与正式写入共用校验。模板支持中英文列头，兼容原中文模板。
 
