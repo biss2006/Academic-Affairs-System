@@ -1,6 +1,7 @@
 # syntax=docker/dockerfile:1
 
-FROM --platform=$BUILDPLATFORM node:26.14.0-alpine AS frontend
+# The Linux native bridge used by vue-tsc requires glibc on both x64 and arm64.
+FROM --platform=$BUILDPLATFORM node:26.14.0-bookworm-slim AS frontend
 WORKDIR /source
 COPY web/package.json web/pnpm-lock.yaml web/pnpm-workspace.yaml ./web/
 RUN npm install --global pnpm@12.31.0 && pnpm --prefix web install --frozen-lockfile
