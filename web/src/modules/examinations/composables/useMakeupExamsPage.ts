@@ -1,3 +1,4 @@
+import { useExamPlanSelection } from "./useExamPlanSelection"
 import ExamRosterDrawer from "../components/ExamRosterDrawer.vue"
 import MakeupEnrollmentDialog from "../components/MakeupEnrollmentDialog.vue"
 import MakeupScoreDialog from "../components/MakeupScoreDialog.vue"
@@ -52,7 +53,8 @@ export function useMakeupExamsPage() {
   const teachers = ref<Invigilator[]>([]);
   const roster = ref<InstanceType<typeof ExamRosterDrawer>>();
   const enrollment = ref<InstanceType<typeof MakeupEnrollmentDialog>>();
-  const selectedSessionIds = ref<string[]>([]);
+  const { beginList, beginSelection, loadPlanResources, selectedSessionIds, clearSessionSelection, toggleSessionSelection } =
+    useExamPlanSelection("/makeup-exams");
   const sessionFilter = reactive({ keyword: "", allocation: "" });
   const statusLabels = computed<Record<string, string>>(() => ({
     Draft: t("examsScript.draft"),
@@ -101,12 +103,23 @@ export function useMakeupExamsPage() {
         }
         return;
       }
-      plans.value = (await http.get("/makeup-exams/plans")).data;
+      const current = beginList();
+      const response = await http.get("/makeup-exams/plans");
+      if (!current()) return;
+      plans.value = response.data;
       const plan =
         plans.value.find((x) => x.id === selected.value?.id) ??
         plans.value.find((x) => x.termIsCurrent) ??
         plans.value[0];
       if (plan) await selectPlan(plan.id);
+      else {
+        beginSelection();
+        stopArrangementPolling();
+        selected.value = null;
+        clearSessionSelection();
+        tasks.value = [];
+        timeSlots.value = [];
+      }
     } catch (error) {
       ElMessage.error(apiErrorMessage(error));
     } finally {
@@ -114,25 +127,27 @@ export function useMakeupExamsPage() {
     }
   }
   async function selectPlan(id: string) {
+    const current = beginSelection();
     stopArrangementPolling();
-    selected.value = (await http.get(`/makeup-exams/plans/${id}`)).data;
-    selectedSessionIds.value = [];
-    await Promise.all([
-      loadPlanResources(selected.value.academicTermId),
-      restoreArrangementJob(id),
-    ]);
-  }
-  async function loadPlanResources(academicTermId: string) {
-    const [taskRes, slotRes] = await Promise.all([
-      http.get("/teaching-tasks/options", {
-        params: { academicTermId, status: "Published" },
-      }),
-      http.get("/makeup-exams/time-slots-for-term", {
-        params: { academicTermId },
-      }),
-    ]);
-    tasks.value = taskRes.data;
-    timeSlots.value = slotRes.data;
+    arrangementJob.value = null;
+    selected.value = null;
+    clearSessionSelection();
+    tasks.value = [];
+    timeSlots.value = [];
+    try {
+      const { data } = await http.get('/makeup-exams/plans/' + id);
+      if (!current()) return;
+      selected.value = data;
+      const [resources] = await Promise.all([
+        loadPlanResources(selected.value.academicTermId),
+        restoreArrangementJob(id),
+      ]);
+      if (!current()) return;
+      tasks.value = resources.tasks;
+      timeSlots.value = resources.timeSlots;
+    } catch (error) {
+      if (current()) ElMessage.error(apiErrorMessage(error));
+    }
   }
   async function removeSession(row: any) {
     try {
@@ -154,14 +169,6 @@ export function useMakeupExamsPage() {
     selectedSessionIds.value = filteredSessions.value.map(
       (session: any) => session.id,
     );
-  }
-  function clearSessionSelection() {
-    selectedSessionIds.value = [];
-  }
-  function toggleSessionSelection(id: string, checked: boolean) {
-    selectedSessionIds.value = checked
-      ? Array.from(new Set([...selectedSessionIds.value, id]))
-      : selectedSessionIds.value.filter((value) => value !== id);
   }
   async function autoArrange(mode: "rooms" | "invigilators" | "all") {
     try {

@@ -1,4 +1,4 @@
-using Jiaowu.Api.Controllers;
+using Jiaowu.Api.Infrastructure.Grades;
 using Jiaowu.Api.Domain.System;
 using Jiaowu.Api.Infrastructure.Branding;
 using Jiaowu.Api.Infrastructure.OfficialDocuments;

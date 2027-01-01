@@ -1,3 +1,4 @@
+using Jiaowu.Api.Infrastructure.Grades;
 using Jiaowu.Api.Controllers;
 using Jiaowu.Api.Contracts;
 using Jiaowu.Api.Domain.Academic;

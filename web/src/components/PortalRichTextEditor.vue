@@ -4,7 +4,6 @@ import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import {
   Alignment,
-  AutoLink,
   Font,
   HorizontalLine,
   Indent,
@@ -16,31 +15,10 @@ import {
   Subscript,
   Superscript,
   Underline,
-  BlockQuote,
-  Bold,
   ClassicEditor,
-  Essentials,
-  Heading,
-  Image,
-  ImageCaption,
-  ImageInsert,
-  ImageInsertViaUrl,
-  ImageResize,
-  ImageStyle,
-  ImageToolbar,
-  Italic,
-  Link,
-  LinkImage,
-  List,
-  Paragraph,
-  Table,
-  TableCaption,
-  TableCellProperties,
-  TableColumnResize,
-  TableProperties,
-  TableToolbar,
   type EditorConfig,
 } from 'ckeditor5'
+import { textPlugins, mediaPlugins } from './richTextPlugins'
 import 'ckeditor5/ckeditor5.css'
 import zhTranslations from 'ckeditor5/translations/zh-cn.js'
 
@@ -52,12 +30,10 @@ const editorConfig = computed<EditorConfig>(() => ({
   language: locale.value === 'zh-CN' ? 'zh-cn' : 'en',
   translations: [zhTranslations],
   plugins: [
-    Essentials, Paragraph, Heading, Bold, Italic, Link, AutoLink, List, BlockQuote,
+    ...textPlugins,
     Alignment, Font, HorizontalLine, Indent, IndentBlock, RemoveFormat,
     SpecialCharacters, SpecialCharactersEssentials, Strikethrough, Subscript, Superscript, Underline,
-    Image, ImageCaption, ImageInsert, ImageInsertViaUrl, ImageResize, ImageStyle,
-    ImageToolbar, LinkImage, Table, TableCaption, TableCellProperties,
-    TableColumnResize, TableProperties, TableToolbar,
+    ...mediaPlugins,
   ],
   toolbar: {
     items: [

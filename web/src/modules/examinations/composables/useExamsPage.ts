@@ -1,3 +1,4 @@
+import { useExamPlanSelection } from "./useExamPlanSelection"
 import ExamRosterDrawer from "../components/ExamRosterDrawer.vue"
 import ExamSignInExport from "../components/ExamSignInExport.vue"
 import { useExamDisplay } from "../../../utils/examDisplay"
@@ -56,7 +57,8 @@ export function useExamsPage() {
   const sessionEditor = ref<InstanceType<typeof ExamSessionDialog>>();
   const teachers = ref<Invigilator[]>([]);
   const roster = ref<InstanceType<typeof ExamRosterDrawer>>();
-  const selectedSessionIds = ref<string[]>([]);
+  const { beginList, beginSelection, loadPlanResources, selectedSessionIds, clearSessionSelection, toggleSessionSelection } =
+    useExamPlanSelection("/exams");
   const sessionFilter = reactive({ keyword: "", allocation: "" });
   const statusLabels = computed<Record<string, string>>(() => ({
     Draft: t("examsScript.draft"),
@@ -87,13 +89,18 @@ export function useExamsPage() {
         personal.value = (await http.get("/exams/my-schedule")).data;
         return;
       }
-      plans.value = (await http.get("/exams/plans")).data;
+      const current = beginList();
+      const response = await http.get("/exams/plans");
+      if (!current()) return;
+      plans.value = response.data;
       const plan =
         plans.value.find((x) => x.id === selected.value?.id) ??
         plans.value.find((x) => x.termIsCurrent) ??
         plans.value[0];
       if (plan) await selectPlan(plan.id);
       else {
+        beginSelection();
+        stopArrangementPolling();
         selected.value = null;
         selectedSessionIds.value = [];
         sessionPage.value = 1;
@@ -109,16 +116,33 @@ export function useExamsPage() {
     }
   }
   async function selectPlan(id: string) {
+    const current = beginSelection();
     stopArrangementPolling();
-    sessionPage.value = 1;
-    selectedSessionIds.value = [];
-    await loadSelectedPlan(id);
-    await Promise.all([
-      loadPlanResources(selected.value.academicTermId),
-      restoreArrangementJob(id),
-    ]);
+    arrangementJob.value = null;
+    selected.value = null;
+    clearSessionSelection();
+    tasks.value = [];
+    timeSlots.value = [];
+    try {
+      sessionPage.value = 1;
+      await loadSelectedPlan(id, current);
+      if (!current()) return;
+      const [resources] = await Promise.all([
+        loadPlanResources(selected.value.academicTermId),
+        restoreArrangementJob(id),
+      ]);
+      if (!current()) return;
+      tasks.value = resources.tasks;
+      timeSlots.value = resources.timeSlots;
+    } catch (error) {
+      if (current()) ElMessage.error(apiErrorMessage(error));
+    }
   }
-  async function loadSelectedPlan(id: string) {
+  let detailVersion = 0;
+  let activePlan = () => false;
+  async function loadSelectedPlan(id: string, current = activePlan) {
+    activePlan = current;
+    const detail = ++detailVersion;
     sessionLoading.value = true;
     try {
       const { data } = await http.get(`/exams/plans/${id}`, {
@@ -129,6 +153,7 @@ export function useExamsPage() {
           allocation: sessionFilter.allocation || undefined,
         },
       });
+      if (!current() || detail !== detailVersion) return;
       selected.value = data;
       sessionPage.value = data.sessionPage;
       sessionPageSize.value = data.sessionPageSize;
@@ -137,7 +162,7 @@ export function useExamsPage() {
       const planSummary = plans.value.find((plan: any) => plan.id === data.id);
       if (planSummary) planSummary.sessionCount = data.totalSessionCount;
     } finally {
-      sessionLoading.value = false;
+      if (detail === detailVersion) sessionLoading.value = false;
     }
   }
   async function reloadSelectedPlan() {
@@ -169,16 +194,6 @@ export function useExamsPage() {
     } catch (error) {
       ElMessage.error(apiErrorMessage(error));
     }
-  }
-  async function loadPlanResources(academicTermId: string) {
-    const [taskRes, slotRes] = await Promise.all([
-      http.get("/teaching-tasks/options", {
-        params: { academicTermId, status: "Published" },
-      }),
-      http.get("/exams/time-slots-for-term", { params: { academicTermId } }),
-    ]);
-    tasks.value = taskRes.data;
-    timeSlots.value = slotRes.data;
   }
   async function removeSession(row: any) {
     try {
@@ -241,14 +256,6 @@ export function useExamsPage() {
       ElMessage.warning(t("examsScript.selectAtMost100ExamSessions"));
     }
     selectedSessionIds.value = selectedIds.slice(0, 100);
-  }
-  function clearSessionSelection() {
-    selectedSessionIds.value = [];
-  }
-  function toggleSessionSelection(id: string, checked: boolean) {
-    selectedSessionIds.value = checked
-      ? Array.from(new Set([...selectedSessionIds.value, id]))
-      : selectedSessionIds.value.filter((value) => value !== id);
   }
   async function autoArrange(mode: "rooms" | "invigilators" | "all") {
     try {

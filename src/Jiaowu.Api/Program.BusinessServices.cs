@@ -15,7 +15,6 @@ using Jiaowu.Api.Infrastructure.Plugins;
 using Jiaowu.Api.Infrastructure.Scheduling;
 using Jiaowu.Api.Modules.Scheduling.Application.Commands;
 using Jiaowu.Api.Infrastructure.Timetables;
-using Jiaowu.Api.Controllers;
 using Jiaowu.Plugin.Abstractions;
 
 public partial class Program

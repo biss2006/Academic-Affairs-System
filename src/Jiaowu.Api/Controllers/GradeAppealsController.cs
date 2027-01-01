@@ -184,12 +184,6 @@ public sealed class GradeAppealsController(
     });
 }
 
-public sealed class GradeAppealOptions
-{
-    public const string SectionName = "GradeAppeals";
-    public int WindowDays { get; set; } = 14;
-}
-
 public sealed record CreateGradeAppealRequest(
     Guid GradeRecordId,
     [Required, MinLength(10), MaxLength(1000)] string Reason);

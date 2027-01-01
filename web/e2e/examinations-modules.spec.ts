@@ -83,7 +83,7 @@ test('makeup score entry keeps zero and skips blank grades', async ({ page }) =>
   await expect.poll(() => writes).toEqual([[{ studentId: 'a', score: 0 }]])
 })
 
-async function mockExamPlan(page: Page, path: string) {
+async function mockExamPlan(page: Page, path: string, includeAlternatives = false) {
   await moduleSession(page, 'SuperAdmin', 'mingxu.examinations')
   await page.route('**/api/licenses/status', route => route.fulfill({ json: { isLicensed: true } }))
   const root = '**/api/' + path + '/plans'
@@ -94,7 +94,15 @@ async function mockExamPlan(page: Page, path: string) {
     scheduledTeachingTaskIds: ['task'], totalSessionCount: 1, filteredSessionCount: 1, sessionPage: 1, sessionPageSize: 20 }
   await page.route('**/api/personnel/teachers*', route => route.fulfill({ json: { items: [] } }))
   await page.route('**/api/teaching-tasks/options*', route => route.fulfill({ json: [{ id: 'task', courseName: '考试课程' }] }))
-  await page.route(root, route => route.fulfill({ json: [plan] }))
+  const plans = includeAlternatives
+    ? [plan, { ...plan, id: 'slow', name: '较早计划' }, { ...plan, id: 'latest', name: '最新计划' }]
+    : [plan]
+  await page.route(root, route => route.fulfill({ json: plans }))
+  if (includeAlternatives) {
+    for (const item of plans.slice(1)) {
+      await page.route(root + '/' + item.id + '*', route => route.fulfill({ json: item }))
+    }
+  }
   await page.route(root + '/plan*', route => route.fulfill({ json: plan }))
 }
 
@@ -132,3 +140,29 @@ test('makeup enrollment sends only the selected eligible student', async ({ page
   await dialog.locator('.el-dialog__footer .el-button--primary').click()
   await expect.poll(() => writes).toEqual([{ studentIds: ['Blair'] }])
 })
+
+for (const path of ['exams', 'makeup-exams']) {
+  test(path + ' keeps the newest plan when the previous response arrives late', async ({ page }) => {
+    await mockExamPlan(page, path, true)
+    const slow = '**/api/' + path + '/plans/slow*'
+    let release = () => {}
+    const gate = new Promise<void>(resolve => { release = resolve })
+    await page.route(slow, async route => {
+      await gate
+      await route.fallback()
+    })
+    await page.goto('/' + path)
+    const heading = page.locator('h3').filter({ hasText: /^(期末|最新计划|较早计划)$/ })
+    await expect(heading).toHaveText('期末')
+    const pending = page.waitForRequest(slow)
+    await page.getByText('较早计划', { exact: true }).click()
+    await pending
+    await page.getByText('最新计划', { exact: true }).click()
+    await expect(heading).toHaveText('最新计划')
+    const late = page.waitForResponse(slow)
+    release()
+    await (await late).finished()
+    await page.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))))
+    await expect(heading).toHaveText('最新计划')
+  })
+}
