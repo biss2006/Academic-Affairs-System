@@ -35,4 +35,28 @@
   <data name="Operations.Publish.Makeup" xml:space="preserve"><value>补考发布</value></data>
   <data name="Operations.Publish.MakeupPlan" xml:space="preserve"><value>补考计划</value></data>
   <data name="Operations.Publish.NoDetails" xml:space="preserve"><value>任务失败但未记录错误详情。</value></data>
+  <data name="Operations.Alerts.Health" xml:space="preserve"><value>{0}状态异常</value></data>
+  <data name="Operations.Alerts.ServerErrors" xml:space="preserve"><value>过去 24 小时发生 {0} 次服务端错误</value></data>
+  <data name="Operations.Alerts.CheckLogs" xml:space="preserve"><value>请检查服务日志定位异常。</value></data>
+  <data name="Operations.Alerts.LatestError" xml:space="preserve"><value>最近一次为 {0} {1}。</value></data>
+  <data name="Operations.Alerts.FailedJobs" xml:space="preserve"><value>最近 7 天有 {0} 个后台任务失败</value></data>
+  <data name="Operations.Alerts.FailedJobsDetail" xml:space="preserve"><value>任务已停止或达到重试上限，请在失败任务中查看错误详情。</value></data>
+  <data name="Operations.Alerts.Retrying" xml:space="preserve"><value>{0} 个后台任务正在错误重试</value></data>
+  <data name="Operations.Alerts.RetryingDetail" xml:space="preserve"><value>任务队列仍会自动重试；若持续出现，请检查依赖服务与任务参数。</value></data>
+  <data name="Operations.Alerts.NoBackup" xml:space="preserve"><value>尚无可验证的数据库备份</value></data>
+  <data name="Operations.Alerts.NoBackupDetail" xml:space="preserve"><value>立即创建首个备份，并在创建后执行一次隔离恢复演练。</value></data>
+  <data name="Operations.Alerts.StaleBackup" xml:space="preserve"><value>最近备份已超过 {0} 小时</value></data>
+  <data name="Operations.Alerts.BackupTime" xml:space="preserve"><value>最近备份创建于 {0:u}。</value></data>
+  <data name="Operations.Alerts.DrillFailed" xml:space="preserve"><value>最近一次恢复演练失败</value></data>
+  <data name="Operations.Alerts.DrillFailedDetail" xml:space="preserve"><value>请重新运行演练并检查数据库工具日志。</value></data>
+  <data name="Operations.Alerts.DrillPending" xml:space="preserve"><value>最近备份尚未完成恢复演练</value></data>
+  <data name="Operations.Alerts.DrillPendingDetail" xml:space="preserve"><value>恢复演练只写入隔离数据库，不会覆盖当前业务数据。</value></data>
+  <data name="Operations.Jobs.GradeRefresh" xml:space="preserve"><value>课程成绩统计刷新</value></data>
+  <data name="Operations.Jobs.Grades" xml:space="preserve"><value>课程成绩统计</value></data>
+  <data name="Operations.Jobs.Allocation" xml:space="preserve"><value>宿舍自动分配</value></data>
+  <data name="Operations.Jobs.Hygiene" xml:space="preserve"><value>宿舍卫生结果计算</value></data>
+  <data name="Operations.Jobs.HygieneContext" xml:space="preserve"><value>宿舍卫生计算</value></data>
+  <data name="Operations.Jobs.Assessment" xml:space="preserve"><value>综合测评计算</value></data>
+  <data name="Operations.Backup.Failed" xml:space="preserve"><value>数据库备份失败</value></data>
+  <data name="Operations.Backup.CheckLogs" xml:space="preserve"><value>请查看服务日志了解失败原因。</value></data>
 </root>

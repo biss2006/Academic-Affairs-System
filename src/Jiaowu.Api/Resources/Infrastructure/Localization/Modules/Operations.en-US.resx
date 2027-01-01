@@ -35,4 +35,28 @@
   <data name="Operations.Publish.Makeup" xml:space="preserve"><value>Makeup exam publication</value></data>
   <data name="Operations.Publish.MakeupPlan" xml:space="preserve"><value>Makeup exam plan</value></data>
   <data name="Operations.Publish.NoDetails" xml:space="preserve"><value>The task failed without recording error details.</value></data>
+  <data name="Operations.Alerts.Health" xml:space="preserve"><value>Abnormal status for {0}</value></data>
+  <data name="Operations.Alerts.ServerErrors" xml:space="preserve"><value>{0} server errors in the last 24 hours</value></data>
+  <data name="Operations.Alerts.CheckLogs" xml:space="preserve"><value>Check the service logs for details.</value></data>
+  <data name="Operations.Alerts.LatestError" xml:space="preserve"><value>Most recent error: {0} {1}.</value></data>
+  <data name="Operations.Alerts.FailedJobs" xml:space="preserve"><value>{0} background jobs failed in the last 7 days</value></data>
+  <data name="Operations.Alerts.FailedJobsDetail" xml:space="preserve"><value>Jobs have stopped or reached the retry limit. See failed jobs for details.</value></data>
+  <data name="Operations.Alerts.Retrying" xml:space="preserve"><value>{0} background jobs are retrying after errors</value></data>
+  <data name="Operations.Alerts.RetryingDetail" xml:space="preserve"><value>The queue retries automatically. Check dependencies and job parameters if errors persist.</value></data>
+  <data name="Operations.Alerts.NoBackup" xml:space="preserve"><value>No verifiable database backup is available</value></data>
+  <data name="Operations.Alerts.NoBackupDetail" xml:space="preserve"><value>Create a backup and run an isolated restore drill.</value></data>
+  <data name="Operations.Alerts.StaleBackup" xml:space="preserve"><value>The latest backup is more than {0} hours old</value></data>
+  <data name="Operations.Alerts.BackupTime" xml:space="preserve"><value>The latest backup was created at {0:u}.</value></data>
+  <data name="Operations.Alerts.DrillFailed" xml:space="preserve"><value>The latest restore drill failed</value></data>
+  <data name="Operations.Alerts.DrillFailedDetail" xml:space="preserve"><value>Run the drill again and check the database tool logs.</value></data>
+  <data name="Operations.Alerts.DrillPending" xml:space="preserve"><value>The latest backup has not completed a restore drill</value></data>
+  <data name="Operations.Alerts.DrillPendingDetail" xml:space="preserve"><value>Restore drills write only to an isolated database and leave current data intact.</value></data>
+  <data name="Operations.Jobs.GradeRefresh" xml:space="preserve"><value>Refresh course grade statistics</value></data>
+  <data name="Operations.Jobs.Grades" xml:space="preserve"><value>Course grade statistics</value></data>
+  <data name="Operations.Jobs.Allocation" xml:space="preserve"><value>Automatic dormitory allocation</value></data>
+  <data name="Operations.Jobs.Hygiene" xml:space="preserve"><value>Dormitory hygiene results calculation</value></data>
+  <data name="Operations.Jobs.HygieneContext" xml:space="preserve"><value>Dormitory hygiene calculation</value></data>
+  <data name="Operations.Jobs.Assessment" xml:space="preserve"><value>Comprehensive assessment calculation</value></data>
+  <data name="Operations.Backup.Failed" xml:space="preserve"><value>Database backup failed</value></data>
+  <data name="Operations.Backup.CheckLogs" xml:space="preserve"><value>Check service logs for the cause of the failure.</value></data>
 </root>

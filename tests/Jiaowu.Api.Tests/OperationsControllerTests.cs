@@ -1,3 +1,6 @@
+using Jiaowu.Api.Modules.Operations.Contracts;
+using Jiaowu.Api.Modules.Operations.Application.Queries;
+using System.Globalization;
 using System.Reflection;
 using Jiaowu.Api.Contracts;
 using Jiaowu.Api.Controllers;
@@ -223,6 +226,74 @@ public sealed class OperationsControllerTests
         }
         finally
         {
+            DeleteTemporaryRoot(root);
+        }
+    }
+
+    [Fact]
+    public void MySql_translates_combined_failure_page_without_connecting()
+    {
+        using var db = new AppDbContext(new DbContextOptionsBuilder<AppDbContext>()
+            .UseMySQL("Server=localhost;Database=design;").Options);
+        var queries = new FailedJobQueries(db);
+        var now = DateTime.UtcNow;
+        var sql = queries.Page(null, now.AddDays(-7), now, 2, 20).ToQueryString();
+        Assert.Equal(Enum.GetValues<BackgroundJobKind>().Length - 1, sql.Split("UNION ALL").Length - 1);
+        Assert.Contains("ORDER BY", sql);
+        Assert.Contains("LIMIT", sql);
+        Assert.Contains("OFFSET", sql);
+        var single = queries.Page(BackgroundJobKind.ExamArrangement, now.AddDays(-7), null, 1, 10).ToQueryString();
+        Assert.DoesNotContain("UNION ALL", single);
+        Assert.Null(FailedJobQueries.ParseKind("1"));
+        Assert.Null(FailedJobQueries.ParseKind("AutomaticSchedule, SchedulePublish"));
+    }
+
+    [Fact]
+    public async Task Failure_pages_and_summary_share_filters_and_order_by_completion_or_creation()
+    {
+        var root = CreateTemporaryRoot();
+        var previous = CultureInfo.CurrentUICulture;
+        try
+        {
+            await using var fixture = await OperationsFixture.CreateAsync(root);
+            var now = DateTime.UtcNow.AddHours(-1);
+            var plan = new SchedulePlan
+            {
+                Name = "Test", Version = "V1",
+                AcademicTerm = new AcademicTerm { Code = "TEST", Name = "Test", AcademicYear = "2026" }
+            };
+            AutomaticScheduleJob Job(int hours) => new()
+            {
+                SchedulePlan = plan, CreatedAt = now.AddHours(hours),
+                Status = AutomaticScheduleJobStatus.Failed
+            };
+            var older = Job(-5);
+            var latest = Job(-6);
+            latest.CompletedAt = now;
+            var middle = new GraduationAuditBatch
+            {
+                Name = "Test", CreatedAt = now, GraduationYear = 2026, EnrollmentYear = 2022,
+                CalculationStatus = AuditCalculationStatus.Failed
+            };
+            fixture.Db.AddRange(older, latest, middle, Job(-900));
+            await fixture.Db.SaveChangesAsync();
+            CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo("en-US");
+            foreach (var (page, id) in new[] { (1, latest.Id), (2, middle.Id), (3, older.Id) })
+            {
+                var action = await fixture.Controller.GetFailedJobs(page: page, pageSize: 1);
+                var result = Assert.IsType<PagedResult<FailedBackgroundJobItem>>(Assert.IsType<OkObjectResult>(action.Result).Value);
+                Assert.Equal(3, result.Total);
+                Assert.Equal(id, Assert.Single(result.Items).Id);
+            }
+
+            var summaryAction = await fixture.Controller.GetSummary(default);
+            var summary = Assert.IsType<OperationsSummary>(Assert.IsType<OkObjectResult>(summaryAction.Result).Value);
+            Assert.Equal(3, summary.Counters.FailedJobs7Days);
+            Assert.Contains(summary.Alerts, x => x.Title == "3 background jobs failed in the last 7 days");
+        }
+        finally
+        {
+            CultureInfo.CurrentUICulture = previous;
             DeleteTemporaryRoot(root);
         }
     }
