@@ -1,4 +1,5 @@
-using System.ComponentModel.DataAnnotations;
+using Jiaowu.Api.Modules.Teaching.Contracts;
+using Jiaowu.Api.Modules.Teaching.Application.Commands;
 using Jiaowu.Api.Domain.Academic;
 using Jiaowu.Api.Domain.Identity;
 using Jiaowu.Api.Infrastructure.Persistence;
@@ -50,65 +51,45 @@ public sealed class CourseGroupsController(AppDbContext db) : ControllerBase
         return Ok(groups);
     }
 
+    private CourseGroupCommands Commands => new(db);
+
+    private ActionResult Respond(GroupChange result) => result switch
+    {
+        GroupChange.Created(var id) => Created(string.Empty, new { id }),
+        GroupChange.Saved => NoContent(),
+        GroupChange.Missing => NotFound(),
+        GroupChange.Invalid error => ValidationProblem(error.Detail),
+        GroupChange.Duplicate => ConflictProblem(SharedResourceText.Get("CourseGroups.Messages.DuplicateGroupCodeOrCourse")),
+        _ => throw new InvalidOperationException()
+    };
+
     [HttpPost]
     [Authorize(Roles = ManageRoles)]
     public async Task<ActionResult> Create(
         CourseGroupRequest request,
-        CancellationToken cancellationToken)
-    {
-        var group = new CourseGroup
-        {
-            Code = request.Code.Trim(),
-            Name = request.Name.Trim(),
-            Description = Normalize(request.Description)
-        };
-        db.CourseGroups.Add(group);
-        return await SaveCreatedAsync(group.Id, cancellationToken);
-    }
+        CancellationToken cancellationToken) =>
+        Respond(await Commands.CreateAsync(request, cancellationToken));
 
     [HttpPut("{id:guid}")]
     [Authorize(Roles = ManageRoles)]
     public async Task<ActionResult> Update(
         Guid id,
         CourseGroupRequest request,
-        CancellationToken cancellationToken)
-    {
-        var group = await db.CourseGroups.FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
-        if (group is null) return NotFound();
-        group.Code = request.Code.Trim();
-        group.Name = request.Name.Trim();
-        group.Description = Normalize(request.Description);
-        return await SaveNoContentAsync(cancellationToken);
-    }
+        CancellationToken cancellationToken) =>
+        Respond(await Commands.UpdateAsync(id, request, cancellationToken));
 
     [HttpDelete("{id:guid}")]
     [Authorize(Roles = ManageRoles)]
-    public async Task<ActionResult> Delete(Guid id, CancellationToken cancellationToken)
-    {
-        var group = await db.CourseGroups.FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
-        if (group is null) return NotFound();
-        db.CourseGroups.Remove(group);
-        return await SaveNoContentAsync(cancellationToken);
-    }
+    public async Task<ActionResult> Delete(Guid id, CancellationToken cancellationToken) =>
+        Respond(await Commands.DeleteAsync(id, cancellationToken));
 
     [HttpPost("{id:guid}/courses")]
     [Authorize(Roles = ManageRoles)]
     public async Task<ActionResult> AddCourse(
         Guid id,
         CourseGroupCourseRequest request,
-        CancellationToken cancellationToken)
-    {
-        if (!await db.CourseGroups.AnyAsync(x => x.Id == id, cancellationToken)) return NotFound();
-        if (!await db.Courses.AnyAsync(x => x.Id == request.CourseId && x.IsEnabled, cancellationToken))
-            return ValidationProblem(SharedResourceText.Get("CourseGroups.Messages.CourseUnavailable"));
-        db.CourseGroupCourses.Add(new CourseGroupCourse
-        {
-            CourseGroupId = id,
-            CourseId = request.CourseId,
-            RecommendedSemester = request.RecommendedSemester
-        });
-        return await SaveCreatedAsync(id, cancellationToken);
-    }
+        CancellationToken cancellationToken) =>
+        Respond(await Commands.AddCourseAsync(id, request, cancellationToken));
 
     [HttpPut("{id:guid}/courses/{courseId:guid}")]
     [Authorize(Roles = ManageRoles)]
@@ -116,74 +97,19 @@ public sealed class CourseGroupsController(AppDbContext db) : ControllerBase
         Guid id,
         Guid courseId,
         CourseGroupCourseSemesterRequest request,
-        CancellationToken cancellationToken)
-    {
-        var item = await db.CourseGroupCourses.FirstOrDefaultAsync(
-            x => x.CourseGroupId == id && x.CourseId == courseId,
-            cancellationToken);
-        if (item is null) return NotFound();
-        item.RecommendedSemester = request.RecommendedSemester;
-        return await SaveNoContentAsync(cancellationToken);
-    }
+        CancellationToken cancellationToken) =>
+        Respond(await Commands.UpdateCourseAsync(id, courseId, request, cancellationToken));
 
     [HttpDelete("{id:guid}/courses/{courseId:guid}")]
     [Authorize(Roles = ManageRoles)]
     public async Task<ActionResult> RemoveCourse(
         Guid id,
         Guid courseId,
-        CancellationToken cancellationToken)
-    {
-        var item = await db.CourseGroupCourses.FirstOrDefaultAsync(
-            x => x.CourseGroupId == id && x.CourseId == courseId,
-            cancellationToken);
-        if (item is null) return NotFound();
-        db.CourseGroupCourses.Remove(item);
-        return await SaveNoContentAsync(cancellationToken);
-    }
-
-    private async Task<ActionResult> SaveCreatedAsync(Guid id, CancellationToken cancellationToken)
-    {
-        try
-        {
-            await db.SaveChangesAsync(cancellationToken);
-            return Created(string.Empty, new { id });
-        }
-        catch (DbUpdateException)
-        {
-            return ConflictProblem(SharedResourceText.Get("CourseGroups.Messages.DuplicateGroupCodeOrCourse"));
-        }
-    }
-
-    private async Task<ActionResult> SaveNoContentAsync(CancellationToken cancellationToken)
-    {
-        try
-        {
-            await db.SaveChangesAsync(cancellationToken);
-            return NoContent();
-        }
-        catch (DbUpdateException)
-        {
-            return ConflictProblem(SharedResourceText.Get("CourseGroups.Messages.DuplicateGroupCodeOrCourse"));
-        }
-    }
+        CancellationToken cancellationToken) =>
+        Respond(await Commands.RemoveCourseAsync(id, courseId, cancellationToken));
 
     private ActionResult ConflictProblem(string detail) => Conflict(new ProblemDetails
     {
         Title = SharedResourceText.Get(null, "Errors.OperationFailed.Title"), Detail = detail, Status = StatusCodes.Status409Conflict
     });
-
-    private static string? Normalize(string? value) =>
-        string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 }
-
-public sealed record CourseGroupRequest(
-    [Required, MaxLength(30)] string Code,
-    [Required, MaxLength(100)] string Name,
-    [MaxLength(500)] string? Description);
-
-public sealed record CourseGroupCourseRequest(
-    Guid CourseId,
-    [Range(1, 20)] int RecommendedSemester = 1);
-
-public sealed record CourseGroupCourseSemesterRequest(
-    [Range(1, 20)] int RecommendedSemester);

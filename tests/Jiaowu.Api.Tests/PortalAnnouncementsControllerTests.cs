@@ -1,3 +1,4 @@
+using Jiaowu.Api.Modules.Notifications.Contracts;
 using System.Text.Json;
 using Jiaowu.Api.Controllers;
 using Jiaowu.Api.Domain.Academic;
