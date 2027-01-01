@@ -118,3 +118,10 @@ test('type-only imports do not close a runtime cycle', () => {
   }
   assert.deepEqual(checkProject(Object.keys(sources), file => sources[file]), [])
 })
+
+test('only declared route files may lazy-load module views', () => {
+  const view = "import('../modules/grades/views/GradesView.vue')"
+  assert.deepEqual(checkSource('router/assessmentRoutes.ts', view), [])
+  assert.equal(checkSource('router/otherRoutes.ts', view).length, 1)
+  assert.equal(checkSource('router/assessmentRoutes.ts', "import '../modules/grades/views/GradesView.vue'").length, 1)
+})

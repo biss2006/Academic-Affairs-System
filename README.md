@@ -151,7 +151,7 @@
 - `physical-fitness` 管理体测批次、项目成绩和学生体测结果。批次创建和记录编辑分别维护。编辑记录时切换学号会取消旧查询，保存后刷新当前批次和列表。整批统计与发布确认共用特殊状态计数，切换批次时清空旧统计并忽略迟到的响应。
 - `official-documents` 管理证明开具和公开验真。
 
-Web 与 Capacitor 构建都会运行 `pnpm --dir web modules:check`。业务模块可以使用自身和公共代码，不能直接导入其他模块。模块和公共代码都不能直接导入页面。仅 `web/src/router/index.ts` 可动态加载模块的 `views/*.vue` 页面，不能附带资源查询参数。模块内的 `api` 和 `types` 不依赖本模块或公共目录的界面组件和运行时组合函数，`types` 对项目源码只做纯类型引用，可引用本模块组合函数的返回类型。动态导入和 `require` 使用字面量路径，`import.meta.glob` 对匹配到的脚本和组件逐个检查，不能批量导入页面。构建前先运行依赖规则测试。共享能力放在现有公共目录，避免反向引用业务模块。
+Web 与 Capacitor 构建都会运行 `pnpm --dir web modules:check`。业务模块可以使用自身和公共代码，不能直接导入其他模块。模块和公共代码都不能直接导入页面。仅 `web/src/router/index.ts` 和 `check-modules.mjs` 的 `routeEntries` 中列出的业务路由文件可动态加载模块的 `views/*.vue` 页面，不能附带资源查询参数。模块内的 `api` 和 `types` 不依赖本模块或公共目录的界面组件和运行时组合函数，`types` 对项目源码只做纯类型引用，可引用本模块组合函数的返回类型。动态导入和 `require` 使用字面量路径，`import.meta.glob` 对匹配到的脚本和组件逐个检查，不能批量导入页面。构建前先运行依赖规则测试。共享能力放在现有公共目录，避免反向引用业务模块。
 
 检查范围包括 `web/src` 中 JS、TS 和 Vue 脚本的静态路径引用、字面量动态导入及 Vue 单文件组件的外部 `src`。运行时拼接路径、自动导入和 CSS 内的引用不在检查范围内。规则回归可在仓库根目录运行 `node --test web/scripts/check-modules.test.mjs`。
 

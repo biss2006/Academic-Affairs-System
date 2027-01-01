@@ -3,6 +3,11 @@ import { posix } from 'node:path'
 import { parse } from '@vue/compiler-sfc'
 import ts from 'typescript'
 
+const routeEntries = new Set([
+  'router/index.ts', 'router/workspaceRoutes.ts', 'router/teachingRoutes.ts', 'router/campusRoutes.ts',
+  'router/assessmentRoutes.ts', 'router/studentAffairsRoutes.ts', 'router/administrationRoutes.ts',
+])
+
 function checkReference(file, specifier, lazy, typeOnly, onDependency) {
   const path = specifier.replaceAll('\\', '/').split(/[?#]/, 1)[0]
   let target
@@ -30,7 +35,7 @@ function checkReference(file, specifier, lazy, typeOnly, onDependency) {
     if (layer === 'views' && target.toLowerCase().endsWith('.vue')) return 'module views are router entry points'
     return
   }
-  if (file === 'router/index.ts' && layer === 'views' && lazy && target.endsWith('.vue') && path === specifier) return
+  if (routeEntries.has(file) && layer === 'views' && lazy && target.endsWith('.vue') && path === specifier) return
   return source[0] === 'modules' ? 'direct dependency on another module' : 'only the router may lazy-load module views'
 }
 
