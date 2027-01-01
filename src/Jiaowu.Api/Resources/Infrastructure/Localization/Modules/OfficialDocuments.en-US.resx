@@ -47,4 +47,11 @@
   <data name="OfficialDocuments.Pdf.Verification.DocumentNumber" xml:space="preserve"><value>Document number: {0}</value></data>
   <data name="OfficialDocuments.Pdf.Verification.Explanation" xml:space="preserve"><value>The QR code links to public verification, which reflects invalidation and reissue in real time.</value></data>
   <data name="OfficialDocuments.Pdf.Verification.Scan" xml:space="preserve"><value>Scan to verify</value></data>
+  <data name="OfficialDocuments.Issuer.Administrator" xml:space="preserve"><value>Academic administrator</value></data>
+  <data name="OfficialDocuments.Issuer.Self" xml:space="preserve"><value>{0} self-service issuance</value></data>
+  <data name="OfficialDocuments.Issuer.Student" xml:space="preserve"><value>Student self-service</value></data>
+  <data name="OfficialDocuments.Messages.AlreadyReissued" xml:space="preserve"><value>This document has already been reissued.</value></data>
+  <data name="OfficialDocuments.File.Name" xml:space="preserve"><value>Official document</value></data>
+  <data name="OfficialDocuments.Messages.MissingStudent" xml:space="preserve"><value>Student record not found.</value></data>
+  <data name="OfficialDocuments.Messages.NoPublishedGrades" xml:space="preserve"><value>An official transcript requires published grades.</value></data>
 </root>

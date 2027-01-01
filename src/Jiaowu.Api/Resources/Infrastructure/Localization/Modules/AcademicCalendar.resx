@@ -12,4 +12,6 @@
   <data name="AcademicCalendar.Holiday.SourceUnavailable" xml:space="preserve"><value>无法获取节假日数据，请检查网络后重试。</value></data>
   <data name="AcademicCalendar.Term.Unavailable" xml:space="preserve"><value>学期不存在或已停用。</value></data>
   <data name="AcademicCalendar.Year.Range" xml:space="preserve"><value>年份必须在 2000 至 2100 之间。</value></data>
+  <data name="AcademicCalendar.Holiday.RestDay" xml:space="preserve"><value>法定节假日或调休休息日</value></data>
+  <data name="AcademicCalendar.Holiday.WorkDay" xml:space="preserve"><value>调休上班日</value></data>
 </root>

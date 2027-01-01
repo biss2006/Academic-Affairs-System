@@ -1,3 +1,4 @@
+using Jiaowu.Api.Modules.Facilities.Contracts;
 using System.Security.Claims;
 using Jiaowu.Api.Controllers;
 using Jiaowu.Api.Domain.Academic;

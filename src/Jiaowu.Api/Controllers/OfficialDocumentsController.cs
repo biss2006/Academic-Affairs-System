@@ -1,3 +1,5 @@
+using Jiaowu.Api.Modules.OfficialDocuments.Application;
+using Jiaowu.Api.Modules.OfficialDocuments.Application.Commands;
 using Jiaowu.Api.Infrastructure.Localization;
 using System.ComponentModel.DataAnnotations;
 using Jiaowu.Api.Contracts;
@@ -23,6 +25,9 @@ public sealed class OfficialDocumentsController(
     OfficialDocumentService service,
     IOptions<OfficialDocumentOptions> options) : ControllerBase
 {
+    private DocumentAccess Access => new(db, currentUserDataScope);
+    private DocumentCommands Commands => new(db, currentUserDataScope, service, options);
+
     private const string Managers =
         SystemRoles.SuperAdmin + "," +
         SystemRoles.AcademicAdmin + "," +
@@ -48,7 +53,7 @@ public sealed class OfficialDocumentsController(
         if (!CursorToken.TryDecode<OfficialDocumentCursor>(cursor, out var after))
             return BadRequest(SharedResourceText.Get("OfficialDocuments.Messages.InvalidCursor"));
 
-        var source = AccessibleDocuments().AsNoTracking();
+        var source = Access.AccessibleDocuments().AsNoTracking();
         if (type.HasValue) source = source.Where(x => x.Type == type);
         if (status.HasValue) source = source.Where(x => x.Status == status);
         if (studentId.HasValue) source = source.Where(x => x.StudentId == studentId);
@@ -60,6 +65,7 @@ public sealed class OfficialDocumentsController(
             source = source.Where(x => x.IssuedAt < after.IssuedAt ||
                 (x.IssuedAt == after.IssuedAt && x.Id.CompareTo(after.Id) < 0));
 
+        var selfService = SharedResourceText.Get("OfficialDocuments.Issuer.Student");
         var rows = await source
             .OrderByDescending(x => x.IssuedAt)
             .ThenByDescending(x => x.Id)
@@ -77,7 +83,7 @@ public sealed class OfficialDocumentsController(
                 x.Purpose,
                 x.IssuedAt,
                 IssuedByName = x.Student.UserId == x.IssuedByUserId
-                    ? "学生自助服务"
+                    ? selfService
                     : x.IssuedByUser!.DisplayName,
                 x.InvalidatedAt,
                 x.InvalidationReason,
@@ -89,7 +95,7 @@ public sealed class OfficialDocumentsController(
         var hasMore = rows.Count > pageSize;
         var items = rows.Take(pageSize).ToArray();
         var last = items.LastOrDefault();
-        var total = cursor is null ? await AccessibleDocuments().CountAsync(x =>
+        var total = cursor is null ? await Access.AccessibleDocuments().CountAsync(x =>
             (!type.HasValue || x.Type == type) && (!status.HasValue || x.Status == status) &&
             (!studentId.HasValue || x.StudentId == studentId) &&
             (!grade.HasValue || x.Student!.AdministrativeClass!.Grade == grade) &&
@@ -105,7 +111,7 @@ public sealed class OfficialDocumentsController(
     [Authorize(Roles = Managers)]
     public async Task<ActionResult> FilterOptions(CancellationToken cancellationToken)
     {
-        var students = AccessibleStudents().AsNoTracking();
+        var students = Access.AccessibleStudents().AsNoTracking();
         var classes = await students.Select(x => new
         {
             x.AdministrativeClassId,
@@ -136,7 +142,7 @@ public sealed class OfficialDocumentsController(
         if (page < 1 || pageSize is < 1 or > 100)
             return ValidationProblem(SharedResourceText.Get("StudentStatusChanges.Page.Range"));
 
-        var source = AccessibleStudents().AsNoTracking();
+        var source = Access.AccessibleStudents().AsNoTracking();
         if (!string.IsNullOrWhiteSpace(keyword))
         {
             var value = keyword.Trim();
@@ -168,22 +174,11 @@ public sealed class OfficialDocumentsController(
         IssueOfficialDocumentRequest request,
         CancellationToken cancellationToken)
     {
-        if (!await AccessibleStudents().AnyAsync(x => x.Id == request.StudentId, cancellationToken))
-            return NotFound();
-
         try
         {
-            var document = await service.CreateAsync(
-                request.StudentId,
-                request.Type,
-                request.Purpose,
-                currentUserDataScope.Current.UserId,
-                currentUserDataScope.Current.DisplayName ?? "教务管理员",
-                VerificationBaseUrl(),
-                null,
-                cancellationToken);
-            db.OfficialDocuments.Add(document);
-            await db.SaveChangesAsync(cancellationToken);
+            var document = await Commands.IssueAsync(request.StudentId, request.Type, request.Purpose,
+                VerificationBaseUrl(), cancellationToken);
+            if (document is null) return NotFound();
             return CreatedAtAction(nameof(Download), new { id = document.Id },
                 new { document.Id, document.DocumentNumber });
         }
@@ -199,51 +194,11 @@ public sealed class OfficialDocumentsController(
         SelfIssueOfficialDocumentRequest request,
         CancellationToken cancellationToken)
     {
-        var userId = currentUserDataScope.Current.UserId;
-        var studentId = await db.Students.AsNoTracking()
-            .Where(x => x.UserId == userId)
-            .Select(x => (Guid?)x.Id)
-            .SingleOrDefaultAsync(cancellationToken);
-        if (!studentId.HasValue)
-            return ConflictProblem(SharedResourceText.Get("OfficialDocuments.Messages.ActiveStudentRequired"));
-
-        var purpose = string.IsNullOrWhiteSpace(request.Purpose)
-            ? null
-            : request.Purpose.Trim();
-        var duplicateThreshold = DateTime.UtcNow.AddMinutes(-5);
-        var recentDocument = await db.OfficialDocuments.AsNoTracking()
-            .Where(x =>
-                x.StudentId == studentId.Value &&
-                x.Type == request.Type &&
-                x.Status == OfficialDocumentStatus.Valid &&
-                x.Purpose == purpose &&
-                x.IssuedAt >= duplicateThreshold)
-            .OrderByDescending(x => x.IssuedAt)
-            .Select(x => new { x.Id, x.DocumentNumber })
-            .FirstOrDefaultAsync(cancellationToken);
-        if (recentDocument is not null)
-            return Ok(new
-            {
-                recentDocument.Id,
-                recentDocument.DocumentNumber,
-                Reused = true
-            });
-
         try
         {
-            var issuingOffice = await db.BusinessSettings.AsNoTracking().Where(x => x.Id == Jiaowu.Api.Infrastructure.Configuration.BusinessSettingsReader.SettingId)
-                .Select(x => x.IssuingOffice).SingleOrDefaultAsync(cancellationToken) ?? options.Value.IssuingOffice;
-            var document = await service.CreateAsync(
-                studentId.Value,
-                request.Type,
-                purpose,
-                userId,
-                $"{issuingOffice}自助签发",
-                VerificationBaseUrl(),
-                null,
-                cancellationToken);
-            db.OfficialDocuments.Add(document);
-            await db.SaveChangesAsync(cancellationToken);
+            var document = await Commands.IssueMineAsync(request.Type, request.Purpose,
+                VerificationBaseUrl(), cancellationToken);
+            if (document.Reused) return Ok(new { document.Id, document.DocumentNumber, document.Reused });
             return CreatedAtAction(nameof(Download), new { id = document.Id },
                 new { document.Id, document.DocumentNumber, Reused = false });
         }
@@ -258,22 +213,18 @@ public sealed class OfficialDocumentsController(
     [ProducesResponseType<FileContentResult>(StatusCodes.Status200OK, "application/pdf")]
     public async Task<IActionResult> Download(Guid id, CancellationToken cancellationToken)
     {
-        var document = await AccessibleDocuments()
-            .FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
-        if (document is null) return NotFound();
-        if (document.Status != OfficialDocumentStatus.Valid)
-            return ConflictProblem(SharedResourceText.Get("OfficialDocuments.Messages.InvalidatedOrReplaced"));
-
-        db.OfficialDocumentDownloads.Add(new OfficialDocumentDownload
+        try
         {
-            OfficialDocumentId = document.Id,
-            DownloadedByUserId = currentUserDataScope.Current.UserId,
-            IpAddress = HttpContext.Connection.RemoteIpAddress?.ToString(),
-            UserAgent = Request.Headers.UserAgent.ToString()
-        });
-        await db.SaveChangesAsync(cancellationToken);
-        return File(document.PdfContent, "application/pdf",
-            DownloadFileName.Document("公文", ".pdf", document.DocumentNumber));
+            var document = await Commands.DownloadAsync(id, HttpContext.Connection.RemoteIpAddress?.ToString(),
+                Request.Headers.UserAgent.ToString(), cancellationToken);
+            if (document is null) return NotFound();
+            return File(document.PdfContent, "application/pdf",
+                DownloadFileName.Document(SharedResourceText.Get("OfficialDocuments.File.Name"), ".pdf", document.DocumentNumber));
+        }
+        catch (OfficialDocumentValidationException exception)
+        {
+            return ConflictProblem(exception.Message);
+        }
     }
 
     [HttpGet("{id:guid}/downloads")]
@@ -287,7 +238,7 @@ public sealed class OfficialDocumentsController(
         if (page < 1 || pageSize is < 1 or > 100)
             return ValidationProblem(SharedResourceText.Get("StudentStatusChanges.Page.Range"));
 
-        if (!await AccessibleDocuments().AnyAsync(x => x.Id == id, cancellationToken))
+        if (!await Access.AccessibleDocuments().AnyAsync(x => x.Id == id, cancellationToken))
             return NotFound();
 
         var source = db.OfficialDocumentDownloads.AsNoTracking()
@@ -318,18 +269,16 @@ public sealed class OfficialDocumentsController(
         InvalidateOfficialDocumentRequest request,
         CancellationToken cancellationToken)
     {
-        var document = await AccessibleDocuments()
-            .FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
-        if (document is null) return NotFound();
-        if (document.Status != OfficialDocumentStatus.Valid)
-            return ConflictProblem(SharedResourceText.Get("OfficialDocuments.Messages.DocumentNotValid"));
-
-        document.Status = OfficialDocumentStatus.Invalidated;
-        document.InvalidatedAt = DateTime.UtcNow;
-        document.InvalidatedByUserId = currentUserDataScope.Current.UserId;
-        document.InvalidationReason = request.Reason.Trim();
-        await db.SaveChangesAsync(cancellationToken);
-        return Ok(new { document.Id, document.Status, document.InvalidatedAt });
+        try
+        {
+            var document = await Commands.InvalidateAsync(id, request.Reason, cancellationToken);
+            if (document is null) return NotFound();
+            return Ok(new { document.Id, document.Status, document.InvalidatedAt });
+        }
+        catch (OfficialDocumentValidationException exception)
+        {
+            return ConflictProblem(exception.Message);
+        }
     }
 
     [HttpPost("{id:guid}/reissue")]
@@ -341,35 +290,8 @@ public sealed class OfficialDocumentsController(
     {
         try
         {
-            var newDocument = await db.ExecuteInRetriableTransactionAsync(async transaction =>
-            {
-                var original = await AccessibleDocuments()
-                    .FirstOrDefaultAsync(x => x.Id == id, cancellationToken)
-                    ?? throw new OfficialDocumentNotFoundException();
-                if (await db.OfficialDocuments.AnyAsync(
-                        x => x.ReissuedFromDocumentId == original.Id,
-                        cancellationToken))
-                    throw new OfficialDocumentValidationException("该凭证已经重签过，不能重复重签。");
-
-                var replacement = await service.CreateAsync(
-                    original.StudentId,
-                    original.Type,
-                    request.Purpose ?? original.Purpose,
-                    currentUserDataScope.Current.UserId,
-                    currentUserDataScope.Current.DisplayName ?? "教务管理员",
-                    VerificationBaseUrl(),
-                    original.Id,
-                    cancellationToken);
-                original.Status = OfficialDocumentStatus.Superseded;
-                original.InvalidatedAt = DateTime.UtcNow;
-                original.InvalidatedByUserId = currentUserDataScope.Current.UserId;
-                original.InvalidationReason = request.Reason.Trim();
-                db.OfficialDocuments.Add(replacement);
-                await db.SaveChangesAsync(cancellationToken);
-                await transaction.CommitAsync(cancellationToken);
-                return replacement;
-            }, cancellationToken);
-
+            var newDocument = await Commands.ReissueAsync(id, request.Reason, request.Purpose,
+                VerificationBaseUrl(), cancellationToken);
             return Ok(new { newDocument.Id, newDocument.DocumentNumber });
         }
         catch (OfficialDocumentNotFoundException)
@@ -426,31 +348,6 @@ public sealed class OfficialDocumentsController(
         });
     }
 
-    private IQueryable<OfficialDocument> AccessibleDocuments()
-    {
-        var scope = currentUserDataScope.Current;
-        var source = db.OfficialDocuments.AsQueryable();
-        var isManager = scope.IsInRole(SystemRoles.SuperAdmin) ||
-                        scope.IsInRole(SystemRoles.AcademicAdmin) ||
-                        scope.IsInRole(SystemRoles.CollegeAdmin);
-        if (scope.IsInRole(SystemRoles.Student) && !isManager)
-            return source.Where(x => x.Student!.UserId == scope.UserId);
-        if (scope.RestrictedCollegeId.HasValue)
-            return source.Where(x =>
-                x.Student!.AdministrativeClass!.Major!.CollegeId ==
-                scope.RestrictedCollegeId.Value);
-        return source;
-    }
-
-    private IQueryable<Student> AccessibleStudents()
-    {
-        var source = db.Students.AsQueryable();
-        var collegeId = currentUserDataScope.Current.RestrictedCollegeId;
-        return collegeId.HasValue
-            ? source.Where(x => x.AdministrativeClass!.Major!.CollegeId == collegeId.Value)
-            : source;
-    }
-
     private string VerificationBaseUrl()
     {
         var configured = options.Value.PublicBaseUrl;
@@ -495,5 +392,3 @@ public sealed record InvalidateOfficialDocumentRequest(
 public sealed record ReissueOfficialDocumentRequest(
     [param: Required, StringLength(500, MinimumLength = 2)] string Reason,
     [param: StringLength(200)] string? Purpose);
-
-file sealed class OfficialDocumentNotFoundException : Exception;

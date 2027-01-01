@@ -47,4 +47,11 @@
   <data name="OfficialDocuments.Pdf.Verification.DocumentNumber" xml:space="preserve"><value>凭证编号：{0}</value></data>
   <data name="OfficialDocuments.Pdf.Verification.Explanation" xml:space="preserve"><value>二维码指向本系统公开验真页；失效或重签后状态会实时更新。</value></data>
   <data name="OfficialDocuments.Pdf.Verification.Scan" xml:space="preserve"><value>扫码验真</value></data>
+  <data name="OfficialDocuments.Issuer.Administrator" xml:space="preserve"><value>教务管理员</value></data>
+  <data name="OfficialDocuments.Issuer.Self" xml:space="preserve"><value>{0}自助签发</value></data>
+  <data name="OfficialDocuments.Issuer.Student" xml:space="preserve"><value>学生自助服务</value></data>
+  <data name="OfficialDocuments.Messages.AlreadyReissued" xml:space="preserve"><value>该凭证已经重签过，不能重复重签。</value></data>
+  <data name="OfficialDocuments.File.Name" xml:space="preserve"><value>公文</value></data>
+  <data name="OfficialDocuments.Messages.MissingStudent" xml:space="preserve"><value>学生档案不存在。</value></data>
+  <data name="OfficialDocuments.Messages.NoPublishedGrades" xml:space="preserve"><value>该学生暂无已发布成绩，不能签发官方成绩单。</value></data>
 </root>

@@ -1,3 +1,4 @@
+using Jiaowu.Api.Infrastructure.Localization;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -39,7 +40,7 @@ public sealed class OfficialDocumentService(
                 ClassName = x.AdministrativeClass.Name
             })
             .SingleOrDefaultAsync(cancellationToken)
-            ?? throw new OfficialDocumentValidationException("学生档案不存在。");
+            ?? throw new OfficialDocumentValidationException(SharedResourceText.Get("OfficialDocuments.Messages.MissingStudent"));
 
         var grades = type == OfficialDocumentType.Transcript
             ? await db.GradeRecords.AsNoTracking()
@@ -64,7 +65,7 @@ public sealed class OfficialDocumentService(
             : [];
 
         if (type == OfficialDocumentType.Transcript && grades.Count == 0)
-            throw new OfficialDocumentValidationException("该学生暂无已发布成绩，不能签发官方成绩单。");
+            throw new OfficialDocumentValidationException(SharedResourceText.Get("OfficialDocuments.Messages.NoPublishedGrades"));
 
         var issuedAt = DateTime.UtcNow;
         var documentNumber = CreateDocumentNumber(type, issuedAt);

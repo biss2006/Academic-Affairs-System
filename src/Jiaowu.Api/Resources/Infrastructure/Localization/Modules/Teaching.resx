@@ -91,4 +91,5 @@
   <data name="TeachingTasks.Publish.InsufficientCapacity" xml:space="preserve"><value>教学班容量不足：关联班级共有 {0} 名在籍学生。</value></data>
   <data name="TeachingTasks.Publish.PrimaryTeacherRequired" xml:space="preserve"><value>发布前必须指定且只能指定一名主讲教师。</value></data>
   <data name="TeachingTasks.Publish.TeacherCourseApprovalRequired" xml:space="preserve"><value>授课教师尚未完成该课程申报，或学院审核尚未通过。</value></data>
+  <data name="CourseDiscussions.Messages.Anonymous" xml:space="preserve"><value>匿名用户</value></data>
 </root>

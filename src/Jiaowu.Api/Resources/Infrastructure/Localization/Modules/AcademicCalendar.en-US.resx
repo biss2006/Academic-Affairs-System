@@ -12,4 +12,6 @@
   <data name="AcademicCalendar.Holiday.SourceUnavailable" xml:space="preserve"><value>Holiday data could not be retrieved. Check the network and try again.</value></data>
   <data name="AcademicCalendar.Term.Unavailable" xml:space="preserve"><value>The term does not exist or is disabled.</value></data>
   <data name="AcademicCalendar.Year.Range" xml:space="preserve"><value>Year must be between 2000 and 2100.</value></data>
+  <data name="AcademicCalendar.Holiday.RestDay" xml:space="preserve"><value>Public holiday or adjusted day off</value></data>
+  <data name="AcademicCalendar.Holiday.WorkDay" xml:space="preserve"><value>Adjusted working day</value></data>
 </root>

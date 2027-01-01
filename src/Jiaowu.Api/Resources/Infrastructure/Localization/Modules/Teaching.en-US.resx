@@ -91,4 +91,5 @@
   <data name="TeachingTasks.Publish.InsufficientCapacity" xml:space="preserve"><value>Teaching class capacity is insufficient: the assigned classes have {0} active students.</value></data>
   <data name="TeachingTasks.Publish.PrimaryTeacherRequired" xml:space="preserve"><value>Assign exactly one primary teacher before publishing.</value></data>
   <data name="TeachingTasks.Publish.TeacherCourseApprovalRequired" xml:space="preserve"><value>The teacher has not applied to teach the course or the college has not approved the application.</value></data>
+  <data name="CourseDiscussions.Messages.Anonymous" xml:space="preserve"><value>Anonymous user</value></data>
 </root>
