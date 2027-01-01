@@ -65,33 +65,6 @@
 .timetable-filters .el-select {
   width: 270px;
 }
-.resource-filter-panel {
-  padding: 16px 18px;
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 14px;
-  border: 1px solid var(--line);
-  border-left: 4px solid var(--teal);
-  border-radius: var(--radius-card);
-  background: var(--surface);
-}
-.resource-type-tabs {
-  flex-shrink: 0;
-}
-.hierarchy-filters {
-  min-width: 0;
-  display: grid;
-  grid-template-columns: repeat(4, minmax(140px, 1fr));
-  gap: 10px;
-}
-.hierarchy-filters.compact {
-  grid-template-columns: repeat(3, minmax(170px, 260px));
-}
-.resource-filter-panel > small {
-  color:var(--muted);
-  white-space: nowrap;
-}
 .timetable-sheet {
   min-width: 0;
   min-height: 360px;
@@ -173,17 +146,6 @@
   color:var(--muted);
   font-size: 11px;
 }
-@media (max-width: 1100px) {
-  .resource-filter-panel {
-    grid-template-columns: 1fr;
-  }
-  .hierarchy-filters {
-    grid-template-columns: repeat(2, minmax(150px, 1fr));
-  }
-  .resource-filter-panel > small {
-    white-space: normal;
-  }
-}
 @media (max-width: 760px) {
   .public-timetable {
     padding: 0 14px 24px;
@@ -198,10 +160,6 @@
   }
   .timetable-filters .el-select {
     width: 100%;
-  }
-  .hierarchy-filters,
-  .hierarchy-filters.compact {
-    grid-template-columns: 1fr;
   }
   .timetable-toolbar {
     align-items: stretch;

@@ -1,133 +1,25 @@
 <script setup lang="ts">
-import { getDisplayLocale } from "../../../i18n";
-import TimetableFlexibleCourses from "../components/TimetableFlexibleCourses.vue";
-import TimetableActivityOverview from "../components/TimetableActivityOverview.vue";
-import { useTimetableCalendar } from "../composables/useTimetableCalendar";
-import { useTimetableQuery } from "../composables/useTimetableQuery";
-import TimetableGrid from "../components/TimetableGrid.vue";
-import CalendarSubscriptionDialog from "../components/CalendarSubscriptionDialog.vue";
-import { useI18n } from "vue-i18n";
-const { t } = useI18n();
-import { ref } from "vue";
-import {
-  ArrowLeft,
-  ArrowRight,
-  Calendar,
-  Document,
-  Download,
-} from "@element-plus/icons-vue";
-import { apiErrorMessage } from "../../../api/http";
-import { downloadApiFile } from "../../../api/excel";
-import TimetableBatchExport from "../components/TimetableBatchExport.vue";
-import {
-  academicTermLabel,
-  academicTermOptionClass,
-} from "../../../utils/academicTerms";
-import { branding } from "../../../config/branding";
+import { getDisplayLocale } from "../../../i18n"
+import TimetableFlexibleCourses from "../components/TimetableFlexibleCourses.vue"
+import TimetableActivityOverview from "../components/TimetableActivityOverview.vue"
+import TimetableGrid from "../components/TimetableGrid.vue"
+import CalendarSubscriptionDialog from "../components/CalendarSubscriptionDialog.vue"
+import { ArrowLeft, ArrowRight, Calendar, Document, Download } from "@element-plus/icons-vue"
+import { academicTermLabel, academicTermOptionClass } from "../../../utils/academicTerms"
+import { branding } from "../../../config/branding"
+import { useTimetablePage } from '../composables/useTimetablePage'
+import TimetableResourceFilters from '../components/TimetableResourceFilters.vue'
 
 const {
-  isMine, isPublic, isTeacherView, isTeacher,
-  teacherIdParam, isManager, loading, publicOptionsLoaded, terms,
-  colleges, campuses, plans,
-  termId, planId, resourceType, grade, collegeId,
-  majorId, classId, teacherId, campusId, buildingId,
-  classroomId, timetable, moodleCourses, moodleCoursesLoading, isStudentMine,
-  grades, filteredMajors, filteredClasses, filteredTeachers, filteredBuildings,
-  filteredClassrooms, selectedResourceId, batchResources, onGradeChanged, onCollegeChanged,
-  onMajorChanged, onCampusChanged, onBuildingChanged, onResourceTypeChanged, resourcesReady,
-} = useTimetableQuery();
-const exportingPdf = ref(false);
-const calendar = ref<InstanceType<typeof CalendarSubscriptionDialog>>();
-const {
-  viewMode, selectedWeek, selectedDay, weekdays,
-  planStatusLabels, slotMap, examEntries, experimentEntries,
-  hasTimedEntries, maxPeriods, totalWeeks, currentTermWeek,
-  weekEntries, dayEntries, sortedExamEntries, sortedExperimentEntries,
-  visibleGridEntries, hasOverviewCourseEntries, selectedWeekLabel, selectedDayDate,
-  entryTiming, formatExamDate, formatActivityDate, experimentMode,
-  location, weekLabel, weekdayDate, changeWeek,
-} = useTimetableCalendar(timetable);
-
-async function exportExcel() {
-  try {
-    if (isMine.value) {
-      await downloadApiFile(
-        `/timetables/mine/export.xlsx?academicTermId=${termId.value}`,
-        t("timetableScript.mineExcel"),
-      );
-    } else if (isTeacherView.value && teacherIdParam.value) {
-      await downloadApiFile(
-        `/timetables/teachers/${teacherIdParam.value}/export.xlsx?academicTermId=${termId.value}`,
-        t("timetableScript.teacherExcel", {
-          name: timetable.value?.subject?.name ?? t("timetableScript.teacher"),
-        }),
-      );
-    } else if (isManager.value) {
-      const query = new URLSearchParams({
-        resourceType: resourceType.value,
-        resourceId: selectedResourceId.value,
-        academicTermId: termId.value,
-      });
-      if (planId.value) query.set("schedulePlanId", planId.value);
-      await downloadApiFile(
-        `/timetables/management/export.xlsx?${query}`,
-        t("timetableScript.subjectExcel", {
-          name:
-            timetable.value?.subject?.name ?? t("timetableScript.timetable"),
-        }),
-      );
-    } else {
-      await downloadApiFile(
-        `/timetables/classes/${classId.value}/export.xlsx?academicTermId=${termId.value}`,
-        t("timetableScript.teacherExcel", {
-          name: timetable.value?.subject?.name ?? t("timetableScript.class"),
-        }),
-      );
-    }
-  } catch (error) {
-    ElMessage.error(apiErrorMessage(error));
-  }
-}
-
-async function exportPdf() {
-  exportingPdf.value = true;
-  try {
-    if (isMine.value) {
-      await downloadApiFile(
-        `/timetables/mine/export.pdf?academicTermId=${termId.value}`,
-        t("timetableScript.minePdf"),
-      );
-    } else if (isTeacherView.value && teacherIdParam.value) {
-      await downloadApiFile(
-        `/timetables/teachers/${teacherIdParam.value}/export.pdf?academicTermId=${termId.value}`,
-        t("timetableScript.teacherPdf"),
-      );
-    } else if (isManager.value) {
-      const query = new URLSearchParams({
-        resourceType: resourceType.value,
-        resourceId: selectedResourceId.value,
-        academicTermId: termId.value,
-      });
-      if (planId.value) query.set("schedulePlanId", planId.value);
-      await downloadApiFile(
-        `/timetables/management/export.pdf?${query}`,
-        t("timetableScript.genericPdf"),
-      );
-    } else {
-      await downloadApiFile(
-        `/timetables/classes/${classId.value}/export.pdf?academicTermId=${termId.value}`,
-        t("timetableScript.classPdf"),
-      );
-    }
-  } catch (error) {
-    ElMessage.error(
-      t("timetableScript.pdfError", { error: apiErrorMessage(error) }),
-    );
-  } finally {
-    exportingPdf.value = false;
-  }
-}
-
+  t, isMine, isPublic, isTeacherView, isTeacher, isManager, loading, publicOptionsLoaded, terms,
+  plans, termId, planId, classId, timetable, moodleCourses, moodleCoursesLoading, isStudentMine,
+  filteredClasses, exportingPdf, calendar, viewMode, selectedWeek, selectedDay, weekdays,
+  planStatusLabels, slotMap, examEntries, experimentEntries, hasTimedEntries, maxPeriods,
+  totalWeeks, currentTermWeek, weekEntries, dayEntries, sortedExamEntries, sortedExperimentEntries,
+  visibleGridEntries, hasOverviewCourseEntries, selectedWeekLabel, selectedDayDate, entryTiming,
+  formatExamDate, formatActivityDate, experimentMode, location, weekLabel, weekdayDate, changeWeek,
+  exportExcel, exportPdf, timetableResourceFilters,
+} = useTimetablePage()
 </script>
 
 <template>
@@ -247,171 +139,7 @@ async function exportPdf() {
       </div>
     </section>
 
-    <section v-if="!isMine && !isTeacherView" class="resource-filter-panel">
-      <div v-if="isManager" class="resource-type-tabs">
-        <el-radio-group v-model="resourceType" @change="onResourceTypeChanged">
-          <el-radio-button value="Class">{{
-            t("attendanceBatch.classTimetable")
-          }}</el-radio-button>
-          <el-radio-button value="Teacher">{{
-            t("attendanceBatch.teacherTimetable")
-          }}</el-radio-button>
-          <el-radio-button value="Classroom">{{
-            t("attendanceBatch.venueTimetable")
-          }}</el-radio-button>
-        </el-radio-group>
-      </div>
-      <div v-if="resourceType === 'Class'" class="hierarchy-filters">
-        <el-select
-          v-model="grade"
-          clearable
-          :placeholder="t('businessLabels.allGrades')"
-          @change="onGradeChanged"
-        >
-          <el-option
-            v-for="item in grades"
-            :key="item"
-            :label="t('timetableTemplate.enrolledYear', { year: item })"
-            :value="item"
-          />
-        </el-select>
-        <el-select
-          v-model="collegeId"
-          clearable
-          :placeholder="t('businessLabels.allColleges')"
-          @change="onCollegeChanged"
-        >
-          <el-option
-            v-for="item in colleges"
-            :key="item.id"
-            :label="item.name"
-            :value="item.id"
-          />
-        </el-select>
-        <el-select
-          v-model="majorId"
-          clearable
-          :placeholder="t('businessLabels.allMajors')"
-          @change="onMajorChanged"
-        >
-          <el-option
-            v-for="item in filteredMajors"
-            :key="item.id"
-            :label="item.name"
-            :value="item.id"
-          />
-        </el-select>
-        <el-select
-          v-model="classId"
-          filterable
-          :placeholder="t('auth.activation.selectClass')"
-        >
-          <el-option
-            v-for="item in filteredClasses"
-            :key="item.id"
-            :label="`${item.code} · ${item.name}`"
-            :value="item.id"
-          />
-        </el-select>
-      </div>
-      <div
-        v-else-if="resourceType === 'Teacher'"
-        class="hierarchy-filters compact"
-      >
-        <el-select
-          v-model="collegeId"
-          clearable
-          :placeholder="t('businessLabels.allColleges')"
-          @change="onCollegeChanged"
-        >
-          <el-option
-            v-for="item in colleges"
-            :key="item.id"
-            :label="item.name"
-            :value="item.id"
-          />
-        </el-select>
-        <el-select
-          v-model="teacherId"
-          filterable
-          :placeholder="t('attendanceBatch.selectTeacher')"
-        >
-          <el-option
-            v-for="item in filteredTeachers"
-            :key="item.id"
-            :label="`${item.teacherNumber} · ${item.name}${item.title ? ` · ${item.title}` : ''}`"
-            :value="item.id"
-          />
-        </el-select>
-      </div>
-      <div v-else class="hierarchy-filters compact">
-        <el-select
-          v-model="campusId"
-          clearable
-          :placeholder="t('freeClassrooms.allCampuses')"
-          @change="onCampusChanged"
-        >
-          <el-option
-            v-for="item in campuses"
-            :key="item.id"
-            :label="item.name"
-            :value="item.id"
-          />
-        </el-select>
-        <el-select
-          v-model="buildingId"
-          clearable
-          :placeholder="t('attendanceBatch.allTeachingBuildings')"
-          @change="onBuildingChanged"
-        >
-          <el-option
-            v-for="item in filteredBuildings"
-            :key="item.id"
-            :label="item.name"
-            :value="item.id"
-          />
-        </el-select>
-        <el-select
-          v-model="classroomId"
-          filterable
-          :placeholder="t('repairManagement.selectClassroom')"
-        >
-          <el-option
-            v-for="item in filteredClassrooms"
-            :key="item.id"
-            :label="
-              t('timetableTemplate.buildingNameCapacityPeople', {
-                building: item.buildingName,
-                name: item.name,
-                capacity: item.capacity,
-              })
-            "
-            :value="item.id"
-          />
-        </el-select>
-      </div>
-      <small>
-        {{
-          t("timetableTemplate.availableCount", {
-            count:
-              resourceType === "Class"
-                ? filteredClasses.length
-                : resourceType === "Teacher"
-                  ? filteredTeachers.length
-                  : filteredClassrooms.length,
-          })
-        }}
-      </small>
-      <TimetableBatchExport
-        v-if="isManager && resourcesReady"
-        :key="termId + ':' + resourceType"
-        :resource-type="resourceType"
-        :batch-resources="batchResources"
-        :term-id="termId"
-        :term-name="terms.find((term) => term.id === termId)?.name ?? ''"
-        :plan-id="planId"
-      />
-    </section>
+    <TimetableResourceFilters :state="timetableResourceFilters" />
 
     <section v-loading="loading" class="timetable-sheet">
       <el-empty
@@ -677,5 +405,4 @@ async function exportPdf() {
     <CalendarSubscriptionDialog v-if="isMine" ref="calendar" />
   </main>
 </template>
-
 <style scoped src="./TimetableView.css"></style>
