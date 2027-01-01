@@ -1,3 +1,5 @@
+using Jiaowu.Api.Modules.Notifications.Contracts;
+using Jiaowu.Api.Modules.Notifications.Application.Commands;
 using Jiaowu.Api.Infrastructure.Localization;
 using System.ComponentModel.DataAnnotations;
 using System.Net.Mail;
@@ -21,25 +23,7 @@ public sealed class NotificationSettingsController(AppDbContext db, Notification
     [HttpPut]
     public async Task<IActionResult> Put(NotificationSettingsRequest request, CancellationToken ct)
     {
-        var address = request.EmailFromAddress?.Trim() ?? "";
-        var name = request.EmailFromName?.Trim() ?? "";
-        if (request.EmailEnabled && (!MailAddress.TryCreate(address, out _) || name.Length == 0 ||
-            string.IsNullOrWhiteSpace(settings.Defaults.Email.Host) || settings.Defaults.Email.Port is < 1 or > 65535))
-            return BadRequest(new { message = SharedResourceText.Get("NotificationSettings.Messages.SmtpSettingsRequired") });
-        if (address.Length > 0 && !MailAddress.TryCreate(address, out _))
-            return BadRequest(new { message = SharedResourceText.Get("NotificationSettings.Messages.InvalidSenderAddress") });
-        var item = await db.NotificationSystemSettings.SingleOrDefaultAsync(x => x.Id == NotificationSettings.SettingId, ct);
-        if (item is null) { item = settings.CreateDefault(); db.NotificationSystemSettings.Add(item); }
-        item.EmailEnabled = request.EmailEnabled;
-        item.EmailFromAddress = address;
-        item.EmailFromName = name;
-        item.MaxAttempts = request.MaxAttempts;
-        await db.SaveChangesAsync(ct);
-        return NoContent();
+        var message = await new NotificationSettingsCommands(db, settings).SaveAsync(request, ct);
+        return message is null ? NoContent() : BadRequest(new { message });
     }
 }
-
-public sealed record NotificationSettingsRequest(bool EmailEnabled,
-    [StringLength(320)] string? EmailFromAddress,
-    [StringLength(100)] string? EmailFromName,
-    [Range(1, 20)] int MaxAttempts);

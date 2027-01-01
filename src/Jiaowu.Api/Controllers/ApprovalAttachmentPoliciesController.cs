@@ -1,6 +1,5 @@
-using Jiaowu.Api.Infrastructure.Localization;
-using System.ComponentModel.DataAnnotations;
-using System.Text.RegularExpressions;
+using Jiaowu.Api.Modules.Approvals.Contracts;
+using Jiaowu.Api.Modules.Approvals.Application.Commands;
 using Jiaowu.Api.Domain.Academic;
 using Jiaowu.Api.Domain.Identity;
 using Jiaowu.Api.Infrastructure.Persistence;
@@ -15,37 +14,21 @@ namespace Jiaowu.Api.Controllers;
 [Route("api/approval-attachment-policies")]
 public sealed class ApprovalAttachmentPoliciesController(AppDbContext db) : ControllerBase
 {
-    public static readonly string[] Types =
-    [
-        "CourseExemption", "DeferredExam", "StudentLeave", "AssessmentDeclaration"
-    ];
 
     [HttpGet]
     public async Task<IActionResult> List(CancellationToken ct)
     {
         var policies = await db.ApprovalAttachmentPolicies.AsNoTracking().ToListAsync(ct);
-        return Ok(Types.Select(type => policies.FirstOrDefault(p => p.ApprovalType == type) ?? Default(type)));
+        return Ok(AttachmentPolicyCommands.Types.Select(type => policies.FirstOrDefault(p => p.ApprovalType == type) ?? Default(type)));
     }
 
     [HttpPut("{type}")]
     public async Task<IActionResult> Put(string type, ApprovalAttachmentPolicyRequest request, CancellationToken ct)
     {
-        if (!Types.Contains(type, StringComparer.Ordinal)) return NotFound();
-        var extensions = (request.AllowedExtensions ?? "").Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
-            .Select(x => x.ToLowerInvariant()).Distinct(StringComparer.Ordinal).ToArray();
-        if (extensions.Length == 0 || extensions.Any(x => !Regex.IsMatch(x, @"^\.[a-z0-9]{1,10}$")) ||
-            string.Join(',', extensions).Length > 500 || request.MaxFileBytes is < 1 or > 104_857_600 || request.MaxFileCount is < 1 or > 20)
-            return BadRequest(new { message = SharedResourceText.Get("ApprovalAttachmentPolicies.Messages.InvalidAttachmentLimits") });
-        var policy = await db.ApprovalAttachmentPolicies.SingleOrDefaultAsync(x => x.ApprovalType == type, ct);
-        if (policy is null) { policy = Default(type); db.ApprovalAttachmentPolicies.Add(policy); }
-        policy.AllowedExtensions = string.Join(',', extensions);
-        policy.MaxFileBytes = request.MaxFileBytes;
-        policy.MaxFileCount = request.MaxFileCount;
-        await db.SaveChangesAsync(ct);
-        return NoContent();
+        if (!AttachmentPolicyCommands.Types.Contains(type, StringComparer.Ordinal)) return NotFound();
+        var message = await new AttachmentPolicyCommands(db).SaveAsync(type, request, ct);
+        return message is null ? NoContent() : BadRequest(new { message });
     }
 
     public static ApprovalAttachmentPolicy Default(string type) => ApprovalAttachmentPolicy.Default(type);
 }
-
-public sealed record ApprovalAttachmentPolicyRequest([Required] string AllowedExtensions, long MaxFileBytes, int MaxFileCount);
