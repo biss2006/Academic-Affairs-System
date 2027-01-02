@@ -1,3 +1,4 @@
+using System.Linq.Expressions;
 using Jiaowu.Api.Domain.Academic;
 using Jiaowu.Api.Domain.Identity;
 using Jiaowu.Api.Infrastructure.Auth;
@@ -22,6 +23,21 @@ internal sealed class DashboardPendingQuery(AppDbContext db)
         if (!isSchoolManager && !isCollegeManager)
             return new DashboardPending(0, 0, 0, 0, 0, 0, 0);
 
+        var rows = await PendingCounts(isCollegeManager, restrictedCollegeId).ToListAsync(cancellationToken);
+        int Total(string category) => rows.Where(x => x.Category == category).Sum(x => x.Count);
+
+        return new DashboardPending(
+            Total(nameof(DashboardPending.TeacherApplications)),
+            Total(nameof(DashboardPending.GradeSheets)),
+            Total(nameof(DashboardPending.CourseAdjustments)),
+            Total(nameof(DashboardPending.StudentStatusChanges)),
+            Total(nameof(DashboardPending.GradeModifications)),
+            Total(nameof(DashboardPending.ClassroomReservations)),
+            Total(nameof(DashboardPending.GeneralApprovals)));
+    }
+
+    internal IQueryable<PendingCount> PendingCounts(bool isCollegeManager, Guid? restrictedCollegeId)
+    {
         var teacherApplications = db.TeacherCourseApplications.AsNoTracking()
             .Where(x =>
                 x.Status == TeacherCourseApplicationStatus.Pending &&
@@ -56,47 +72,48 @@ internal sealed class DashboardPendingQuery(AppDbContext db)
                  x.GradeRecord!.GradeSheet!.TeachingTask!.Course!.CollegeId ==
                  restrictedCollegeId.Value));
 
-        var generalApprovals =
-            await db.CourseExemptions.AsNoTracking().CountAsync(
-                x => x.Status == ApprovalStatus.Submitted &&
-                     (!restrictedCollegeId.HasValue ||
-                      x.TeachingTask!.Course!.CollegeId ==
-                      restrictedCollegeId.Value),
-                cancellationToken) +
-            await db.DeferredExams.AsNoTracking().CountAsync(
-                x => x.Status == ApprovalStatus.Submitted &&
-                     (!restrictedCollegeId.HasValue ||
-                      x.TeachingTask!.Course!.CollegeId ==
-                      restrictedCollegeId.Value),
-                cancellationToken) +
-            await db.CourseSubstitutions.AsNoTracking().CountAsync(
-                x => x.Status == ApprovalStatus.Submitted &&
-                     (!restrictedCollegeId.HasValue ||
-                      x.Student!.AdministrativeClass!.Major!.CollegeId ==
-                      restrictedCollegeId.Value),
-                cancellationToken) +
-            await db.AttendanceRecords.AsNoTracking().CountAsync(
-                x => x.AppealStatus == AttendanceAppealStatus.Pending &&
-                     (!restrictedCollegeId.HasValue ||
-                      x.Student!.AdministrativeClass!.Major!.CollegeId ==
-                      restrictedCollegeId.Value),
-                cancellationToken);
+        var exemptions = db.CourseExemptions.AsNoTracking().Where(x =>
+            x.Status == ApprovalStatus.Submitted &&
+            (!restrictedCollegeId.HasValue || x.TeachingTask!.Course!.CollegeId == restrictedCollegeId.Value));
+        var deferredExams = db.DeferredExams.AsNoTracking().Where(x =>
+            x.Status == ApprovalStatus.Submitted &&
+            (!restrictedCollegeId.HasValue || x.TeachingTask!.Course!.CollegeId == restrictedCollegeId.Value));
+        var substitutions = db.CourseSubstitutions.AsNoTracking().Where(x =>
+            x.Status == ApprovalStatus.Submitted &&
+            (!restrictedCollegeId.HasValue || x.Student!.AdministrativeClass!.Major!.CollegeId == restrictedCollegeId.Value));
+        var appeals = db.AttendanceRecords.AsNoTracking().Where(x =>
+            x.AppealStatus == AttendanceAppealStatus.Pending &&
+            (!restrictedCollegeId.HasValue || x.Student!.AdministrativeClass!.Major!.CollegeId == restrictedCollegeId.Value));
 
-        var classroomReservations = isCollegeManager &&
-                                    restrictedCollegeId.HasValue
-            ? await db.ClassroomReservations.AsNoTracking().CountAsync(
-                x => x.Status == ClassroomReservationStatus.Submitted &&
-                     x.ApplicantCollegeId == restrictedCollegeId.Value,
-                cancellationToken)
-            : 0;
+        // Each source is filtered to one status. Aggregate before UNION ALL so each returns at most one row.
+        var counts = CountByStatus(teacherApplications, x => x.Status, nameof(DashboardPending.TeacherApplications))
+            .Concat(CountByStatus(gradeSheets, x => x.Status, nameof(DashboardPending.GradeSheets)))
+            .Concat(CountByStatus(courseAdjustments, x => x.Status, nameof(DashboardPending.CourseAdjustments)))
+            .Concat(CountByStatus(studentStatusChanges, x => x.State, nameof(DashboardPending.StudentStatusChanges)))
+            .Concat(CountByStatus(gradeModifications, x => x.Status, nameof(DashboardPending.GradeModifications)))
+            .Concat(CountByStatus(exemptions, x => x.Status, nameof(DashboardPending.GeneralApprovals)))
+            .Concat(CountByStatus(deferredExams, x => x.Status, nameof(DashboardPending.GeneralApprovals)))
+            .Concat(CountByStatus(substitutions, x => x.Status, nameof(DashboardPending.GeneralApprovals)))
+            .Concat(CountByStatus(appeals, x => x.AppealStatus, nameof(DashboardPending.GeneralApprovals)));
 
-        return new DashboardPending(
-            await teacherApplications.CountAsync(cancellationToken),
-            await gradeSheets.CountAsync(cancellationToken),
-            await courseAdjustments.CountAsync(cancellationToken),
-            await studentStatusChanges.CountAsync(cancellationToken),
-            await gradeModifications.CountAsync(cancellationToken),
-            classroomReservations,
-            generalApprovals);
+        if (isCollegeManager && restrictedCollegeId.HasValue)
+        {
+            var reservations = db.ClassroomReservations.AsNoTracking().Where(x =>
+                x.Status == ClassroomReservationStatus.Submitted &&
+                x.ApplicantCollegeId == restrictedCollegeId.Value);
+            counts = counts.Concat(CountByStatus(reservations, x => x.Status, nameof(DashboardPending.ClassroomReservations)));
+        }
+
+        return counts;
+    }
+
+    private static IQueryable<PendingCount> CountByStatus<T, TStatus>(
+        IQueryable<T> source, Expression<Func<T, TStatus>> status, string category) =>
+        source.GroupBy(status).Select(g => new PendingCount { Category = category, Count = g.Count() });
+
+    internal sealed class PendingCount
+    {
+        public required string Category { get; init; }
+        public int Count { get; init; }
     }
 }

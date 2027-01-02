@@ -1,4 +1,5 @@
 using Jiaowu.Api.Controllers;
+using Jiaowu.Api.Modules.Dashboard.Application.Queries;
 using Jiaowu.Api.Modules.Dashboard.Contracts;
 using Jiaowu.Api.Domain.Academic;
 using Jiaowu.Api.Domain.Identity;
@@ -71,6 +72,65 @@ public sealed class DashboardControllerTests
         Assert.InRange(commands, 1, 4);
     }
 
+    [Theory]
+    [InlineData(SystemRoles.CollegeAdmin, 1, 2, 1)]
+    [InlineData(SystemRoles.AcademicAdmin, 2, 3, 1)]
+    [InlineData(SystemRoles.Teacher, 0, 0, 0)]
+    public async Task Pending_counts_are_scoped_and_batched(string role, int applications, int general, int queries)
+    {
+        var commands = 0;
+        await using var database = await DashboardDatabase.CreateAsync(_ => commands++);
+        var db = database.Db;
+        var student = db.Students.Local.Single(x => x.StudentNumber == "S01");
+        var first = db.TeachingTasks.Local.Single(x => x.TaskNumber == "TASK01");
+        var second = db.TeachingTasks.Local.Single(x => x.TaskNumber == "TASK02");
+        db.AddRange(
+            new ClassroomReservation
+            {
+                ApplicantUser = new ApplicationUser { UserName = "applicant", DisplayName = "Applicant" },
+                ApplicantName = "Applicant",
+                ApplicantCollegeId = database.FirstCollegeId,
+                AcademicTermId = first.AcademicTermId,
+                Classroom = new Classroom
+                {
+                    Code = "R01", Name = "Room",
+                    Building = new Building { Code = "B01", Name = "Building", Campus = new Campus { Code = "C01", Name = "Campus" } }
+                },
+                Purpose = "Test",
+                ContactPhone = "123456"
+            },
+            new CourseExemption { Student = student, TeachingTask = first, Reason = "A" },
+            new DeferredExam { Student = student, TeachingTask = first, Reason = "B" },
+            new CourseExemption { Student = student, TeachingTask = second, Reason = "C" },
+            new DeferredExam { Student = student, TeachingTask = second, Reason = "D", Status = ApprovalStatus.Approved });
+        await db.SaveChangesAsync();
+
+        Guid? college = role == SystemRoles.AcademicAdmin ? null : database.FirstCollegeId;
+        var scope = new TestDataScope(college, college.HasValue ? DataScope.College : DataScope.All, role);
+        commands = 0;
+        var pending = await new DashboardPendingQuery(db).LoadPendingAsync(scope.Current, college, default);
+        Assert.Equal(applications, pending.TeacherApplications);
+        Assert.Equal(general, pending.GeneralApprovals);
+        Assert.Equal(role == SystemRoles.CollegeAdmin ? 1 : 0, pending.ClassroomReservations);
+        Assert.Equal(0, pending.GradeSheets);
+        Assert.Equal(queries, commands);
+    }
+
+    [Fact]
+    public void MySql_pending_counts_aggregate_each_source_before_combining()
+    {
+        using var db = new AppDbContext(new DbContextOptionsBuilder<AppDbContext>()
+            .UseMySQL("Server=localhost;Database=design;").Options);
+        var query = new DashboardPendingQuery(db);
+        var college = query.PendingCounts(true, Guid.NewGuid()).ToQueryString();
+        var school = query.PendingCounts(false, null).ToQueryString();
+        Assert.Equal(10, college.Split("COUNT(").Length - 1);
+        Assert.Equal(9, school.Split("COUNT(").Length - 1);
+        Assert.Contains("UNION ALL", college);
+        Assert.Contains("ApplicantCollegeId", college);
+        Assert.DoesNotContain("ApplicantCollegeId", school);
+    }
+
     [Fact]
     public async Task College_dashboard_is_scoped_and_only_counts_actionable_stage()
     {
@@ -107,6 +167,7 @@ public sealed class DashboardControllerTests
         Assert.Equal(1, response.Counts.GradeSheets);
         Assert.Equal(0, response.Counts.PublishedGradeSheets);
         Assert.Equal(1, response.Counts.SubmittedGradeSheets);
+        Assert.Equal(1, response.Pending.GradeSheets);
         Assert.Equal(1, response.Pending.TeacherApplications);
         Assert.Equal(1, response.Pending.StudentStatusChanges);
     }
