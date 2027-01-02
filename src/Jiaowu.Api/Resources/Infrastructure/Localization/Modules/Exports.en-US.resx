@@ -536,4 +536,13 @@
   <data name="Exports.DisciplineState.Lifted" xml:space="preserve"><value>Lifted</value></data>
   <data name="Exports.DisciplineState.Revoked" xml:space="preserve"><value>Revoked</value></data>
   <data name="Exports.DisciplineState.Unknown" xml:space="preserve"><value>Unknown</value></data>
+  <data name="Exports.FileNames.SelectionDemand" xml:space="preserve"><value>Enrollment demand</value></data>
+  <data name="Exports.Columns.DemandEnrolled" xml:space="preserve"><value>Enrolled</value></data>
+  <data name="Exports.Columns.DemandWaiting" xml:space="preserve"><value>Waiting</value></data>
+  <data name="Exports.Columns.DemandRate" xml:space="preserve"><value>Demand rate</value></data>
+  <data name="Exports.Columns.DemandMet" xml:space="preserve"><value>Fulfillment</value></data>
+  <data name="Exports.Columns.DemandTask" xml:space="preserve"><value>Class limit</value></data>
+  <data name="Exports.Columns.DemandRoom" xml:space="preserve"><value>Smallest room</value></data>
+  <data name="Exports.Columns.DemandExtra" xml:space="preserve"><value>Suggested seats to add</value></data>
+  <data name="Exports.Columns.DemandAdvice" xml:space="preserve"><value>Recommendation</value></data>
 </root>

@@ -1028,6 +1028,71 @@ public sealed class CourseSelectionsControllerTests
         Assert.Equal(2, await db.Notifications.CountAsync());
     }
 
+    [Fact]
+    public void DemandRankingTranslatesForMySqlWithCollegeAndRoomLimits()
+    {
+        using var db = new AppDbContext(new DbContextOptionsBuilder<AppDbContext>()
+            .UseMySQL("Server=localhost;Database=jiaowu;").Options);
+        var demand = new SelectionDemand(db, new EnrollmentAccess(db, new OtherCollegeScope()));
+        var sql = demand.Ranked(demand.Offerings(Guid.NewGuid(), true), 1).ToQueryString();
+        Assert.Contains("CollegeId", sql);
+        Assert.Contains("ORDER BY", sql);
+        Assert.Contains("MIN(", sql, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("LIMIT", sql);
+    }
+
+    [Fact]
+    public async Task DemandUsesActiveQueuesScopedClassesAndLocalizedWorkbook()
+    {
+        await using var connection = new SqliteConnection("Data Source=:memory:");
+        await connection.OpenAsync();
+        await using var db = new AppDbContext(new DbContextOptionsBuilder<AppDbContext>().UseSqlite(connection).Options);
+        await db.Database.EnsureCreatedAsync();
+        var data = await SeedFullOfferingAsync(db);
+        var manager = new CourseSelectionsController(db, new AdminDataScope());
+        async Task<DemandReport> Read(CourseSelectionsController controller, bool waitingOnly = true) =>
+            Assert.IsType<DemandReport>(Assert.IsType<OkObjectResult>(
+                await controller.GetDemand(data.RoundId, waitingOnly, default)).Value);
+        Assert.Empty((await Read(manager)).Items);
+        var student = new CourseSelectionsController(db, new StudentDataScope(data.FirstWaiterUserId));
+        Assert.IsType<AcceptedResult>(await student.JoinWaitlist(new(data.OfferingId), default));
+        var report = await Read(manager);
+        Assert.Equal((1, 1, 1), (report.Total, report.Enrolled, report.Waiting));
+        Assert.Equal(0, Assert.Single(report.Items).ExtraSeats);
+        var task = await db.TeachingTasks.SingleAsync();
+        task.Capacity = 3;
+        db.Add(new TeachingTaskTeacher
+        {
+            TeachingTaskId = task.Id,
+            Teacher = new Teacher { TeacherNumber = "T1", Name = "Teacher", CollegeId = (await db.Courses.SingleAsync()).CollegeId }
+        });
+        await db.SaveChangesAsync();
+        Assert.Equal(1, Assert.Single((await Read(manager)).Items).ExtraSeats);
+        task.SchedulingMode = TeachingTaskSchedulingMode.Standard;
+        await db.SaveChangesAsync();
+        Assert.Equal(0, Assert.Single((await Read(manager)).Items).ExtraSeats);
+        Assert.Empty((await Read(new CourseSelectionsController(db, new OtherCollegeScope()), false)).Items);
+        var saved = CultureInfo.CurrentUICulture;
+        try
+        {
+            foreach (var culture in new[] { "en-US", "zh-CN" })
+            {
+                CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo(culture);
+                var file = Assert.IsType<FileContentResult>(await manager.ExportDemand(data.RoundId, true, default));
+                using var book = new XLWorkbook(new MemoryStream(file.FileContents));
+                var sheet = book.Worksheet(1);
+                Assert.Equal(culture == "en-US" ? "Waiting" : "候补人次", sheet.Cell(1, 6).GetString());
+                Assert.Equal(1, sheet.Cell(2, 6).GetValue<int>());
+                Assert.Equal((await Read(manager)).Items.Single().Advice, sheet.Cell(2, 12).GetString());
+            }
+        }
+        finally { CultureInfo.CurrentUICulture = saved; }
+        var waiter = await db.CourseEnrollments.SingleAsync(x => x.Status == CourseEnrollmentStatus.Waitlisted);
+        Assert.IsType<OkObjectResult>(await student.Withdraw(waiter.Id, default));
+        Assert.Empty((await Read(manager)).Items);
+        Assert.Equal(1, (await Read(manager, false)).Enrolled);
+    }
+
     private static async Task<SeededSelection> SeedFullOfferingAsync(AppDbContext db)
     {
         var college = new College { Code = "CS", Name = "计算机学院" };

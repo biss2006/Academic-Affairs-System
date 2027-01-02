@@ -169,6 +169,23 @@ public sealed class CourseSelectionsController(
     public async Task<ActionResult> CloseRound(Guid id, CancellationToken cancellationToken) =>
         EnrollmentResponse(await new CloseRoundCommand(db).CloseRound(id, cancellationToken));
 
+    [HttpGet("rounds/{roundId:guid}/demand")]
+    [Authorize(Roles = OfferingManagers)]
+    public async Task<ActionResult> GetDemand(Guid roundId, bool waitingOnly, CancellationToken cancellationToken,
+        [FromQuery, System.ComponentModel.DataAnnotations.Range(1, int.MaxValue / SelectionDemand.PageSize)] int page = 1) =>
+        Ok(await new SelectionDemand(db, enrollmentAccess).ReadAsync(roundId, waitingOnly, page, cancellationToken));
+
+    [HttpGet("rounds/{roundId:guid}/demand.xlsx")]
+    [Authorize(Roles = OfferingManagers)]
+    public async Task<ActionResult> ExportDemand(Guid roundId, bool waitingOnly, CancellationToken cancellationToken)
+    {
+        var report = await new SelectionDemand(db, enrollmentAccess).ReadAsync(roundId, waitingOnly, null, cancellationToken);
+        if (report.Total > SelectionDemand.ExportLimit || report.Items.Count > SelectionDemand.ExportLimit)
+            return ValidationProblem(SharedResourceText.Get("CourseSelection.Demand.ExportLimit", SelectionDemand.ExportLimit));
+        return File(SelectionDemand.Export(report), ExcelWorkbookHelper.ContentType,
+            DownloadFileName.Export(SharedResourceText.Get("Exports.FileNames.SelectionDemand"), ".xlsx", roundId.ToString("N")));
+    }
+
     [HttpGet("rounds/{roundId:guid}/offerings")]
     [Authorize(Roles = OfferingManagers)]
     public async Task<ActionResult> GetOfferings(

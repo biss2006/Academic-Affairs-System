@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import SelectionDemand from "../components/SelectionDemand.vue"
 import OfferingRosterDrawer from "../components/OfferingRosterDrawer.vue"
 import StudentSelection from "../components/StudentSelection.vue"
 import { Clock, Plus, Refresh } from "@element-plus/icons-vue"
@@ -183,6 +184,12 @@ const {
               }}
             </p>
           </div>
+          <SelectionDemand
+            v-if="selectedRound.status !== 'Draft'"
+            :key="selectedRound.id"
+            :round-id="selectedRound.id"
+            :round-name="selectedRound.name"
+          />
           <el-button
             v-if="selectedRound.status === 'Draft'"
             type="primary"

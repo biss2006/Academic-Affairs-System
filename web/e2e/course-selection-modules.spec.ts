@@ -27,6 +27,33 @@ test('manager opens the offering roster and filters both lists', async ({ page }
   expect(queries.at(-1)?.get('waitlistPage')).toBe('1')
 })
 
+test('manager reviews ranked demand and filters the queue on a narrow screen', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await moduleSession(page, 'SuperAdmin')
+  const root = '**/api/course-selections/'
+  await page.route(root + 'configuration-options', route => route.fulfill({ json: { grades: [] } }))
+  await page.route(root + 'rounds', route => route.fulfill({ json: [{ id: 'spring', name: '春季', status: 'Open' }] }))
+  await page.route(root + 'rounds/spring/offerings', route => route.fulfill({ json: [] }))
+  await page.route(root + 'rounds/spring/demand?*', route => {
+    const filtered = new URL(route.request().url()).searchParams.get('waitingOnly') === 'true'
+    const row = { courseCode: 'CS', courseName: '程序设计', taskNumber: 'A', enrolled: 8, waiting: 2,
+      capacity: 8, taskCapacity: 12, roomCapacity: 9, extraSeats: 1, advice: '可部分扩容' }
+    return route.fulfill({ json: {
+      total: filtered ? 1 : 2, enrolled: filtered ? 8 : 10, waiting: 2,
+      items: filtered ? [row] : [row, { ...row, taskNumber: 'B', waiting: 0, enrolled: 2, extraSeats: 0 }],
+    } })
+  })
+  await page.goto('/course-selections')
+  await page.getByRole('button', { name: '选课需求分析' }).click()
+  const dialog = page.getByRole('dialog')
+  await expect(dialog).toContainText('满足率 83.3%')
+  await dialog.getByText('仅看有候补的教学班').click()
+  await expect(dialog).toContainText('满足率 80%')
+  await expect(dialog).toContainText('125%')
+  await expect(dialog).toContainText('建议增额 1 人')
+  expect(await dialog.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBeTruthy()
+})
+
 test('student previews a class and joins the waitlist when full', async ({ page }) => {
   await moduleSession(page, 'Student')
   const root = '**/api/course-selections/'

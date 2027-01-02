@@ -101,4 +101,13 @@
   <data name="CourseSelection.Export.UnsafeMoodleCell" xml:space="preserve"><value>Moodle roster fields cannot start with =, +, - or @ or contain line breaks or tabs. Check user IDs, course short name, role and group name.</value></data>
   <data name="CourseSelection.Errors.InvalidSwapSource" xml:space="preserve"><value>Choose an enrolled class from the current round to replace.</value></data>
   <data name="CourseSelection.Errors.SwapQueue" xml:space="preserve"><value>The target class has a waiting list and cannot accept swaps.</value></data>
+  <data name="CourseSelection.Demand.ReviewCapacity" xml:space="preserve"><value>Review excess enrollment and retake seats</value></data>
+  <data name="CourseSelection.Demand.NoQueue" xml:space="preserve"><value>No waiting list</value></data>
+  <data name="CourseSelection.Demand.ReviewQueue" xml:space="preserve"><value>Check waitlist eligibility for vacant seats</value></data>
+  <data name="CourseSelection.Demand.CheckTeacher" xml:space="preserve"><value>Verify teacher assignment</value></data>
+  <data name="CourseSelection.Demand.CheckSchedule" xml:space="preserve"><value>Verify timetable and room</value></data>
+  <data name="CourseSelection.Demand.NewClass" xml:space="preserve"><value>Review additional classes or room changes</value></data>
+  <data name="CourseSelection.Demand.Partial" xml:space="preserve"><value>Review partial expansion and another class</value></data>
+  <data name="CourseSelection.Demand.Expand" xml:space="preserve"><value>Review seat increase</value></data>
+  <data name="CourseSelection.Demand.ExportLimit" xml:space="preserve"><value>Limit the export to {0} classes.</value></data>
 </root>

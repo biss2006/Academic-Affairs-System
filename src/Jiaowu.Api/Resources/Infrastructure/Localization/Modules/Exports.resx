@@ -536,4 +536,13 @@
   <data name="Exports.DisciplineState.Lifted" xml:space="preserve"><value>已解除</value></data>
   <data name="Exports.DisciplineState.Revoked" xml:space="preserve"><value>已撤销</value></data>
   <data name="Exports.DisciplineState.Unknown" xml:space="preserve"><value>未知</value></data>
+  <data name="Exports.FileNames.SelectionDemand" xml:space="preserve"><value>选课需求分析</value></data>
+  <data name="Exports.Columns.DemandEnrolled" xml:space="preserve"><value>已选人次</value></data>
+  <data name="Exports.Columns.DemandWaiting" xml:space="preserve"><value>候补人次</value></data>
+  <data name="Exports.Columns.DemandRate" xml:space="preserve"><value>需求率</value></data>
+  <data name="Exports.Columns.DemandMet" xml:space="preserve"><value>满足率</value></data>
+  <data name="Exports.Columns.DemandTask" xml:space="preserve"><value>教学任务容量</value></data>
+  <data name="Exports.Columns.DemandRoom" xml:space="preserve"><value>最小教室容量</value></data>
+  <data name="Exports.Columns.DemandExtra" xml:space="preserve"><value>建议增额</value></data>
+  <data name="Exports.Columns.DemandAdvice" xml:space="preserve"><value>复核建议</value></data>
 </root>
