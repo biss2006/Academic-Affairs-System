@@ -22,6 +22,56 @@ namespace Jiaowu.Api.Tests;
 
 public sealed class CourseSelectionsControllerTests
 {
+    [Theory]
+    [InlineData(null, 1, 1, 4)]
+    [InlineData("2026", 1, 1, 7)]
+    [InlineData("2026001", 1, 0, 4)]
+    [InlineData("2026002", 0, 1, 6)]
+    [InlineData("missing", 0, 0, 3)]
+    public async Task Roster_batches_counts_and_preserves_unfiltered_options(
+        string? keyword, int students, int waiters, int maxCommands)
+    {
+        await using var connection = new SqliteConnection("Data Source=:memory:");
+        await connection.OpenAsync();
+        var commands = 0;
+        await using var db = new AppDbContext(new DbContextOptionsBuilder<AppDbContext>()
+            .UseSqlite(connection)
+            .LogTo(_ => commands++, [RelationalEventId.CommandExecuted]).Options);
+        await db.Database.EnsureCreatedAsync();
+        var data = await SeedFullOfferingAsync(db);
+        var waiter = await db.Students.SingleAsync(x => x.Id == data.FirstWaiterStudentId);
+        var otherClass = new AdministrativeClass
+        {
+            Code = "OTHER", Name = "Other class", Grade = 2025,
+            MajorId = await db.AdministrativeClasses.Select(x => x.MajorId).SingleAsync()
+        };
+        db.AdministrativeClasses.Add(otherClass);
+        waiter.AdministrativeClass = otherClass;
+        db.CourseEnrollments.Add(new CourseEnrollment
+        {
+            CourseSelectionOfferingId = data.OfferingId,
+            StudentId = data.FirstWaiterStudentId,
+            Status = CourseEnrollmentStatus.Waitlisted,
+            WaitlistedAt = DateTime.UtcNow
+        });
+        await db.SaveChangesAsync();
+        var controller = new CourseSelectionsController(db, new AdminDataScope());
+        commands = 0;
+        var result = Assert.IsType<OkObjectResult>(await controller.GetRoster(data.OfferingId, keyword: keyword));
+        var roster = JsonSerializer.SerializeToElement(result.Value);
+        Assert.Equal(1, roster.GetProperty("EnrolledCount").GetInt32());
+        Assert.Equal(1, roster.GetProperty("WaitlistedCount").GetInt32());
+        Assert.Equal(students, roster.GetProperty("StudentTotal").GetInt32());
+        Assert.Equal(waiters, roster.GetProperty("WaitlistTotal").GetInt32());
+        Assert.Equal(students, roster.GetProperty("Students").GetArrayLength());
+        Assert.Equal(waiters, roster.GetProperty("Waitlist").GetArrayLength());
+        var options = roster.GetProperty("FilterOptions");
+        Assert.Equal(2, options.GetProperty("Classes").GetArrayLength());
+        Assert.Equal(2, options.GetProperty("Grades").GetArrayLength());
+        Assert.Equal(1, options.GetProperty("Majors").GetArrayLength());
+        Assert.InRange(commands, 1, maxCommands);
+    }
+
     [Fact]
     public async Task Proxy_enrollment_checks_all_places_and_credits_before_changing_the_roster()
     {

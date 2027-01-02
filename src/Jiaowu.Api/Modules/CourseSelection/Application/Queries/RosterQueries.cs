@@ -67,17 +67,12 @@ internal sealed class RosterQueries(AppDbContext db, ICurrentUserDataScope curre
         var scope = currentUserDataScope.Current;
         if (!CanRead(offering.CollegeId, offering.Assigned)) return new RosterResult.Forbidden();
 
-        var enrolledSource = Enrolled(id);
-        var waitlistSource = db.CourseEnrollments.AsNoTracking()
-            .Where(x => x.CourseSelectionOfferingId == id && x.Status == CourseEnrollmentStatus.Waitlisted);
-        var enrolledCount = await enrolledSource.CountAsync(cancellationToken);
-        var waitlistedCount = await waitlistSource.CountAsync(cancellationToken);
         var rosterSource = db.CourseEnrollments.AsNoTracking().Where(x =>
             x.CourseSelectionOfferingId == id &&
             (x.Status == CourseEnrollmentStatus.Enrolled ||
              x.Status == CourseEnrollmentStatus.Waitlisted));
         var filterOptions = await rosterSource
-            .Select(x => new
+            .GroupBy(x => new
             {
                 Grade = x.Student!.AdministrativeClass!.Grade,
                 MajorId = x.Student.AdministrativeClass.MajorId,
@@ -85,8 +80,19 @@ internal sealed class RosterQueries(AppDbContext db, ICurrentUserDataScope curre
                 ClassId = x.Student.AdministrativeClassId,
                 ClassName = x.Student.AdministrativeClass.Name
             })
-            .Distinct()
+            .Select(g => new
+            {
+                g.Key.Grade,
+                g.Key.MajorId,
+                g.Key.MajorName,
+                g.Key.ClassId,
+                g.Key.ClassName,
+                Enrolled = g.Count(x => x.Status == CourseEnrollmentStatus.Enrolled),
+                Waitlisted = g.Count(x => x.Status == CourseEnrollmentStatus.Waitlisted)
+            })
             .ToListAsync(cancellationToken);
+        var enrolledCount = filterOptions.Sum(x => x.Enrolled);
+        var waitlistedCount = filterOptions.Sum(x => x.Waitlisted);
         if (grade.HasValue)
             rosterSource = rosterSource.Where(x => x.Student!.AdministrativeClass!.Grade == grade.Value);
         if (majorId.HasValue)
@@ -103,11 +109,19 @@ internal sealed class RosterQueries(AppDbContext db, ICurrentUserDataScope curre
         }
         var filtered = grade.HasValue || majorId.HasValue || administrativeClassId.HasValue ||
             !string.IsNullOrWhiteSpace(keyword);
-        enrolledSource = rosterSource.Where(x => x.Status == CourseEnrollmentStatus.Enrolled);
-        waitlistSource = rosterSource.Where(x => x.Status == CourseEnrollmentStatus.Waitlisted);
-        var enrolledTotal = filtered ? await enrolledSource.CountAsync(cancellationToken) : enrolledCount;
-        var waitlistedTotal = filtered ? await waitlistSource.CountAsync(cancellationToken) : waitlistedCount;
-        var students = await enrolledSource
+        var enrolledTotal = enrolledCount;
+        var waitlistedTotal = waitlistedCount;
+        if (filtered)
+        {
+            var totals = await rosterSource.GroupBy(x => x.Status)
+                .Select(g => new { Status = g.Key, Count = g.Count() })
+                .ToDictionaryAsync(x => x.Status, x => x.Count, cancellationToken);
+            enrolledTotal = totals.GetValueOrDefault(CourseEnrollmentStatus.Enrolled);
+            waitlistedTotal = totals.GetValueOrDefault(CourseEnrollmentStatus.Waitlisted);
+        }
+
+        var students = enrolledTotal == 0 ? [] : await rosterSource
+            .Where(x => x.Status == CourseEnrollmentStatus.Enrolled)
             .OrderBy(x => x.Student!.StudentNumber).ThenBy(x => x.Id)
             .Skip((studentPage - 1) * studentPageSize)
             .Take(studentPageSize)
@@ -123,7 +137,8 @@ internal sealed class RosterQueries(AppDbContext db, ICurrentUserDataScope curre
                 x.EnrolledAt
             })
             .ToListAsync(cancellationToken);
-        var waitlistedRows = await WaitlistOrder.Ordered(waitlistSource)
+        var waitlistSource = rosterSource.Where(x => x.Status == CourseEnrollmentStatus.Waitlisted);
+        var waitlistedRows = waitlistedTotal == 0 ? [] : await WaitlistOrder.Ordered(waitlistSource)
             .Skip((waitlistPage - 1) * waitlistPageSize)
             .Take(waitlistPageSize)
             .Select(x => new
