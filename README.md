@@ -8,7 +8,7 @@
   <img alt="TypeScript" src="https://img.shields.io/badge/TypeScript-7-3178C6?logo=typescript&logoColor=white">
   <img alt="MySQL 8.4" src="https://img.shields.io/badge/MySQL-8.4-4479A1?logo=mysql&logoColor=white">
   <img alt="Docker" src="https://img.shields.io/badge/Docker-ready-2496ED?logo=docker&logoColor=white">
-  <img alt="发布标签 v3.1.0" src="https://img.shields.io/badge/release-3.1.0-F59E0B">
+  <img alt="产品版本 v4.1.0" src="https://img.shields.io/badge/version-4.1.0-F59E0B">
   <a href="LICENSE"><img alt="License: GPL v3" src="https://img.shields.io/badge/License-GPL%20v3-blue.svg"></a>
 </p>
 
@@ -31,6 +31,19 @@
 免修、缓考按开课学院限定审核范围，课程替代按学生所在学院限定。审批沿用申请时保存的审核角色。每次审核在同一事务内保存决定、审核记录、相关成绩变更及已关联账号的学生通知。重复处理返回冲突。整张成绩单或该学生的成绩已经发布时，免修和缓考不能直接获批，申请保持待审，成绩调整需走成绩更正流程。课程替代通过后由培养方案和毕业审核读取，不改写成绩。
 
 这三类申请在写入时复核申请时间窗、课程资格和重复申请。申请、附件记录和审核人通知一并提交。通知按申请时的审核角色及账号的有效数据范围发送，同一账号只收一条。附件在事务外上传，提交失败且确认未提交时清理本次上传的文件。若提交结果无法确认，系统保留文件并记录存储键，供管理员核对。
+
+## v4.1.0 更新与升级
+
+| 使用者 | 本次变化 |
+| --- | --- |
+| 学生 | [从毕业模拟导入选课试排](#从毕业模拟到选课试排)，核对跨批次冲突，在同一批次内换课，失败保留原名额。 |
+| 校院教务 | 在非草稿选课批次查看候补需求和扩容建议，导出当前权限范围内的数据。通过[教学运行异常检测](#教学运行异常检测)跟进排课、容量、成绩等问题。 |
+| 申请人和审核人 | [审批时限与催办](#审批时限与催办)增加临期提示、超时筛选、课程申请站内催办及办结统计。 |
+| 校级管理人员 | 使用[学期初始化](#学期初始化)核对教学准备情况，按需复制另一学期的节次。 |
+
+从 v4.0.0 升级时，备份数据库并停止旧实例，用新版本执行 `--migrate-only`，确认 MySQL 已应用 `20270102041515_TeachingIssueNotes` 后再启动服务。升级后检查 `/health/live`、学期初始化及教学异常记录读写。回退应用时保留新增表和已写入的处理记录。
+
+本版还合并了工作台、收件箱、选课名单和候补排名的部分统计查询。前端路由按业务拆分，后端控制器写入统一由模块命令处理，详见[模块边界检查](#模块边界检查)。
 
 ## 项目概览
 
@@ -1007,7 +1020,7 @@ SQLite 开发环境直接使用在线备份 API。MySQL 环境需要在服务器
 - `.github/workflows/build-packages.yml` 和 `sign-packages.yml` 仅供发布入口调用。前者负责版本校验、前端构建、正式流程的后端测试和六平台打包，后者使用对应环境签名、验签。工具链和缓存配置位于 `.github/actions/`。
 - `.github/workflows/publish.yml` 处理非 beta 的 `v` 前缀版本标签，程序包签名校验通过、GHCR 多架构镜像推送成功后才创建 GitHub Release。预发布标签会标记为 Prerelease。最终压缩包工作流产物保留 7 天。
 - `.github/workflows/beta.yml` 处理 `v*-beta*` 标签，仅打包签名，最终产物保留 14 天。两个流程的中间产物只保留 1 天，过期后需重新运行完整流程。
-- 标签必须使用不带构建元数据的 SemVer，例如 `v3.1.0-beta3`，去掉 `v` 后应与 `versions.props` 中后端、前端和 Swagger 版本一致。手动选择标签时沿用标签规则。手动选择分支时仅允许 master，生成 `0.0.0-dev.<运行号>` 或 `0.0.0-beta.<运行号>` 测试包，不创建 Release。手动运行 publish 仍会推送带 manual 和 SHA 标签的镜像。
+- 标签必须使用不带构建元数据的 SemVer，例如 `v4.1.0`，去掉 `v` 后应与 `versions.props` 中后端、前端和 Swagger 版本一致。手动选择标签时沿用标签规则。手动选择分支时仅允许 master，生成 `0.0.0-dev.<运行号>` 或 `0.0.0-beta.<运行号>` 测试包，不创建 Release。手动运行 publish 仍会推送带 manual 和 SHA 标签的镜像。
 - 签名任务分别引用 GitHub 的 `production` 和 `beta` 环境。请在仓库设置中限制允许部署的分支与标签，将 `PACKAGE_SIGNING_PRIVATE_KEY_BASE64` 放在对应环境的 Secrets 中，移除不再需要的仓库级副本。可在环境变量（Variables）中设置独立可信 PEM 公钥的 Base64 值 `PACKAGE_SIGNING_PUBLIC_KEY_BASE64`。未设置时会告警，仅用签名私钥导出的公钥检查一致性，不能验证发布者身份。
 
 ### Gitea Actions
@@ -1060,7 +1073,7 @@ git.biss.click/biss/academic-affairs-system
 `manual-<run-number>`、`sha-<commit>` 镜像标签。
 
 Beta 构建使用 `.gitea/workflows/beta.yml`：推送 `v*-beta*` 标签（例如
-`v3.1.0-beta.1`）或在 Gitea Actions 中手动运行。工作流构建前端并发布、打包后端，
+`v4.1.0-beta.1`）或在 Gitea Actions 中手动运行。工作流构建前端并发布、打包后端，
 不运行测试，也不构建 Docker 镜像；压缩包和校验文件作为工作流产物保存，不创建
 Release。手动运行默认版本为 `0.0.0-beta.<run-number>`。
 
