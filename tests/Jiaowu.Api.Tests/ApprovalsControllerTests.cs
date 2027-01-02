@@ -31,6 +31,64 @@ namespace Jiaowu.Api.Tests;
 public sealed partial class ApprovalsControllerTests
 {
     [Fact]
+    public async Task Overdue_reminders_require_owner_snapshot_and_active_pending_state()
+    {
+        await using var fixture = await ApprovalFixture.CreateAsync();
+        var db = fixture.Db;
+        var reviewers = await AddCourseReviewersAsync(fixture);
+        var item = new CourseExemption
+        {
+            StudentId = fixture.Student.Id, TeachingTaskId = fixture.CurrentTask.Id, Reason = "private",
+            ReviewerRoleSnapshot = SystemRoles.CollegeAdmin, SubmittedAt = DateTime.UtcNow.AddDays(-10)
+        };
+        db.Add(item);
+        await db.SaveChangesAsync();
+        const string type = "CourseExemption";
+        var student = new ApprovalsController(db, new StudentDataScope(fixture.Student.UserId!.Value));
+        var stranger = new ApprovalsController(db, new StudentDataScope(Guid.NewGuid()));
+        var manager = new ApprovalsController(db, new ManagerDataScope());
+        Assert.IsType<ConflictObjectResult>(await student.Remind(type, item.Id, default));
+        db.Add(new SystemFeatureSetting { Key = "ApprovalTimeliness", IsEnabled = true });
+        await db.SaveChangesAsync();
+        Assert.IsType<NotFoundResult>(await stranger.Remind(type, item.Id, default));
+        var recent = new DeferredExam
+        {
+            StudentId = fixture.Student.Id, TeachingTaskId = fixture.CurrentTask.Id, Reason = "recent",
+            SubmittedAt = DateTime.UtcNow
+        };
+        db.Add(recent);
+        await db.SaveChangesAsync();
+        Assert.IsType<ConflictObjectResult>(await student.Remind("DeferredExam", recent.Id, default));
+        var notDue = await manager.GetPending(type: "DeferredExam", deadlineOnly: true);
+        Assert.Empty(Assert.IsType<ApprovalPendingResult>(Assert.IsType<OkObjectResult>(notDue.Result).Value).Items);
+        var pending = await manager.GetPending(type: type, deadlineOnly: true);
+        Assert.Single(Assert.IsType<ApprovalPendingResult>(Assert.IsType<OkObjectResult>(pending.Result).Value).Items);
+        Assert.IsType<NoContentResult>(await student.Remind(type, item.Id, default));
+        Assert.IsType<ConflictObjectResult>(await student.Remind(type, item.Id, default));
+        var messages = await db.Notifications.Include(x => x.Translations).ToListAsync();
+        Assert.Equal(3, messages.Count);
+        Assert.Contains(messages, x => x.UserId == reviewers.College);
+        Assert.Contains(messages, x => x.UserId == reviewers.Both);
+        Assert.All(messages, x => {
+            Assert.NotNull(x.ExternalDeliveryPlannedAt);
+            Assert.NotEmpty(x.Translations);
+            Assert.DoesNotContain("private", x.Content);
+        });
+        var progress = await student.GetProgress(type, item.Id, default);
+        var info = Assert.IsType<ApprovalProgressResponse>(Assert.IsType<OkObjectResult>(progress.Result).Value).Reminder;
+        Assert.NotNull(info);
+        Assert.False(info.CanSend);
+        Assert.NotNull(info.LastSentUtc);
+        var saved = await db.CourseExemptions.SingleAsync();
+        saved.Status = ApprovalStatus.Approved;
+        saved.ReviewedAt = DateTime.UtcNow;
+        await db.SaveChangesAsync();
+        Assert.IsType<NotFoundResult>(await student.Remind(type, item.Id, default));
+        var stats = Assert.IsType<CourseReviewEfficiency>(Assert.IsType<OkObjectResult>(await manager.CourseEfficiency(default)).Value);
+        Assert.Equal((1, 0), (stats.Count, stats.OnTime));
+    }
+
+    [Fact]
     public async Task Pending_timeliness_reports_missing_holiday_years_only_when_enabled()
     {
         await using var fixture = await ApprovalFixture.CreateAsync();

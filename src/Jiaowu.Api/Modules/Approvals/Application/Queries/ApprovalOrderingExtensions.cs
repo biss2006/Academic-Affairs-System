@@ -13,12 +13,13 @@ internal static class ApprovalOrderingExtensions
     }
 
     public static IQueryable<T> WhereApprovalBefore<T>(this IQueryable<T> source,
-        Expression<Func<T, DateTime>> selector, DateTime? cutoff)
+        Expression<Func<T, DateTime>> selector, DateTime? cutoff, bool exclusive = false)
     {
         if (!cutoff.HasValue) return source;
         var effectiveCutoff = cutoff.Value;
         Expression<Func<DateTime>> boundary = () => effectiveCutoff;
-        var body = Expression.LessThanOrEqual(selector.Body, boundary.Body);
+        var body = exclusive ? Expression.LessThan(selector.Body, boundary.Body)
+            : Expression.LessThanOrEqual(selector.Body, boundary.Body);
         return source.Where(Expression.Lambda<Func<T, bool>>(body, selector.Parameters));
     }
 

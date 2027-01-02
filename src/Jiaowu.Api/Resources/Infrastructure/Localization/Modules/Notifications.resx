@@ -197,4 +197,7 @@
   <data name="Notifications.Templates.Approvals.SubstitutionPendingDetail" xml:space="preserve"><value>{0} 申请用《{1}》替代《{2}》</value></data>
   <data name="Notifications.Templates.CourseSelection.Swapped" xml:space="preserve"><value>换课成功</value></data>
   <data name="Notifications.Templates.CourseSelection.SwapDetail" xml:space="preserve"><value>已从《{0}》（{1}）换至《{2}》（{3}）。</value></data>
+  <data name="Notifications.Templates.Approvals.ReminderTitle" xml:space="preserve"><value>{0} · 审批催办</value></data>
+  <data name="Notifications.Templates.Approvals.ReminderBody" xml:space="preserve"><value>申请已超过处理目标时间，申请人提醒您查看待办。</value></data>
+  <data name="Notifications.Templates.Approvals.ReminderSent" xml:space="preserve"><value>已向有权限的审核人发送站内催办。</value></data>
 </root>

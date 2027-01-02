@@ -20,6 +20,32 @@ const definition = computed(() => approvalDefinition(progressType.value));
 const progressId = ref("");
 const progressIncomplete = ref(false);
 const downloading = ref(false);
+const reminder = ref<Progress["reminder"]>();
+const sending = ref(false);
+
+function beijing(value: string) {
+  return new Date(value).toLocaleString(getDisplayLocale(), { timeZone: "Asia/Shanghai" });
+}
+
+async function remind() {
+  if (!reminder.value?.canSend || sending.value) return;
+  sending.value = true;
+  const current = request;
+  const type = progressType.value;
+  const id = progressId.value;
+  try {
+    await http.post(`/approvals/progress/${encodeURIComponent(type)}/${encodeURIComponent(id)}/remind`);
+    ElMessage.success(t("approvalReminder.sent"));
+    if (current === request && progressDialog.value) {
+      reminder.value = null;
+      await open(type, id);
+    }
+  } catch (error) {
+    ElMessage.error(apiErrorMessage(error));
+  } finally {
+    sending.value = false;
+  }
+}
 let request: AbortController | undefined;
 
 async function open(type: string, id: string) {
@@ -35,6 +61,7 @@ async function open(type: string, id: string) {
     progressType.value = type;
     progressId.value = id;
     progressSteps.value = data.steps;
+    reminder.value = data.reminder;
     progressIncomplete.value = data.historyIncomplete ?? false;
     progressDialog.value = true;
   } catch (error) {
@@ -66,6 +93,7 @@ defineExpose({ open });
     v-model="progressDialog"
     :title="`${approvalCountLabel(progressType)} · ${t('approvalProgress.title')}`"
     width="min(520px, 95vw)"
+    @close="request?.abort()"
   >
     <el-alert
       v-if="progressIncomplete"
@@ -88,6 +116,17 @@ defineExpose({ open });
       :closable="false"
       show-icon
     />
+    <div v-if="reminder">
+      <p>{{ t(reminder.canSend || reminder.lastSentUtc ? "approvalDeadlineOverdue" : "approvalDeadlineTarget", { time: beijing(reminder.deadlineUtc) }) }}</p>
+      <p v-if="reminder.lastSentUtc">{{ t("approvalReminder.last", { time: beijing(reminder.lastSentUtc) }) }}</p>
+      <p v-if="!reminder.canSend">{{ t("approvalReminder.next", { time: beijing(reminder.nextAllowedUtc) }) }}</p>
+      <el-alert v-if="reminder.missingHolidayYears.length" type="warning" :closable="false"
+        :title="t('approvalHolidayMissing', { years: reminder.missingHolidayYears.join(', ') })" />
+      <el-button v-if="reminder.canSend" type="primary" :loading="sending" @click="remind">
+        {{ t("approvalReminder.send") }}
+      </el-button>
+      <el-button v-else link type="primary" @click="open(progressType, progressId)">{{ t("businessLabels.refresh") }}</el-button>
+    </div>
     <ol class="approval-progress">
       <li v-for="(step, index) in progressSteps" :key="index">
         <strong>{{ progressLabel(step.kind) }}</strong>

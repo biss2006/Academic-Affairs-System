@@ -228,4 +228,6 @@
   <data name="Approvals.Pending.GradeTitle" xml:space="preserve"><value>《{0}》— {1}人</value></data>
   <data name="Approvals.Pending.CourseTitle" xml:space="preserve"><value>《{0}》</value></data>
   <data name="Approvals.Pending.ScoreChange" xml:space="preserve"><value>{0} → {1}：{2}</value></data>
+  <data name="Approvals.Reminder.Unavailable" xml:space="preserve"><value>未启用审批时限、尚未超时或仍在催办冷却期，请刷新进度。</value></data>
+  <data name="Approvals.Reminder.NoReviewer" xml:space="preserve"><value>未找到有权限的在岗审核账号，请联系教务。</value></data>
 </root>

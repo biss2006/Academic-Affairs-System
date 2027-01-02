@@ -228,4 +228,6 @@
   <data name="Approvals.Pending.GradeTitle" xml:space="preserve"><value>{0} — Student count: {1}</value></data>
   <data name="Approvals.Pending.CourseTitle" xml:space="preserve"><value>{0}</value></data>
   <data name="Approvals.Pending.ScoreChange" xml:space="preserve"><value>{0} → {1}: {2}</value></data>
+  <data name="Approvals.Reminder.Unavailable" xml:space="preserve"><value>Reminders are disabled, not yet due or on cooldown. Refresh the progress view.</value></data>
+  <data name="Approvals.Reminder.NoReviewer" xml:space="preserve"><value>No eligible reviewer is available. Contact academic administration.</value></data>
 </root>

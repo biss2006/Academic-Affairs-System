@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from "vue";
+import { computed, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { ElMessage } from "element-plus";
 import http, { apiErrorMessage } from "../../../api/http";
@@ -41,10 +41,39 @@ async function afterReview(item: PendingApproval) {
 }
 
 const timelinessEnabled = ref(false);
+const deadlineOnly = ref(false);
+interface Efficiency { count: number; onTime: number; averageHours: number }
+const efficiency = ref<Efficiency>();
+const checking = ref(false);
+async function checkEfficiency() {
+  if (checking.value) return;
+  checking.value = true;
+  efficiency.value = undefined;
+  try {
+    const { data } = await http.get<Efficiency>("/approvals/course-efficiency");
+    if (data) efficiency.value = data;
+  } catch (error) {
+    ElMessage.error(apiErrorMessage(error));
+  } finally {
+    checking.value = false;
+  }
+}
+const now = ref(Date.now());
+const warningWindowMs = 60 * 60 * 1000;
+watch(timelinessEnabled, (enabled, _, cleanup) => {
+  if (!enabled) return;
+  now.value = Date.now();
+  const timer = window.setInterval(() => { now.value = Date.now(); }, 60_000);
+  cleanup(() => window.clearInterval(timer));
+});
+
 function approvalDeadline(value: string) {
   const deadline = new Date(/(?:Z|[+-]\d\d:\d\d)$/i.test(value) ? value : value + 'Z');
   const label = new Intl.DateTimeFormat(getDisplayLocale(), { timeZone: 'Asia/Shanghai', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(deadline);
-  return t(Date.now() >= deadline.getTime() ? 'approvalDeadlineOverdue' : 'approvalDeadlineTarget', { time: label });
+  const remaining = deadline.getTime() - now.value;
+  if (remaining <= 0) return t('approvalDeadlineOverdue', { time: label });
+  if (remaining <= warningWindowMs) return t('approvalReminder.soon', { time: label });
+  return t('approvalDeadlineTarget', { time: label });
 }
 const pendingPage = ref(1);
 const oldestPending = ref<PendingApproval | null>(null);
@@ -102,7 +131,7 @@ async function load(): Promise<void> {
       if (sequence !== loadSequence) return;
       targetMissing.value = false;
       pending.value = [data];
-      timelinessEnabled.value = false;
+      timelinessEnabled.value = Boolean(data.deadlineUtc);
       pendingTotal.value = 1;
       pendingCounts.value = {};
     } else {
@@ -113,13 +142,16 @@ async function load(): Promise<void> {
           pageSize: approvalPageSize,
           oldestFirst: oldestFirst.value,
           type: selectedPendingType.value || undefined,
+          deadlineOnly: deadlineOnly.value || undefined,
           overdueHours: overdueOnly.value ? overdueHours.value : undefined,
         },
       });
       if (sequence !== loadSequence) return;
       pending.value = data.items;
+      now.value = Date.now();
       timelinessEnabled.value = data.timelinessEnabled;
       if (timelinessEnabled.value) oldestFirst.value = true;
+      else deadlineOnly.value = false;
       total = data.total;
       pendingTotal.value = total;
       pendingCounts.value = data.counts ?? {};
@@ -166,6 +198,8 @@ function approvalStageLabel(stage: string) {
 }
 
 function reset() {
+  deadlineOnly.value = false;
+  efficiency.value = undefined;
   loadSequence++;
   reviewDialog.value?.reset();
   pendingPage.value = 1;
@@ -205,6 +239,16 @@ defineExpose({ load, reset });
           load();
         "
       />
+      <template v-if="timelinessEnabled && !targetApprovalId">
+        <el-switch v-model="deadlineOnly" :active-text="t('approvalReminder.filter')"
+          @change="pendingPage = 1; load()" />
+        <el-button v-if="isManager" :loading="checking" @click="checkEfficiency">{{ t("approvalReminder.stats") }}</el-button>
+        <small v-if="isManager && efficiency">{{ efficiency.count ? t("approvalReminder.summary", {
+          count: efficiency.count,
+          rate: (efficiency.onTime / efficiency.count).toLocaleString(getDisplayLocale(), { style: "percent", maximumFractionDigits: 1 }),
+          hours: efficiency.averageHours.toLocaleString(getDisplayLocale()),
+        }) : t("approvalReminder.empty") }}</small>
+      </template>
       <div class="approval-overdue-filter">
         <el-switch
           v-model="overdueOnly"

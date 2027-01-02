@@ -116,6 +116,17 @@ export default {
   approvalHolidayMissing: "未发现 {years} 年的已启用节假日同步数据，处理目标可能不准确，请联系管理员核查校历。",
   approvalCurrentCycleOnly: "这里只展示当前提交轮次。",
   approvalTeacherCurrentCycle: "这里只展示当前课程申报轮次。",
+  approvalReminder: {
+    soon: "一小时内到期 · {time}（北京时间）",
+    send: "发送站内催办",
+    sent: "已发送站内催办",
+    last: "最近催办 · {time}（北京时间）",
+    next: "可催办时间 · {time}（北京时间）",
+    filter: "只看超过处理目标的待办",
+    stats: "课程审批效率",
+    summary: "当前权限范围内最近办结的 {count} 件免修、缓考和课程替代申请（最多 100 件）· 按时办结率 {rate} · 平均耗时 {hours} 小时",
+    empty: "暂无已办结的课程申请",
+  },
   approvalOverdue: {
     only: "只看等待超过",
     hours: "小时",

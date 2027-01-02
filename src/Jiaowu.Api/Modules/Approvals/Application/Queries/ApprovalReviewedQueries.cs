@@ -1,6 +1,7 @@
 using Jiaowu.Api.Domain.Academic;
 using Jiaowu.Api.Domain.Identity;
 using Jiaowu.Api.Infrastructure.Auth;
+using Jiaowu.Api.Infrastructure.Approvals;
 using Jiaowu.Api.Infrastructure.Persistence;
 using Jiaowu.Api.Modules.Approvals.Contracts;
 using Microsoft.EntityFrameworkCore;
@@ -9,6 +10,26 @@ namespace Jiaowu.Api.Modules.Approvals.Application.Queries;
 
 internal sealed class ApprovalReviewedQueries(AppDbContext db, ApprovalQueryScope scope)
 {
+    public async Task<CourseReviewEfficiency?> EfficiencyAsync(CancellationToken ct)
+    {
+        if (!await db.SystemFeatureSettings.AnyAsync(x => x.Key == "ApprovalTimeliness" && x.IsEnabled, ct))
+            return null;
+        const int sampleSize = 100;
+        var reviews = scope.Courses.Exemptions
+            .Select(x => new { x.Id, x.SubmittedAt, x.ReviewedAt, x.Status, Kind = 1 })
+            .Concat(scope.Courses.Deferred.Select(x => new { x.Id, x.SubmittedAt, x.ReviewedAt, x.Status, Kind = 2 }))
+            .Concat(scope.Courses.Substitutions.Select(x => new { x.Id, x.SubmittedAt, x.ReviewedAt, x.Status, Kind = 3 }));
+        var sample = await reviews.Where(x => x.ReviewedAt >= x.SubmittedAt &&
+                (x.Status == ApprovalStatus.Approved || x.Status == ApprovalStatus.Rejected))
+            .OrderByDescending(x => x.ReviewedAt).ThenBy(x => x.Kind).ThenBy(x => x.Id)
+            .Take(sampleSize).ToListAsync(ct);
+        if (sample.Count == 0) return new(0, 0, 0);
+        var holidays = await ApprovalTimeliness.HolidaysAsync(db, ct);
+        return new(sample.Count, sample.Count(x => x.ReviewedAt <=
+            ApprovalTimeliness.DeadlineUtc(x.SubmittedAt, holidays)),
+            Math.Round(sample.Average(x => (x.ReviewedAt!.Value - x.SubmittedAt).TotalHours), 1));
+    }
+
     public async Task<ApprovalReviewedResult> GetAsync(int page, int pageSize, CancellationToken ct)
     {
         var userId = scope.Current.UserId;

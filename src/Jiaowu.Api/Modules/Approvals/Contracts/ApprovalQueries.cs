@@ -12,10 +12,17 @@ public sealed class ApprovalReviewedItem
     public string? Comment { get; init; }
     public bool? Approved { get; init; }
 }
+public sealed record CourseReviewEfficiency(int Count, int OnTime, double AverageHours);
 public sealed record ApprovalReviewedResult(IReadOnlyList<ApprovalReviewedItem> Items, int Total);
 public sealed record ApprovalPendingResult(IReadOnlyCollection<ApprovalItem> Items, int Total, int Page, int PageSize, IReadOnlyDictionary<string, int> Counts, bool TimelinessEnabled = false);
 public sealed record ApprovalProgressStep(string Kind, DateTime Time, string? Comment);
-public sealed record ApprovalProgressResponse(string Type, Guid Id, IReadOnlyList<ApprovalProgressStep> Steps, bool HistoryIncomplete = false);
+public sealed record ApprovalProgressResponse(string Type, Guid Id, IReadOnlyList<ApprovalProgressStep> Steps, bool HistoryIncomplete = false)
+{
+    public CourseReminderInfo? Reminder { get; init; }
+}
+
+public sealed record CourseReminderInfo(DateTime DeadlineUtc, DateTime? LastSentUtc, DateTime NextAllowedUtc,
+    bool CanSend, int[] MissingHolidayYears);
 
 public sealed class ApprovalAuditItem
 {

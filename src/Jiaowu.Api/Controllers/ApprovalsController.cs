@@ -76,8 +76,16 @@ public sealed partial class ApprovalsController(
     public async Task<ActionResult<ApprovalProgressResponse>> GetProgress(string type, Guid id, CancellationToken ct)
     {
         var progress = await ProgressQueries.GetAsync(type, id, ct);
-        return progress is null ? NotFound() : Ok(progress);
+        if (progress is null) return NotFound();
+        if (scope.Current.IsInRole(SystemRoles.Student))
+            progress = progress with { Reminder = await new CourseReminder(db, scope.Current.UserId).GetAsync(type, id, ct) };
+        return Ok(progress);
     }
+
+    [HttpPost("progress/{type}/{id:guid}/remind")]
+    [Authorize(Roles = SystemRoles.Student)]
+    public async Task<ActionResult> Remind(string type, Guid id, CancellationToken ct) =>
+        this.ApprovalResponse(await new CourseReminder(db, scope.Current.UserId).SendAsync(type, id, ct), ConflictProblem);
 
     // This list is based on saved reviewer identities, never on the current
     // status alone: a later reviewer may already have advanced the workflow.
@@ -91,6 +99,14 @@ public sealed partial class ApprovalsController(
         return Ok(await new ApprovalReviewedQueries(db, QueryScope).GetAsync(page, pageSize, ct));
     }
 
+    [HttpGet("course-efficiency")]
+    [Authorize(Roles = Managers)]
+    public async Task<ActionResult> CourseEfficiency(CancellationToken ct)
+    {
+        var stats = await new ApprovalReviewedQueries(db, QueryScope).EfficiencyAsync(ct);
+        return stats is null ? NoContent() : Ok(stats);
+    }
+
     [HttpGet("pending")]
     [Authorize(Roles = Managers + "," + SystemRoles.Teacher + "," + SystemRoles.Counselor + "," + SystemRoles.DormitoryAdmin + "," + SystemRoles.StudentAffairsAdmin + "," + SystemRoles.Leader)]
     public async Task<ActionResult<ApprovalPendingResult>> GetPending(
@@ -99,14 +115,14 @@ public sealed partial class ApprovalsController(
         CancellationToken ct = default,
         bool oldestFirst = false,
         string? type = null,
-        int? overdueHours = null)
+        int? overdueHours = null, bool deadlineOnly = false)
     {
         if (page < 1 || pageSize is < 1 or > 100 || (long)page * pageSize > 100000)
             return ValidationProblem(SharedResourceText.Get("Approvals.Pagination.Invalid"));
         if (overdueHours is < 1 or > 8760)
             return ValidationProblem(SharedResourceText.Get("Approvals.Settings.WaitDurationRange"));
 
-        return Ok(await PendingQueries.ListAsync(page, pageSize, oldestFirst, type, overdueHours, ct));
+        return Ok(await PendingQueries.ListAsync(page, pageSize, oldestFirst, type, overdueHours, ct, deadlineOnly));
     }
 
     [HttpGet("pending/{type}/{id:guid}")]

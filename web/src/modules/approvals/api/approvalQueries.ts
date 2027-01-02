@@ -35,6 +35,13 @@ export interface GradeRecordOption {
 }
 
 export interface Progress {
+  reminder?: {
+    deadlineUtc: string;
+    lastSentUtc?: string | null;
+    nextAllowedUtc: string;
+    canSend: boolean;
+    missingHolidayYears: number[];
+  } | null;
   steps: { kind: string; time: string; comment?: string | null }[];
   historyIncomplete?: boolean;
 }

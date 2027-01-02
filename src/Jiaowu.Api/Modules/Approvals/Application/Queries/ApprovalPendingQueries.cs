@@ -28,8 +28,8 @@ internal sealed class ApprovalPendingQueries(AppDbContext db, ApprovalQueryScope
             x.Reason, x.SubmittedAt, x.Student.AdministrativeClass!.Major!.College!.Name);
 
     public Task<ApprovalPendingResult> ListAsync(
-        int page, int pageSize, bool oldestFirst, string? type, int? overdueHours, CancellationToken ct) =>
-        LoadAsync(page, pageSize, oldestFirst, type, overdueHours, null, null, ct);
+        int page, int pageSize, bool oldestFirst, string? type, int? overdueHours, CancellationToken ct, bool deadlineOnly = false) =>
+        LoadAsync(page, pageSize, oldestFirst, type, overdueHours, null, null, ct, deadlineOnly);
 
     public async Task<ApprovalItem?> FindAsync(string type, Guid id, Guid? secondaryId, CancellationToken ct)
     {
@@ -41,11 +41,23 @@ internal sealed class ApprovalPendingQueries(AppDbContext db, ApprovalQueryScope
 
     private async Task<ApprovalPendingResult> LoadAsync(
         int page, int pageSize, bool oldestFirst, string? type, int? overdueHours,
-        Guid? targetId, Guid? targetSecondaryId, CancellationToken ct)
+        Guid? targetId, Guid? targetSecondaryId, CancellationToken ct, bool deadlineOnly = false)
     {
         var timelinessEnabled = await db.SystemFeatureSettings.AsNoTracking().AnyAsync(x => x.Key == "ApprovalTimeliness" && x.IsEnabled, ct);
         if (timelinessEnabled) oldestFirst = true;
         var cutoff = overdueHours.HasValue ? DateTime.UtcNow.AddHours(-overdueHours.Value) : (DateTime?)null;
+        List<AcademicCalendarEvent>? holidays = null;
+        var exclusive = false;
+        if (deadlineOnly && timelinessEnabled)
+        {
+            holidays = await ApprovalTimeliness.HolidaysAsync(db, ct);
+            var boundary = ApprovalTimeliness.OverdueBeforeUtc(DateTime.UtcNow, holidays);
+            if (cutoff is null || boundary <= cutoff)
+            {
+                cutoff = boundary;
+                exclusive = true;
+            }
+        }
         var take = checked(page * pageSize);
         var selectedType = string.IsNullOrWhiteSpace(type) ? null : type;
         var counts = new Dictionary<string, int>();
@@ -77,7 +89,7 @@ internal sealed class ApprovalPendingQueries(AppDbContext db, ApprovalQueryScope
                 return;
             }
 
-            var query = source.WhereApprovalBefore(submittedAt, cutoff);
+            var query = source.WhereApprovalBefore(submittedAt, cutoff, exclusive);
             var count = await query.CountAsync(ct);
             if (count == 0) return;
 
@@ -321,9 +333,7 @@ internal sealed class ApprovalPendingQueries(AppDbContext db, ApprovalQueryScope
             .ToArray();
         if (timelinessEnabled && pageItems.Length > 0)
         {
-            var holidays = await db.AcademicCalendarEvents.AsNoTracking()
-                .Where(x => x.IsEnabled && x.Source == AcademicCalendarEventSource.HolidayCn && x.IsOffDay != null)
-                .ToListAsync(ct);
+            holidays ??= await ApprovalTimeliness.HolidaysAsync(db, ct);
             pageItems = pageItems.Select(x =>
             {
                 var deadline = ApprovalTimeliness.DeadlineUtc(x.Time, holidays);

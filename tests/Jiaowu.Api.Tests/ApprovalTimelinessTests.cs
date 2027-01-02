@@ -32,6 +32,19 @@ public sealed class ApprovalTimelinessTests
         Assert.Equal(Utc("2026-12-03T12:00:00+08:00"), ApprovalTimeliness.DeadlineUtc(Utc("2026-12-01T16:00:00+08:00"), holidays));
     }
 
+    [Theory]
+    [InlineData("2026-12-05T00:00:00+08:00", "2026-12-04T16:00:00+08:00")]
+    [InlineData("2026-12-07T11:59:59+08:00", "2026-12-04T16:00:00+08:00")]
+    [InlineData("2026-12-07T12:00:00+08:00", "2026-12-07T00:00:00+08:00")]
+    public void Overdue_filter_matches_exact_deadline(string current, string expected)
+    {
+        var now = Utc(current);
+        var boundary = ApprovalTimeliness.OverdueBeforeUtc(now, []);
+        Assert.Equal(Utc(expected), boundary);
+        Assert.True(ApprovalTimeliness.DeadlineUtc(boundary.AddTicks(-1), []) <= now);
+        Assert.True(ApprovalTimeliness.DeadlineUtc(boundary, []) > now);
+    }
+
     [Fact]
     public void Uses_cutoff_and_weekend_boundaries()
     {

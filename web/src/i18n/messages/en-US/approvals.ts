@@ -117,6 +117,17 @@ export default {
   approvalCurrentCycleOnly: "Only the current submission cycle is shown.",
   approvalTeacherCurrentCycle:
     "Only the current course application cycle is shown.",
+  approvalReminder: {
+    soon: "Due within one hour · {time} (Beijing time)",
+    send: "Send in-app reminder",
+    sent: "Reminder sent",
+    last: "Last reminder · {time} (Beijing time)",
+    next: "Reminder available · {time} (Beijing time)",
+    filter: "Only past the target deadline",
+    stats: "Course review efficiency",
+    summary: "Latest {count} completed exemption, deferral and substitution requests in scope (up to 100) · {rate} on time · {hours} hours on average",
+    empty: "No completed course requests",
+  },
   approvalOverdue: {
     only: "Waiting longer than",
     hours: "hours",

@@ -120,6 +120,8 @@ test('admin saves archive departments and inspects a filtered audit record', asy
 })
 
 test('pending items warn when holiday data is missing', async ({ page }) => {
+  await page.clock.install({ time: new Date("2027-01-01T03:59:30Z") })
+  let deadlineOnly = false
   const user = { id: 'reviewer', userName: 'reviewer', displayName: '审核员', roles: ['AcademicAdmin'], permissions: [], effectiveDataScope: 'All' }
   await page.addInitScript(savedUser => {
     localStorage.setItem('jiaowu_token', 'test-token')
@@ -129,6 +131,8 @@ test('pending items warn when holiday data is missing', async ({ page }) => {
   }, user)
   await page.route(url => url.pathname.startsWith('/api/'), async route => {
     const path = new URL(route.request().url()).pathname
+    if (path === '/api/approvals/course-efficiency') return route.fulfill({ json: { count: 5, onTime: 4, averageHours: 12.5 } })
+    if (path === '/api/approvals/pending') deadlineOnly = new URL(route.request().url()).searchParams.get('deadlineOnly') === 'true'
     if (path === '/api/approvals/pending') return route.fulfill({ json: { items: [{ id: 'item-1', type: 'CourseExemption', title: '测试申请', desc: '申请事由', time: '2026-12-31T08:00:00Z', deadlineUtc: '2027-01-01T04:00:00Z', missingHolidayYears: [2026, 2027], college: '学院' }], total: 1, page: 1, pageSize: 20, counts: { CourseExemption: 1 }, timelinessEnabled: true } })
     if (path === '/api/auth/me') return route.fulfill({ json: user })
     if (path === '/api/approvals/reviewed') return route.fulfill({ json: { items: [], total: 0 } })
@@ -138,7 +142,13 @@ test('pending items warn when holiday data is missing', async ({ page }) => {
   await page.goto('/approvals?tab=pending')
   const card = page.locator('.appr-card').filter({ hasText: '测试申请' })
   await expect(card.getByText('未发现 2026, 2027 年的已启用节假日同步数据，处理目标可能不准确，请联系管理员核查校历。')).toBeVisible()
-  await expect(card.getByText(/北京时间/)).toBeVisible()
+  await expect(card.getByText(/一小时内到期/)).toBeVisible()
+  await page.clock.fastForward(61_000)
+  await expect(card.getByText(/已超时/)).toBeVisible()
+  await page.getByText('只看超过处理目标的待办').click()
+  await expect.poll(() => deadlineOnly).toBe(true)
+  await page.getByRole('button', { name: '课程审批效率' }).click()
+  await expect(page.getByText(/按时办结率 80%/)).toBeVisible()
 })
 
 test('a teacher can open a specific attendance appeal and return to all pending items', async ({ page }) => {
@@ -341,6 +351,39 @@ for (const scenario of cases) test(`${scenario.type} ${scenario.stage ?? 'review
   await expect(card).toHaveCount(0)
   expect(reviewed).toBe(true)
   expect(pageErrors).toEqual([])
+})
+
+test('student reminder refreshes progress and prevents another submission', async ({ page }) => {
+  const user = { id: 'student', userName: 'student', displayName: '学生', roles: ['Student'], permissions: [], effectiveDataScope: 'Self' }
+  await page.addInitScript((savedUser) => {
+    localStorage.setItem('jiaowu_token', 'test-token')
+    localStorage.setItem('jiaowu_user', JSON.stringify(savedUser))
+    localStorage.setItem('jiaowu_access_expires_at', '2099-01-01T00:00:00Z')
+    localStorage.setItem('jiaowu_session_expires_at', '2099-01-01T00:00:00Z')
+  }, user)
+  let sends = 0
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.route(url => url.pathname.startsWith('/api/'), async route => {
+    const path = new URL(route.request().url()).pathname
+    if (path === '/api/approvals/progress/CourseExemption/item-1/remind' && route.request().method() === 'POST') {
+      sends++
+      return route.fulfill({ status: 204 })
+    }
+    if (path === '/api/approvals/progress/CourseExemption/item-1')
+      return route.fulfill({ json: { steps: [], reminder: {
+        deadlineUtc: '2026-01-01T00:00:00Z', missingHolidayYears: [], canSend: !sends,
+        lastSentUtc: sends ? '2026-02-01T00:00:00Z' : null, nextAllowedUtc: '2026-02-02T00:00:00Z',
+      } } })
+    if (path === '/api/auth/me') return route.fulfill({ json: user })
+    if (path === '/api/plugins/runtime' || path.startsWith('/api/approvals/')) return route.fulfill({ json: [] })
+    return route.fulfill({ json: {} })
+  })
+  await page.goto('/approvals?progressType=CourseExemption&progressId=item-1')
+  const dialog = page.getByRole('dialog')
+  await dialog.getByRole('button', { name: '发送站内催办' }).click()
+  await expect(dialog.getByText(/最近催办/)).toBeVisible()
+  await expect(dialog.getByRole('button', { name: '发送站内催办' })).toHaveCount(0)
+  expect(sends).toBe(1)
 })
 
 test('a student can open status change progress from a link', async ({ page }) => {

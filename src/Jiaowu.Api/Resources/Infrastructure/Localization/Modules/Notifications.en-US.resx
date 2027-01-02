@@ -197,4 +197,7 @@ Prioritize entering retake grades for the following students graduating in {3} a
   <data name="Notifications.Templates.Approvals.SubstitutionPendingDetail" xml:space="preserve"><value>{0} requested to use {1} in place of {2}.</value></data>
   <data name="Notifications.Templates.CourseSelection.Swapped" xml:space="preserve"><value>Class swap completed</value></data>
   <data name="Notifications.Templates.CourseSelection.SwapDetail" xml:space="preserve"><value>You switched from {0} ({1}) to {2} ({3}).</value></data>
+  <data name="Notifications.Templates.Approvals.ReminderTitle" xml:space="preserve"><value>{0} · Review reminder</value></data>
+  <data name="Notifications.Templates.Approvals.ReminderBody" xml:space="preserve"><value>The target time has passed. The applicant asks you to review the pending request.</value></data>
+  <data name="Notifications.Templates.Approvals.ReminderSent" xml:space="preserve"><value>An in-app reminder was sent to eligible reviewers.</value></data>
 </root>

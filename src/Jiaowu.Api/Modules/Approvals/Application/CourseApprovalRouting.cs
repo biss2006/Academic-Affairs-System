@@ -32,8 +32,8 @@ internal sealed class CourseApprovalRouting(AppDbContext db)
         await db.ApprovalRouteSettings.AsNoTracking().Where(x => x.Type == type)
             .Select(x => x.ReviewerRole).FirstOrDefaultAsync(ct) ?? AnyManager;
 
-    public async Task QueueAsync(string type, Guid id, string reviewerRole, Guid collegeId,
-        NotificationText title, NotificationText content, CancellationToken ct)
+    public async Task<int> QueueAsync(string type, Guid id, string reviewerRole, Guid collegeId,
+        NotificationText title, NotificationText content, CancellationToken ct, Guid? reminderApplicant = null)
     {
         var college = reviewerRole is AnyManager or SystemRoles.CollegeAdmin;
         var academic = reviewerRole is AnyManager or SystemRoles.AcademicAdmin;
@@ -49,13 +49,18 @@ internal sealed class CourseApprovalRouting(AppDbContext db)
                           where user.IsEnabled && candidates.Contains(user.Id)
                           select new { user.Id, user.CollegeId, membership.Role }).ToListAsync(ct);
         var link = $"/approvals?tab=pending&type={type}&id={id}";
+        var sent = 0;
         foreach (var recipient in rows.GroupBy(x => new { x.Id, x.CollegeId }))
         {
             var roles = recipient.Select(x => x.Role).ToHashSet(StringComparer.OrdinalIgnoreCase);
             var scope = new CurrentUserScope(recipient.Key.Id, null, recipient.Key.CollegeId,
                 EffectiveDataScopeResolver.Resolve(roles), roles);
-            if (scope.CanAccessCollege(collegeId))
-                db.Notifications.Add(NotificationText.Create(scope.UserId, title, content, link, NotificationCategory.Approval));
+            if (scope.UserId == reminderApplicant || !scope.CanAccessCollege(collegeId)) continue;
+            var message = NotificationText.Create(scope.UserId, title, content, link, NotificationCategory.Approval);
+            if (reminderApplicant.HasValue) message.ExternalDeliveryPlannedAt = DateTime.UtcNow;
+            db.Notifications.Add(message);
+            sent++;
         }
+        return sent;
     }
 }
