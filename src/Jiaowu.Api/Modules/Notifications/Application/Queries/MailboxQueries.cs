@@ -32,33 +32,24 @@ internal sealed class MailboxQueries(AppDbContext db, CurrentUserScope current)
             source = source.Where(x => !x.IsRead);
         if (category.HasValue)
             source = source.Where(x => x.Category == category);
-        if (!string.IsNullOrWhiteSpace(keyword))
-        {
-            var value = keyword.Trim();
-            source = source.Where(x =>
-                x.Title.Contains(value) ||
-                x.Content.Contains(value) ||
-                x.Translations.Any(t => t.Culture == culture &&
-                    (t.Title.Contains(value) || t.Content.Contains(value))));
-        }
-
         if (after is not null)
         {
             source = source.Where(x => x.CreatedAt < after.CreatedAt ||
                 x.CreatedAt == after.CreatedAt && x.Id.CompareTo(after.Id) < 0);
         }
 
-        var rows = await source
-            .OrderByDescending(x => x.CreatedAt)
-            .ThenByDescending(x => x.Id)
-            .Take(pageSize + 1)
-            .Select(x => new
+        var value = string.IsNullOrWhiteSpace(keyword) ? null : keyword.Trim();
+        var inbox =
+            from x in source
+            from translation in x.Translations.Where(t => t.Culture == culture).DefaultIfEmpty()
+            where value == null || x.Title.Contains(value) || x.Content.Contains(value) ||
+                (translation != null && (translation.Title.Contains(value) || translation.Content.Contains(value)))
+            orderby x.CreatedAt descending, x.Id descending
+            select new
             {
                 x.Id,
-                Title = x.Translations.Where(t => t.Culture == culture).Select(t => t.Title)
-                    .FirstOrDefault() ?? x.Title,
-                Content = x.Translations.Where(t => t.Culture == culture).Select(t => t.Content)
-                    .FirstOrDefault() ?? x.Content,
+                Title = translation == null ? x.Title : translation.Title,
+                Content = translation == null ? x.Content : translation.Content,
                 x.Category,
                 x.IsRead,
                 x.LinkUrl,
@@ -70,14 +61,12 @@ internal sealed class MailboxQueries(AppDbContext db, CurrentUserScope current)
                     : x.MessageDispatch.AudienceName,
                 IsManual = x.MessageDispatchId != null,
                 x.CreatedAt
-            })
-            .ToListAsync(cancellationToken);
+            };
+        var rows = await inbox.Take(pageSize + 1).ToListAsync(cancellationToken);
         var hasMore = rows.Count > pageSize;
         var items = rows.Take(pageSize).ToArray();
         var last = items.LastOrDefault();
 
-        var unreadCount = await db.Notifications
-            .CountAsync(x => x.UserId == userId && !x.IsRead, cancellationToken);
         var unreadByCategory = await db.Notifications.AsNoTracking()
             .Where(x => x.UserId == userId && !x.IsRead)
             .GroupBy(x => x.Category)
@@ -92,7 +81,7 @@ internal sealed class MailboxQueries(AppDbContext db, CurrentUserScope current)
                 ? CursorToken.Encode(new NotificationCursor(last.CreatedAt, last.Id))
                 : null,
             PageSize = pageSize,
-            UnreadCount = unreadCount,
+            UnreadCount = unreadByCategory.Sum(x => x.Count),
             UnreadByCategory = unreadByCategory
         });
     }

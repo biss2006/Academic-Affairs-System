@@ -15,6 +15,7 @@ using Microsoft.AspNetCore.Mvc.ModelBinding.Validation;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
@@ -82,6 +83,51 @@ public sealed class NotificationsControllerTests
     }
 
     [Fact]
+    public async Task Filtered_inbox_keeps_account_wide_unread_counts_across_pages_in_two_queries()
+    {
+        var commands = 0;
+        await using var fixture = await NotificationFixture.CreateAsync(_ => commands++);
+        var user = fixture.Sender.Id;
+        var db = fixture.Db;
+        db.Notifications.AddRange(
+            new Notification { UserId = user, Title = "A", Content = "match", Category = NotificationCategory.Schedule },
+            new Notification { UserId = user, Title = "B", Content = "match", Category = NotificationCategory.Schedule },
+            new Notification { UserId = user, Title = "C", Content = "other" },
+            new Notification { UserId = user, Title = "D", Content = "match", IsRead = true },
+            new Notification { UserId = fixture.CollegeRecipient.Id, Title = "E", Content = "match", Category = NotificationCategory.Schedule });
+        await db.SaveChangesAsync();
+        var controller = new NotificationsController(db, new TestDataScope(user, fixture.FirstCollege.Id));
+
+        async Task<JsonElement> ReadPage(string? cursor)
+        {
+            commands = 0;
+            var response = Assert.IsType<OkObjectResult>(await controller.GetNotifications(
+                true, NotificationCategory.Schedule, "match", cursor, pageSize: 1));
+            var page = JsonSerializer.SerializeToElement(response.Value);
+            Assert.Equal(3, page.GetProperty("UnreadCount").GetInt32());
+            var counts = page.GetProperty("UnreadByCategory").EnumerateArray()
+                .ToDictionary(x => (NotificationCategory)x.GetProperty("Category").GetInt32(), x => x.GetProperty("Count").GetInt32());
+            Assert.Equal(2, counts[NotificationCategory.Schedule]);
+            Assert.Equal(1, counts[NotificationCategory.General]);
+            Assert.InRange(commands, 1, 2);
+            return page;
+        }
+
+        var first = await ReadPage(null);
+        Assert.True(first.GetProperty("HasMore").GetBoolean());
+        var second = await ReadPage(first.GetProperty("NextCursor").GetString());
+        Assert.False(second.GetProperty("HasMore").GetBoolean());
+        Assert.NotEqual(first.GetProperty("Items")[0].GetProperty("Id").GetGuid(),
+            second.GetProperty("Items")[0].GetProperty("Id").GetGuid());
+
+        await controller.MarkAllRead(default);
+        var empty = Assert.IsType<OkObjectResult>(await controller.GetNotifications(true, null, null));
+        var payload = JsonSerializer.SerializeToElement(empty.Value);
+        Assert.Equal(0, payload.GetProperty("UnreadCount").GetInt32());
+        Assert.Empty(payload.GetProperty("UnreadByCategory").EnumerateArray());
+    }
+
+    [Fact]
     public async Task Inbox_localizes_system_templates_and_preserves_literal_messages()
     {
         await using var fixture = await NotificationFixture.CreateAsync();
@@ -118,6 +164,9 @@ public sealed class NotificationsControllerTests
             var chineseTemplate = Assert.Single(chinese, item => item.GetProperty("Id").GetGuid() == englishTemplate.GetProperty("Id").GetGuid());
             Assert.NotEqual(englishTitle, chineseTemplate.GetProperty("Title").GetString());
             Assert.Contains("物理实验", chineseTemplate.GetProperty("Content").GetString());
+            var originalTitle = chineseTemplate.GetProperty("Title").GetString();
+            var match = Assert.Single(await ReadInbox("en-US", originalTitle));
+            Assert.Equal(englishTitle, match.GetProperty("Title").GetString());
         }
         finally
         {
@@ -740,14 +789,14 @@ public sealed class NotificationsControllerTests
         public TeachingTask OwnTask { get; }
         public TeachingTask OtherTask { get; }
 
-        public static async Task<NotificationFixture> CreateAsync()
+        public static async Task<NotificationFixture> CreateAsync(Action<string>? onCommand = null)
         {
             var connection = new SqliteConnection("Data Source=:memory:");
             await connection.OpenAsync();
-            var options = new DbContextOptionsBuilder<AppDbContext>()
-                .UseSqlite(connection)
-                .Options;
-            var db = new AppDbContext(options);
+            var options = new DbContextOptionsBuilder<AppDbContext>().UseSqlite(connection);
+            if (onCommand != null)
+                options.LogTo(onCommand, [RelationalEventId.CommandExecuted]);
+            var db = new AppDbContext(options.Options);
             await db.Database.EnsureCreatedAsync();
 
             var firstCollege = new College
