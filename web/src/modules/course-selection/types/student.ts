@@ -4,11 +4,16 @@ export interface StudentSchedule extends CourseSchedule {
   classroomName: string;
 }
 
-export interface StudentOffering {
-  id: string;
-  courseCode: string;
+export interface OtherRoundClass {
+  courseId: string;
   courseName: string;
   taskNumber: string;
+  schedules: StudentSchedule[];
+}
+
+export interface StudentOffering extends OtherRoundClass {
+  id: string;
+  courseCode: string;
   credits: number;
   teacherNames: string[];
   enrollmentStatus: string;
@@ -18,7 +23,6 @@ export interface StudentOffering {
   isFlexible: boolean;
   waitlistPosition?: number;
   waitlistedCount: number;
-  schedules: StudentSchedule[];
 }
 
 export interface PreviewEntry extends StudentSchedule {

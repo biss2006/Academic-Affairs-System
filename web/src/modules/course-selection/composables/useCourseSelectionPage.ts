@@ -6,7 +6,22 @@ import http, { apiErrorMessage } from "../../../api/http"
 import { useAuthStore } from "../../../stores/auth"
 import { defaultAcademicTermId } from "../../../utils/academicTerms"
 
+import { useRoute } from "vue-router"
+import { usePlanningTrial } from "../../../stores/planningTrial"
+import { usePluginStore } from "../../../stores/plugins"
+import type { OtherRoundClass } from "../types/student"
+
 export function useCourseSelectionPage() {
+  const route = useRoute();
+  const planning = usePlanningTrial();
+  const plugins = usePluginStore();
+  const otherRoundClasses = ref<OtherRoundClass[]>([]);
+  const planned = computed(() => route.query.trial === "plan" && plugins.isEnabled("mingxu.graduation")
+    ? planning.draft : undefined);
+  const noMatchingRound = computed(() => Boolean(planned.value && !rounds.value.some(round =>
+    !round.termIsArchived && round.status === "Open" && planned.value?.termIds.includes(round.academicTermId))));
+  let detailRequest = 0;
+  let roundsRequest = 0;
   const { t } = useI18n();
 
   const auth = useAuthStore();
@@ -118,29 +133,40 @@ export function useCourseSelectionPage() {
   }
 
   async function loadRounds(keepSelection = true) {
+    const request = ++roundsRequest;
+    const priorDetail = detailRequest;
     loading.value = true;
     try {
-      rounds.value = (await http.get("/course-selections/rounds")).data;
-      const previousId = keepSelection ? selectedRound.value?.id : undefined;
+      const { data } = await http.get("/course-selections/rounds");
+      if (request !== roundsRequest) return;
+      rounds.value = data;
+      const previousId = keepSelection || priorDetail !== detailRequest ? selectedRound.value?.id : undefined;
+      const matches = isStudent.value && planned.value ? rounds.value.filter(round =>
+        !round.termIsArchived && round.status === "Open" && planned.value?.termIds.includes(round.academicTermId)) : [];
       const preferred =
         rounds.value.find((item) => item.id === previousId) ??
+        matches.find(round => round.isAvailableNow) ?? matches[0] ??
         rounds.value.find((item) => item.isAvailableNow && item.termIsCurrent) ??
         rounds.value.find((item) => item.termIsCurrent) ??
         rounds.value.find((item) => item.isAvailableNow) ??
         rounds.value[0];
       if (preferred) await selectRound(preferred);
       else {
+        ++detailRequest;
+        detailLoading.value = false;
         selectedRound.value = null;
         offerings.value = [];
       }
     } catch (error) {
       ElMessage.error(apiErrorMessage(error));
     } finally {
-      loading.value = false;
+      if (request === roundsRequest) loading.value = false;
     }
   }
 
   async function selectRound(round: any) {
+    const request = ++detailRequest;
+    otherRoundClasses.value = [];
     selectedRound.value = round;
     offerings.value = [];
     enrollments.value = [];
@@ -156,18 +182,20 @@ export function useCourseSelectionPage() {
             params: { academicTermId: round.academicTermId },
           }),
         ]);
+        if (request !== detailRequest) return;
+        otherRoundClasses.value = optionResponse.data.otherRoundClasses ?? [];
         offerings.value = optionResponse.data.offerings;
         enrollments.value = enrollmentResponse.data;
       } else {
-        offerings.value = (
-          await http.get(`/course-selections/rounds/${round.id}/offerings`)
-        ).data;
+        const { data } = await http.get(`/course-selections/rounds/${round.id}/offerings`);
+        if (request !== detailRequest) return;
+        offerings.value = data;
         if (round.status === "Draft") await loadTasks(round.academicTermId);
       }
     } catch (error) {
-      ElMessage.error(apiErrorMessage(error));
+      if (request === detailRequest) ElMessage.error(apiErrorMessage(error));
     } finally {
-      detailLoading.value = false;
+      if (request === detailRequest) detailLoading.value = false;
     }
   }
 
@@ -395,6 +423,7 @@ export function useCourseSelectionPage() {
   const selectionRoundDialog = { t, terms, gradeOptions, roundDialog, editingRoundId, roundForm, saveRound }
 
   return {
+    planned, noMatchingRound, otherRoundClasses,
     t, isManager, canManageRounds, isStudent, rounds, selectedRound, offerings, enrollments, loading,
     detailLoading, offeringDialog, rosterDrawer, editingOfferingId, previewOfferingId, offeringForm,
     statusLabels, scopeLabels, selectedCredits, creditPercent, selectedCount, selectableTasks,

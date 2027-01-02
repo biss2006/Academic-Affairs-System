@@ -180,12 +180,39 @@ public sealed class AcademicPlanningControllerTests
             gradeSheet);
         await db.SaveChangesAsync();
 
+        var autumn = new AcademicTerm
+        {
+            Name = "Autumn", Code = "A26", AcademicYear = "2026-2027", Season = TermSeason.Autumn,
+            StartDate = new DateOnly(2026, 9, 1), EndDate = new DateOnly(2027, 1, 15)
+        };
+        db.AddRange(autumn, new AcademicTerm
+        {
+            Name = "Summer", Code = "S26", AcademicYear = "2025-2026", Season = TermSeason.Summer,
+            StartDate = new DateOnly(2026, 7, 15), EndDate = new DateOnly(2026, 8, 15)
+        }, new CourseEquivalencyRule
+        {
+            OriginalCourseId = dataStructures.Id, SubstituteCourseId = introduction.Id,
+            MajorId = major.Id, EffectiveGrade = 2025
+        }, new CourseEquivalencyRule
+        {
+            OriginalCourseId = introduction.Id, SubstituteCourseId = dataStructures.Id, EffectiveGrade = 2024
+        });
+        await db.SaveChangesAsync();
+
         var controller = new AcademicPlanningController(
             db,
             new StudentDataScope(user.Id));
         var overview = Assert.IsType<OkObjectResult>(
             await controller.Get(default));
         using var overviewJson = ToJson(overview.Value);
+        var mapped = overviewJson.RootElement.GetProperty("termMap").EnumerateArray().ToArray();
+        Assert.Equal(3, mapped.Length);
+        Assert.Equal(autumn.Id, mapped.Single(x => x.GetProperty("semester").GetInt32() == 3).GetProperty("academicTermId").GetGuid());
+        var courses = overviewJson.RootElement.GetProperty("courses").EnumerateArray().ToArray();
+        Assert.Empty(courses.Single(x => x.GetProperty("courseId").GetGuid() == introduction.Id)
+            .GetProperty("substituteCourseIds").EnumerateArray());
+        Assert.Equal(introduction.Id, courses.Single(x => x.GetProperty("courseId").GetGuid() == dataStructures.Id)
+            .GetProperty("substituteCourseIds")[0].GetGuid());
         Assert.Equal(
             4,
             overviewJson.RootElement

@@ -7,6 +7,7 @@ import { useCourseSelectionPage } from '../composables/useCourseSelectionPage'
 import SelectionRoundDialog from '../components/SelectionRoundDialog.vue'
 
 const {
+  planned, noMatchingRound, otherRoundClasses,
   t, isManager, canManageRounds, isStudent, rounds, selectedRound, offerings, enrollments, loading,
   detailLoading, offeringDialog, rosterDrawer, editingOfferingId, previewOfferingId, offeringForm,
   statusLabels, scopeLabels, selectedCredits, creditPercent, selectedCount, selectableTasks,
@@ -56,6 +57,11 @@ const {
       }}</el-button>
     </section>
 
+    <el-alert v-if="isStudent && planned && !loading" :closable="false"
+      :type="noMatchingRound ? 'warning' : 'info'">
+      {{ t(noMatchingRound ? 'planTrial.noRound' : 'planTrial.guide') }}
+      <el-button link type="primary" @click="$router.push('/academic-planning')">{{ t('planTrial.back') }}</el-button>
+    </el-alert>
     <section
       v-if="rounds.length"
       class="selection-round-strip"
@@ -293,6 +299,9 @@ const {
       <StudentSelection
         v-else
         v-model="previewOfferingId"
+        :key="selectedRound.id"
+        :import-plan="!!planned && selectedRound.status === 'Open' && !selectedRound.termIsArchived && planned.termIds.includes(selectedRound.academicTermId)"
+        :other-round-classes="otherRoundClasses"
         :selected-round="selectedRound"
         :offerings="offerings"
         :enrollments="enrollments"

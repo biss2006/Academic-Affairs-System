@@ -58,6 +58,27 @@ internal sealed partial class AcademicPlanningQueries(AppDbContext db, ICurrentU
         var endSemester = Math.Max(
             context.Plan.Major!.SchoolingYears * 2,
             context.NextSemester + 3);
+        // A summer session has no corresponding slot in the two-semester simulation.
+        var cohort = context.Student.AdministrativeClass!;
+        var termYears = await db.AcademicTerms.AsNoTracking()
+            .Where(x => x.IsEnabled && !x.IsArchived &&
+                (x.Season == TermSeason.Autumn || x.Season == TermSeason.Spring) &&
+                x.StartDate.Year >= cohort.Grade && x.StartDate.Year <= cohort.Grade + endSemester / 2)
+            .Select(x => new { x.Id, x.Season, Year = x.StartDate.Year })
+            .ToListAsync(cancellationToken);
+        var termMap = termYears.Select(x => new
+        {
+            AcademicTermId = x.Id,
+            Semester = (x.Year - cohort.Grade) * 2 + (x.Season == TermSeason.Autumn ? 1 : 0)
+        }).Where(x => x.Semester > 0 && x.Semester <= endSemester).ToArray();
+        var planIds = context.Courses.Select(x => x.CourseId).ToArray();
+        var alternatives = await db.CourseEquivalencyRules.AsNoTracking()
+            .Where(x => x.IsEnabled && (!x.MajorId.HasValue || x.MajorId == cohort.MajorId) &&
+                (!x.EffectiveGrade.HasValue || x.EffectiveGrade == cohort.Grade))
+            .WhereIn(planIds, x => x.OriginalCourseId)
+            .Select(x => new { x.OriginalCourseId, x.SubstituteCourseId }).Distinct()
+            .ToListAsync(cancellationToken);
+        var substitutes = alternatives.ToLookup(x => x.OriginalCourseId, x => x.SubstituteCourseId);
         return GraduationResult.Found(new
         {
             Student = new
@@ -103,6 +124,7 @@ internal sealed partial class AcademicPlanningQueries(AppDbContext db, ICurrentU
                     .Where(x => context.InProgressCourseIds.Contains(x.CourseId))
                     .Sum(x => x.Credits)
             },
+            TermMap = termMap,
             Terms = Enumerable.Range(
                     context.NextSemester,
                     endSemester - context.NextSemester + 1)
@@ -130,6 +152,7 @@ internal sealed partial class AcademicPlanningQueries(AppDbContext db, ICurrentU
                     course.ModuleName,
                     Status = context.StatusByCourse[course.CourseId],
                     IsSuggested = suggestionIdSet.Contains(course.CourseId),
+                    SubstituteCourseIds = substitutes[course.CourseId].ToArray(),
                     Prerequisites = course.Prerequisites.Select(item => new
                     {
                         item.CourseId,

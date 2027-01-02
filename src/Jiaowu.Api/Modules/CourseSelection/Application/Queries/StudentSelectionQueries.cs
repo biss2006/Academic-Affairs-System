@@ -52,7 +52,8 @@ internal sealed class StudentSelectionQueries(AppDbContext db, EnrollmentAccess 
             .Select(x => new StudentOfferingDto(
                 x.Id,
                 x.TeachingTaskId,
-                x.TeachingTask!.TaskNumber,
+                x.TeachingTask!.CourseId,
+                x.TeachingTask.TaskNumber,
                 x.TeachingTask.Course!.Code,
                 x.TeachingTask.Course.Name,
                 x.TeachingTask.Course.Credits,
@@ -110,13 +111,28 @@ internal sealed class StudentSelectionQueries(AppDbContext db, EnrollmentAccess 
                 ? x with { WaitlistPosition = position } : x).ToList();
         }
 
+        // Enrollment limits are per round, while time conflicts span the entire term.
+        var otherClasses = await db.CourseEnrollments.AsNoTracking()
+            .Where(x => x.StudentId == student.Id && x.Status == CourseEnrollmentStatus.Enrolled &&
+                x.CourseSelectionOffering!.CourseSelectionRoundId != round.Id &&
+                x.CourseSelectionOffering.CourseSelectionRound!.AcademicTermId == round.AcademicTermId)
+            .OrderBy(x => x.Id)
+            .Select(x => new OtherRoundClass(x.CourseSelectionOffering!.TeachingTask!.CourseId,
+                x.CourseSelectionOffering.TeachingTask.Course!.Name, x.CourseSelectionOffering.TeachingTask.TaskNumber,
+                db.ScheduleEntries.Where(e => e.TeachingTaskId == x.CourseSelectionOffering.TeachingTaskId &&
+                    e.SchedulePlan!.AcademicTermId == round.AcademicTermId && e.SchedulePlan.Status == SchedulePlanStatus.Published)
+                    .OrderBy(e => e.DayOfWeek).ThenBy(e => e.StartPeriod).ThenBy(e => e.Id)
+                    .Select(e => new StudentScheduleDto(e.DayOfWeek, e.StartPeriod, e.PeriodCount, e.StartWeek,
+                        e.EndWeek, e.WeekPattern, e.Classroom == null ? noClassroom : e.Classroom.Name))
+                    .ToList())).ToListAsync(cancellationToken);
+
         return (OptionsStatus.Available, new StudentSelectionOptions(
             new SelectionRoundInfo(round.Id, round.Name, round.StartsAt, round.EndsAt, round.WithdrawalEndsAt,
                 round.MaxCredits, round.MaxCourseCount, round.Scope, eligibleGrades, round.Status,
                 CourseSelectionRules.IsSelectionOpen(round, DateTime.UtcNow)),
             new SelectionStudentInfo(student.Id, student.StudentNumber, student.Name,
                 student.AdministrativeClass!.Name, student.AdministrativeClass.Grade),
-            offerings));
+            offerings, otherClasses));
     }
 
     public async Task<IReadOnlyList<StudentEnrollmentInfo>?> GetEnrollmentsAsync(

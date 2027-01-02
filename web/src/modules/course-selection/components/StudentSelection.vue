@@ -1,16 +1,17 @@
 <script setup lang="ts">
+import PlanTrialPanel from "./PlanTrialPanel.vue"
 import { Calendar, CircleCheck, Search, Tickets } from "@element-plus/icons-vue"
 import { useStudentSelection, type StudentSelectionProps } from '../composables/useStudentSelection'
 
 const props = defineProps<StudentSelectionProps>()
 const previewOfferingId = defineModel<string>({ required: true });
 const {
-  t, selectedRound, offerings, selectedCount, offeringKeyword, offeringStatus, patternLabels,
+  plan, enrolling, t, selectedRound, offerings, selectedCount, offeringKeyword, offeringStatus, patternLabels,
   weekdayLabels, previewOffering, offeringEligibilityReason, isOfferingFull, offeringBlockReason,
   filteredOfferings, timetablePeriodCount, timetablePeriods, timetableCells, timetableGroups,
   flexibleTimetableOfferings, previewConflictNames, formatSchedule, enroll, joinWaitlist,
   togglePreview, withdraw, cancelWaitlist,
-    swapSourceId, swapTargetId, swapSource, swapTargets, swapTarget, swapping, startSwap, confirmSwap,
+  swapSourceId, swapTargetId, swapSource, swapTargets, swapTarget, swapping, startSwap, confirmSwap,
 } = useStudentSelection(props, previewOfferingId)
 </script>
 
@@ -52,6 +53,10 @@ const {
       </el-button>
     </template>
   </el-dialog>
+  <PlanTrialPanel :plan="plan" :detail-loading="detailLoading" :format-schedule="formatSchedule"
+    :offering-block-reason="offeringBlockReason" @toggle="plan.active = !plan.active"
+    @filter="plan.onlyPlan = !plan.onlyPlan" @retry="plan.retry++"
+    @choose="(id, value) => plan.choices[id] = value" />
   <section
     class="data-card selection-timetable-card"
     v-loading="detailLoading"
@@ -442,7 +447,8 @@ const {
         <el-button
           v-else
           type="primary"
-          :disabled="Boolean(offeringEligibilityReason(offering))"
+          :loading="enrolling === offering.id"
+          :disabled="!!enrolling || Boolean(offeringEligibilityReason(offering))"
           @click="enroll(offering)"
           >{{
             offering.enrollmentStatus === "Withdrawn"

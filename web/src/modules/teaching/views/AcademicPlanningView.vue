@@ -7,6 +7,22 @@ import http, { apiErrorMessage } from '../../../api/http'
 
 import { usePlanningSimulation, type PlanningTerm } from '../composables/usePlanningSimulation'
 
+import { useRouter } from 'vue-router'
+import { usePlanningTrial, type PlanOverview } from '../../../stores/planningTrial'
+
+const trial = usePlanningTrial()
+const router = useRouter()
+function trySemester(term: PlanningTerm) {
+  const plan: PlanOverview = payload.value
+  trial.draft = {
+    planId: plan.plan.id,
+    semester: term.semester,
+    termIds: (plan.termMap ?? []).filter(item => item.semester === term.semester).map(item => item.academicTermId),
+    terms: terms.value.map(item => ({ semester: item.semester, courseIds: [...item.courseIds] })),
+  }
+  void router.push({ path: '/course-selections', query: { trial: 'plan' } })
+}
+
 const loading = ref(false)
 const initialized = ref(false)
 const payload = ref<any>(null)
@@ -132,7 +148,7 @@ function clearPlan() {
   for (const term of terms.value) term.courseIds = []
 }
 
-async function load(preserveDraft = false) {
+async function load(preserveDraft = false, restore = false) {
   const request = ++loadRequest
   cancelSimulation()
   loading.value = true
@@ -141,10 +157,15 @@ async function load(preserveDraft = false) {
     const { data } = await http.get('/student/academic-planning')
     if (request !== loadRequest) return
     const coursesBySemester = new Map(terms.value.map(term => [term.semester, term.courseIds]))
+    const saved = restore && trial.draft?.planId === data.plan.id ? trial.draft : undefined
+    const available = new Set(data.courses.filter((course: { status: string }) =>
+      !['Completed', 'InProgress', 'Retaking'].includes(course.status)).map((course: { courseId: string }) => course.courseId))
+    if (!preserveDraft) trial.draft = undefined
     payload.value = data
     terms.value = data.terms.map((term: PlanningTerm) => ({
       ...term,
-      courseIds: preserveDraft ? coursesBySemester.get(term.semester) ?? [] : [],
+      courseIds: (preserveDraft ? coursesBySemester.get(term.semester)
+        : saved?.terms.find(item => item.semester === term.semester)?.courseIds)?.filter(id => available.has(id)) ?? [],
     }))
     if (!preserveDraft) {
       selectedCourseIds.value = []
@@ -162,7 +183,7 @@ async function load(preserveDraft = false) {
 }
 
 watch(locale, () => void load(true))
-onMounted(() => void load())
+onMounted(() => void load(false, true))
 onBeforeUnmount(() => {
   ++loadRequest
 })
@@ -414,6 +435,9 @@ onBeforeUnmount(() => {
                     <small>{{ t('businessLabels.credits') }}</small>
                   </b>
                 </header>
+                <el-button v-if="term.courseIds.length" type="primary" plain size="small" @click="trySemester(term)">
+                  {{ t('planTrial.try') }}
+                </el-button>
                 <div v-if="term.courseIds.length" class="scheduled-courses">
                   <article
                     v-for="courseId in term.courseIds"

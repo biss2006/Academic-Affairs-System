@@ -1,11 +1,14 @@
-import { computed, ref, toRefs, type Ref } from "vue"
+import { computed, reactive, ref, toRefs, type Ref } from "vue"
 import { useI18n } from "vue-i18n"
-import type { PreviewEntry, PreviewGroup, StudentOffering, StudentSchedule } from "../types/student"
+import { usePlanTrial } from "./usePlanTrial"
+import type { OtherRoundClass, PreviewEntry, PreviewGroup, StudentOffering, StudentSchedule } from "../types/student"
 import { schedulesOverlap } from "../scheduleConflict"
 import http, { apiErrorMessage } from "../../../api/http"
 
 export type StudentSelectionProps = {
-  selectedRound: { status: string; isAvailableNow: boolean; maxCourseCount?: number; maxCredits: number };
+  otherRoundClasses: OtherRoundClass[];
+  importPlan: boolean;
+  selectedRound: { academicTermId: string; status: string; isAvailableNow: boolean; maxCourseCount?: number; maxCredits: number };
   offerings: StudentOffering[];
   enrollments: { id: string; courseSelectionOfferingId: string; status: string }[];
   selectedCredits: number;
@@ -17,6 +20,7 @@ export type StudentSelectionProps = {
 export function useStudentSelection(props: Readonly<StudentSelectionProps>, previewOfferingId: Ref<string>) {
   const { t } = useI18n();
   const { selectedRound, offerings, enrollments, selectedCredits, selectedCount } = toRefs(props);
+  const plan = reactive(usePlanTrial(props));
   const offeringKeyword = ref("");
   const offeringStatus = ref("All");
   const patternLabels = computed<Record<string, string>>(() => ({
@@ -44,10 +48,10 @@ export function useStudentSelection(props: Readonly<StudentSelectionProps>, prev
   function conflictingSelectedCourses(offering: StudentOffering) {
     if (offering.enrollmentStatus === "Enrolled" || offering.isFlexible)
       return [];
-    return selectedOfferings.value
+    return [...selectedOfferings.value, ...props.otherRoundClasses]
       .filter(
         (selected) =>
-          selected.id !== offering.id &&
+          (!("id" in selected) || selected.id !== offering.id) &&
           (selected.schedules ?? []).some((existing) =>
             (offering.schedules ?? []).some((candidate) =>
               schedulesOverlap(candidate, existing),
@@ -65,9 +69,8 @@ export function useStudentSelection(props: Readonly<StudentSelectionProps>, prev
       return t("courseSelectionScript.theOfficialTimetableHasNotBeenPublished");
     if (
       !offering.isRetake &&
-      selectedOfferings.value.some(
-        (item) =>
-          item.id !== offering.id && item.courseCode === offering.courseCode,
+      [...selectedOfferings.value, ...props.otherRoundClasses].some(
+        item => item.courseId && item.courseId === offering.courseId,
       )
     )
       return t("courseSelectionScript.youAlreadySelectedThisCourseThisTerm");
@@ -93,7 +96,6 @@ export function useStudentSelection(props: Readonly<StudentSelectionProps>, prev
         return t("courseSelectionScript.conflict", {
           courses: conflicts.join(", "),
         });
-      // Retake: calculate overlap (client-side rough estimate)
       if (!calcRetakeOverlapOk(offering))
         return t(
           "courseSelectionScript.retakeTimeConflictsExceed50EnrollmentIsUnavailable",
@@ -126,9 +128,10 @@ export function useStudentSelection(props: Readonly<StudentSelectionProps>, prev
       overlapPeriods = 0;
     for (const candidate of offering.schedules ?? []) {
       totalPeriods += candidate.periodCount;
-      for (const selected of selectedOfferings.value) {
+      const occupied = new Set<number>();
+      for (const selected of [...selectedOfferings.value, ...props.otherRoundClasses]) {
         for (const existing of selected.schedules ?? []) {
-          if (candidate.dayOfWeek !== existing.dayOfWeek) continue;
+          if (!schedulesOverlap(candidate, existing)) continue;
           const overlapStart = Math.max(
             candidate.startPeriod,
             existing.startPeriod,
@@ -137,10 +140,10 @@ export function useStudentSelection(props: Readonly<StudentSelectionProps>, prev
             candidate.startPeriod + candidate.periodCount,
             existing.startPeriod + existing.periodCount,
           );
-          if (overlapEnd > overlapStart)
-            overlapPeriods += overlapEnd - overlapStart;
+          for (let period = overlapStart; period < overlapEnd; period++) occupied.add(period);
         }
       }
+      overlapPeriods += occupied.size;
     }
     return totalPeriods === 0 || (overlapPeriods / totalPeriods) * 100 <= 50;
   }
@@ -160,7 +163,7 @@ export function useStudentSelection(props: Readonly<StudentSelectionProps>, prev
             .toLocaleLowerCase()
             .includes(keyword),
         );
-      if (!matchesKeyword) return false;
+      if (!matchesKeyword || !plan.matches(offering.id)) return false;
       if (offeringStatus.value === "Selected") {
         return offering.enrollmentStatus === "Enrolled";
       }
@@ -191,10 +194,11 @@ export function useStudentSelection(props: Readonly<StudentSelectionProps>, prev
   });
 
   const timetableOfferings = computed(() => {
-    const result = [...selectedOfferings.value];
+    const result = [...selectedOfferings.value, ...plan.trial];
     if (
       previewOffering.value &&
-      previewOffering.value.enrollmentStatus !== "Enrolled"
+      previewOffering.value.enrollmentStatus !== "Enrolled" &&
+      !result.some(item => item.id === previewOffering.value?.id)
     ) {
       result.push(previewOffering.value);
     }
@@ -225,6 +229,8 @@ export function useStudentSelection(props: Readonly<StudentSelectionProps>, prev
   );
   const timetableGroups = computed(() => {
     const entriesByDay = new Map<number, PreviewEntry[]>();
+    const previewIds = new Set(plan.trial.map(item => item.id));
+    previewIds.add(previewOfferingId.value);
     timetableOfferings.value.forEach((offering, offeringIndex) => {
       offering.schedules.forEach((schedule: StudentSchedule) => {
         const dayEntries = entriesByDay.get(schedule.dayOfWeek) ?? [];
@@ -232,10 +238,9 @@ export function useStudentSelection(props: Readonly<StudentSelectionProps>, prev
           ...schedule,
           courseName: offering.courseName,
           taskNumber: offering.taskNumber,
-          isPreview: offering.id === previewOfferingId.value,
-          hasConflict:
-            offering.id === previewOfferingId.value &&
-            conflictingSelectedCourses(offering).length > 0,
+          isPreview: previewIds.has(offering.id),
+          hasConflict: previewIds.has(offering.id) &&
+            (conflictingSelectedCourses(offering).length > 0 || plan.conflicts(offering).length > 0),
           tone: offeringIndex % 5,
         });
         entriesByDay.set(schedule.dayOfWeek, dayEntries);
@@ -338,7 +343,10 @@ export function useStudentSelection(props: Readonly<StudentSelectionProps>, prev
     }
   }
 
+  const enrolling = ref("");
   async function enroll(offering: StudentOffering) {
+    if (enrolling.value) return;
+    enrolling.value = offering.id;
     try {
       await http.post("/course-selections/student/enrollments", {
         offeringId: offering.id,
@@ -349,6 +357,8 @@ export function useStudentSelection(props: Readonly<StudentSelectionProps>, prev
       await props.refreshRound();
     } catch (error) {
       ElMessage.error(apiErrorMessage(error));
+    } finally {
+      enrolling.value = "";
     }
   }
 
@@ -433,7 +443,7 @@ export function useStudentSelection(props: Readonly<StudentSelectionProps>, prev
   }
 
   return {
-    t, selectedRound, offerings, selectedCount, offeringKeyword, offeringStatus, patternLabels,
+    plan, enrolling, t, selectedRound, offerings, selectedCount, offeringKeyword, offeringStatus, patternLabels,
     weekdayLabels, previewOffering, offeringEligibilityReason, isOfferingFull, offeringBlockReason,
     filteredOfferings, timetablePeriodCount, timetablePeriods, timetableCells, timetableGroups,
     flexibleTimetableOfferings, previewConflictNames, formatSchedule, enroll, joinWaitlist,

@@ -965,6 +965,32 @@ public sealed class CourseSelectionsControllerTests
         Assert.Equal("该批次仅限有未通过历史成绩的学生办理重修选课。", problem.Detail);
     }
 
+    [Fact]
+    public async Task PlanningMatchesCourseIdsAndOnlyOwnOtherRoundClasses()
+    {
+        await using var connection = new SqliteConnection("Data Source=:memory:");
+        await connection.OpenAsync();
+        await using var db = new AppDbContext(new DbContextOptionsBuilder<AppDbContext>().UseSqlite(connection).Options);
+        await db.Database.EnsureCreatedAsync();
+        var data = await SeedFullOfferingAsync(db);
+        var task = await db.TeachingTasks.SingleAsync();
+        var second = new CourseSelectionRound
+        {
+            Name = "Second", AcademicTermId = task.AcademicTermId, Status = CourseSelectionRoundStatus.Open
+        };
+        db.Add(second);
+        await db.SaveChangesAsync();
+        async Task<StudentSelectionOptions> Read(Guid user, Guid round)
+        {
+            var controller = new CourseSelectionsController(db, new StudentDataScope(user));
+            return Assert.IsType<StudentSelectionOptions>(Assert.IsType<OkObjectResult>(
+                await controller.GetStudentOptions(round, default)).Value);
+        }
+        Assert.Equal(task.CourseId, Assert.Single((await Read(data.EnrolledUserId, data.RoundId)).Offerings).CourseId);
+        Assert.Equal(task.CourseId, Assert.Single((await Read(data.EnrolledUserId, second.Id)).OtherRoundClasses).CourseId);
+        Assert.Empty((await Read(data.FirstWaiterUserId, second.Id)).OtherRoundClasses);
+    }
+
     [Theory]
     [InlineData(true)]
     [InlineData(false)]

@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { moduleSession } from './module-session'
+import { moduleSession, switchLanguage } from './module-session'
 
 test.use({ serviceWorkers: 'block' })
 
@@ -52,6 +52,46 @@ test('manager reviews ranked demand and filters the queue on a narrow screen', a
   await expect(dialog).toContainText('125%')
   await expect(dialog).toContainText('建议增额 1 人')
   expect(await dialog.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBeTruthy()
+})
+
+test('advisor retains a substitute preview across languages and checks other rounds by teaching week', async ({ page }) => {
+  await moduleSession(page, 'Student', 'mingxu.graduation')
+  const root = '**/api/course-selections/'
+  await page.route(root + 'rounds', route => route.fulfill({ json: [{
+    id: 'round', academicTermId: 'term', name: '春季', status: 'Open', maxCredits: 10, isAvailableNow: true,
+  }] }))
+  await page.route('**/api/student/academic-planning', route => route.fulfill({ json: {
+    plan: { id: 'plan', nextSemester: 4 }, baseline: { creditGap: 6 },
+    termMap: [{ semester: 3, academicTermId: 'term' }],
+    courses: [{ courseId: 'lab', courseName: '实验课', type: 'Required', recommendedSemester: 2,
+      status: 'Failed', substituteCourseIds: ['alt'], prerequisites: [] }],
+  } }))
+  const schedule = { dayOfWeek: 2, startPeriod: 1, periodCount: 2, startWeek: 1, endWeek: 16, weekPattern: 'Odd' }
+  await page.route(root + 'student/enrollments?*', route => route.fulfill({ json: [] }))
+  await page.route(root + 'student/options?*', route => route.fulfill({ json: {
+    otherRoundClasses: ['X', 'Y', 'Z'].map(id => ({
+      courseId: id, taskNumber: id, courseName: '其他批次' + id,
+      schedules: [{ ...schedule, periodCount: id === 'Z' ? 2 : 1, weekPattern: id === 'Z' ? 'Even' : 'Odd' }],
+    })),
+    offerings: ['lab', 'alt'].map(id => ({ id, courseId: id, courseCode: id, courseName: id === 'lab' ? '实验课' : '替代班',
+      taskNumber: id, credits: 2, teacherNames: [], schedules: [schedule], enrolledCount: 2,
+      capacity: 12, enrollmentStatus: 'None', isRetake: id === 'lab' })),
+  } }))
+  await page.goto('/course-selections')
+  const panel = page.locator('.plan-trial')
+  await panel.getByText('培养方案选课助手').click()
+  await expect(panel).toContainText('已过建议学期')
+  await expect(page.getByRole('button', { name: '重修选课', exact: true })).toBeEnabled()
+  await expect(page.getByRole('button', { name: '选择课程', exact: true })).toBeDisabled()
+  await panel.locator('.el-select').click()
+  await page.getByRole('option', { name: /替代班/ }).click()
+  await expect(panel).toContainText('替代候选')
+  await expect(panel).toContainText('其他批次X')
+  await expect(panel).not.toContainText('其他批次Z')
+  await switchLanguage(page, true)
+  await expect(panel).toContainText('Possible substitute')
+  await switchLanguage(page, false)
+  await expect(panel).toContainText('替代候选')
 })
 
 test('student previews a class and joins the waitlist when full', async ({ page }) => {

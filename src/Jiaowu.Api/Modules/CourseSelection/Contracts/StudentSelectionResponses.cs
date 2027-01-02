@@ -3,7 +3,11 @@ using Jiaowu.Api.Domain.Academic;
 namespace Jiaowu.Api.Modules.CourseSelection.Contracts;
 
 internal sealed record StudentSelectionOptions(
-    SelectionRoundInfo Round, SelectionStudentInfo Student, IReadOnlyList<StudentOfferingDto> Offerings);
+    SelectionRoundInfo Round, SelectionStudentInfo Student, IReadOnlyList<StudentOfferingDto> Offerings,
+    IReadOnlyList<OtherRoundClass> OtherRoundClasses);
+
+internal sealed record OtherRoundClass(Guid CourseId, string CourseName, string TaskNumber,
+    IReadOnlyList<StudentScheduleDto> Schedules);
 
 internal sealed record SelectionRoundInfo(
     Guid Id, string Name, DateTime StartsAt, DateTime EndsAt, DateTime WithdrawalEndsAt,
@@ -22,6 +26,7 @@ internal sealed record StudentEnrollmentInfo(
 public sealed record StudentOfferingDto(
     Guid Id,
     Guid TeachingTaskId,
+    Guid CourseId,
     string TaskNumber,
     string CourseCode,
     string CourseName,
