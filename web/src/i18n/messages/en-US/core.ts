@@ -17,6 +17,14 @@ export default {
     teacherCopyHint: "Enter the numeric Moodle course ID of a previously assigned class linked in this system. Users and their records are excluded; check Moodle if copying times out.",
   },
   selectionTemplate: {
+    swap: "Swap class",
+    swapChoose: "Select a replacement class",
+    swapEmpty: "No available classes without a waiting list in this round",
+    swapIn: "New class",
+    swapOut: "Current class",
+    swapHint: "Eligibility will be checked again. A successful swap releases your original seat. If validation fails, you keep it.",
+    swapConfirm: "Confirm swap",
+    swapDone: "Class swapped. See your enrollment notifications for details.",
     courseSelection: "Course selection",
     selectCoursesDuringTheOpenWindowCapacityCreditsAndScheduleConflictsAreCheckedInRealTime:
       "Select courses during the open window. Capacity, credits, and schedule conflicts are checked in real time.",

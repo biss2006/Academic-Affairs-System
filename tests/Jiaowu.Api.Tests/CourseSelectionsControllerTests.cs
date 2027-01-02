@@ -965,6 +965,69 @@ public sealed class CourseSelectionsControllerTests
         Assert.Equal("该批次仅限有未通过历史成绩的学生办理重修选课。", problem.Detail);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task SwapPreservesOriginalOnFailureAndPromotesOnlyAfterSuccess(bool sameCourse)
+    {
+        await using var connection = new SqliteConnection("Data Source=:memory:");
+        await connection.OpenAsync();
+        await using var db = new AppDbContext(new DbContextOptionsBuilder<AppDbContext>().UseSqlite(connection).Options);
+        await db.Database.EnsureCreatedAsync();
+        var data = await SeedFullOfferingAsync(db);
+        var task = await db.TeachingTasks.SingleAsync();
+        var courseId = task.CourseId;
+        if (!sameCourse)
+        {
+            var course = new Course
+            {
+                Code = "CS102", Name = "数据结构", CollegeId = (await db.Courses.SingleAsync()).CollegeId,
+                Credits = 3, TotalHours = 48, LectureHours = 48, Nature = CourseNature.MajorRequired,
+                AssessmentMethod = AssessmentMethod.Examination
+            };
+            db.Add(course);
+            courseId = course.Id;
+        }
+        var target = new CourseSelectionOffering
+        {
+            CourseSelectionRoundId = data.RoundId, Capacity = 1, IsOpenToAll = true,
+            TeachingTask = new TeachingTask
+            {
+                TaskNumber = "2026-1-CS101-02", Name = "B", AcademicTermId = task.AcademicTermId,
+                CourseId = courseId, Capacity = 1, SchedulingMode = TeachingTaskSchedulingMode.Flexible,
+                Status = TeachingTaskStatus.Published
+            }
+        };
+        db.Add(target);
+        await db.SaveChangesAsync();
+        var student = new CourseSelectionsController(db, new StudentDataScope(data.EnrolledUserId));
+        var waiter = new CourseSelectionsController(db, new StudentDataScope(data.FirstWaiterUserId));
+        var other = new CourseSelectionsController(db, new StudentDataScope(data.SecondWaiterUserId));
+        Assert.IsType<AcceptedResult>(await waiter.JoinWaitlist(new(data.OfferingId), default));
+        Assert.IsType<NotFoundResult>(await waiter.Swap(data.EnrollmentId, new(target.Id), default));
+        Assert.IsType<CreatedResult>(await other.Enroll(new(target.Id), default));
+        Assert.IsType<ConflictObjectResult>(await student.Swap(data.EnrollmentId, new(target.Id), default));
+        Assert.True(await db.CourseEnrollments.AnyAsync(x => x.Id == data.EnrollmentId && x.Status == CourseEnrollmentStatus.Enrolled));
+        Assert.Empty(await db.Notifications.ToListAsync());
+
+        var occupied = await db.CourseEnrollments.SingleAsync(x => x.CourseSelectionOfferingId == target.Id);
+        Assert.IsType<OkObjectResult>(await other.Withdraw(occupied.Id, default));
+        var queued = new CourseEnrollment
+        {
+            CourseSelectionOfferingId = target.Id, StudentId = data.FirstWaiterStudentId,
+            Status = CourseEnrollmentStatus.Waitlisted, WaitlistedAt = DateTime.UtcNow
+        };
+        db.Add(queued);
+        await db.SaveChangesAsync();
+        Assert.IsType<ConflictObjectResult>(await student.Swap(data.EnrollmentId, new(target.Id), default));
+        Assert.IsType<OkObjectResult>(await waiter.Withdraw(queued.Id, default));
+        Assert.IsType<CreatedResult>(await student.Swap(data.EnrollmentId, new(target.Id), default));
+        Assert.IsType<ConflictObjectResult>(await student.Swap(data.EnrollmentId, new(target.Id), default));
+        Assert.Equal(2, await db.CourseEnrollments.CountAsync(x => x.Status == CourseEnrollmentStatus.Enrolled));
+        Assert.True(await db.CourseEnrollments.AnyAsync(x => x.Id == data.EnrollmentId && x.Status == CourseEnrollmentStatus.Withdrawn));
+        Assert.Equal(2, await db.Notifications.CountAsync());
+    }
+
     private static async Task<SeededSelection> SeedFullOfferingAsync(AppDbContext db)
     {
         var college = new College { Code = "CS", Name = "计算机学院" };

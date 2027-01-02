@@ -294,6 +294,11 @@ public sealed class CourseSelectionsController(
         CancellationToken cancellationToken) =>
         EnrollmentResponse(await StudentCommands.Enroll(request.OfferingId, cancellationToken));
 
+    [HttpPost("student/enrollments/{id:guid}/swap")]
+    [Authorize(Roles = SystemRoles.Student)]
+    public async Task<ActionResult> Swap(Guid id, StudentEnrollmentRequest request, CancellationToken cancellationToken) =>
+        EnrollmentResponse(await StudentCommands.Enroll(request.OfferingId, cancellationToken, id));
+
     [HttpPost("student/waitlist")]
     [Authorize(Roles = SystemRoles.Student)]
     public async Task<ActionResult> JoinWaitlist(

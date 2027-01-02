@@ -1,6 +1,7 @@
 using Jiaowu.Api.Domain.Academic;
 using Jiaowu.Api.Infrastructure.CourseSelection;
 using Jiaowu.Api.Infrastructure.Localization;
+using Jiaowu.Api.Infrastructure.Notifications;
 using Jiaowu.Api.Infrastructure.Persistence;
 using Jiaowu.Api.Infrastructure.Teaching;
 using Microsoft.EntityFrameworkCore;
@@ -24,7 +25,8 @@ internal sealed class StudentEnrollmentCommands(
 
     public async Task<EnrollmentResult> Enroll(
         Guid offeringId,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        Guid? replaceEnrollmentId = null)
     {
         return await SelectionTransaction.ExecuteAsync(db,
             async () =>
@@ -73,6 +75,29 @@ internal sealed class StudentEnrollmentCommands(
                 if (existing?.Status == CourseEnrollmentStatus.Enrolled)
                     return new EnrollmentResult.Conflict(SharedResourceText.Get("CourseSelection.Errors.YouAreAlreadyEnrolledInThisClass"));
 
+                CourseSelectionOffering? source = null;
+                if (replaceEnrollmentId is Guid sourceId)
+                {
+                    var original = await db.CourseEnrollments.SingleOrDefaultAsync(
+                        x => x.Id == sourceId && x.StudentId == student.Id, cancellationToken);
+                    if (original is null) return new EnrollmentResult.Missing();
+                    source = await LoadOfferingAsync(original.CourseSelectionOfferingId, cancellationToken);
+                    if (source is null || source.CourseSelectionRoundId != round.Id ||
+                        original.Status != CourseEnrollmentStatus.Enrolled || source.Id == offering.Id)
+                        return new EnrollmentResult.Conflict(SharedResourceText.Get("CourseSelection.Errors.InvalidSwapSource"));
+                    if (!CourseSelectionRules.CanWithdraw(round, now))
+                        return new EnrollmentResult.Conflict(SharedResourceText.Get("CourseSelection.Errors.ThisRoundNoLongerPermitsWithdrawalsOrWaitlistChanges"));
+                    if (await db.CourseEnrollments.AnyAsync(x => x.CourseSelectionOfferingId == offering.Id &&
+                            x.Status == CourseEnrollmentStatus.Waitlisted, cancellationToken))
+                        return new EnrollmentResult.Conflict(SharedResourceText.Get("CourseSelection.Errors.SwapQueue"));
+
+                    // Evaluate credits, duplicate courses and schedules against the replacement roster.
+                    // SelectionTransaction rolls this write back on every unsuccessful result.
+                    original.Status = CourseEnrollmentStatus.Withdrawn;
+                    original.WithdrawnAt = now;
+                    await db.SaveChangesAsync(cancellationToken);
+                }
+
                 if (!await policy.HasSeatAsync(offering, isRetake, cancellationToken))
                     return new EnrollmentResult.Conflict(SharedResourceText.Get("CourseSelection.Errors.ThisTeachingClassIsFull"));
 
@@ -108,6 +133,18 @@ internal sealed class StudentEnrollmentCommands(
                     offering.Id,
                     now,
                     cancellationToken);
+                if (source is not null)
+                {
+                    await db.SaveChangesAsync(cancellationToken);
+                    await waitlist.PromoteNextWaitlistedAsync(source, cancellationToken);
+                    if (student.UserId is Guid userId)
+                        db.Notifications.Add(NotificationText.Create(userId,
+                            NotificationText.Resource("Notifications.Templates.CourseSelection.Swapped"),
+                            NotificationText.Resource("Notifications.Templates.CourseSelection.SwapDetail",
+                                source.TeachingTask!.Course!.Name, source.TeachingTask.TaskNumber,
+                                task.Course!.Name, task.TaskNumber),
+                            "/course-selections", NotificationCategory.CourseSelection));
+                }
                 return new EnrollmentResult.Enrolled(existing.Id, isRetake);
             },
             cancellationToken);

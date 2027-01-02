@@ -50,3 +50,38 @@ test('student previews a class and joins the waitlist when full', async ({ page 
   await expect(page.locator('.offering-ticket.waitlisted')).toBeVisible()
   expect(writes).toEqual([{ offeringId: 'lab' }])
 })
+
+test('student confirms a class swap and sees the refreshed seat on mobile', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await moduleSession(page, 'Student')
+  const root = '**/api/course-selections/'
+  await page.route(root + 'rounds', route => route.fulfill({ json: [{
+    id: 'spring', academicTermId: 'term', name: '春季', status: 'Open', isAvailableNow: true, maxCredits: 2,
+  }] }))
+  const writes: unknown[] = []
+  const active = () => writes.length ? 'B' : 'A'
+  await page.route(root + 'student/options*', route => route.fulfill({ json: {
+    offerings: ['A', 'B'].map(id => ({
+      id, courseName: '程序设计', courseCode: 'CS', taskNumber: id, teacherNames: ['张老师'],
+      capacity: 10, enrolledCount: 4, credits: 2, isFlexible: true, schedules: [],
+      enrollmentStatus: active() === id ? 'Enrolled' : 'None',
+    })),
+  } }))
+  await page.route(root + 'student/enrollments?*', route => route.fulfill({ json: [
+    { id: 'original', courseSelectionOfferingId: active(), status: 'Enrolled' },
+  ] }))
+  await page.route(root + 'student/enrollments/original/swap', route => {
+    writes.push(route.request().postDataJSON())
+    return route.fulfill({ status: 201, json: {} })
+  })
+  await page.goto('/course-selections')
+  await page.getByRole('button', { name: '换课', exact: true }).click()
+  const dialog = page.getByRole('dialog')
+  await dialog.locator('.el-select').click()
+  await page.getByRole('option', { name: /程序设计.*B/ }).click()
+  await expect(dialog).toContainText('换出 · 程序设计 (A)')
+  await expect(dialog).toContainText('换入 · 程序设计 (B)')
+  await dialog.getByRole('button', { name: '确认换课' }).click()
+  await expect(page.locator('.offering-ticket.selected')).toContainText('B')
+  expect(writes).toEqual([{ offeringId: 'B' }])
+})

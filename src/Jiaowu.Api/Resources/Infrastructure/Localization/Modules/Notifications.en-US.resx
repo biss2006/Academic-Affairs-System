@@ -195,4 +195,6 @@ Prioritize entering retake grades for the following students graduating in {3} a
   <data name="Notifications.Templates.Approvals.DeferredPendingDetail" xml:space="preserve"><value>{0} requested a deferred exam for {1}.</value></data>
   <data name="Notifications.Templates.Approvals.SubstitutionPending" xml:space="preserve"><value>Course substitution request</value></data>
   <data name="Notifications.Templates.Approvals.SubstitutionPendingDetail" xml:space="preserve"><value>{0} requested to use {1} in place of {2}.</value></data>
+  <data name="Notifications.Templates.CourseSelection.Swapped" xml:space="preserve"><value>Class swap completed</value></data>
+  <data name="Notifications.Templates.CourseSelection.SwapDetail" xml:space="preserve"><value>You switched from {0} ({1}) to {2} ({3}).</value></data>
 </root>

@@ -195,4 +195,6 @@
   <data name="Notifications.Templates.Approvals.DeferredPendingDetail" xml:space="preserve"><value>{0} 申请《{1}》缓考</value></data>
   <data name="Notifications.Templates.Approvals.SubstitutionPending" xml:space="preserve"><value>课程替代申请</value></data>
   <data name="Notifications.Templates.Approvals.SubstitutionPendingDetail" xml:space="preserve"><value>{0} 申请用《{1}》替代《{2}》</value></data>
+  <data name="Notifications.Templates.CourseSelection.Swapped" xml:space="preserve"><value>换课成功</value></data>
+  <data name="Notifications.Templates.CourseSelection.SwapDetail" xml:space="preserve"><value>已从《{0}》（{1}）换至《{2}》（{3}）。</value></data>
 </root>

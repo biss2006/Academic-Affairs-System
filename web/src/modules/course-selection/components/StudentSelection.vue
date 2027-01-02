@@ -10,10 +10,48 @@ const {
   filteredOfferings, timetablePeriodCount, timetablePeriods, timetableCells, timetableGroups,
   flexibleTimetableOfferings, previewConflictNames, formatSchedule, enroll, joinWaitlist,
   togglePreview, withdraw, cancelWaitlist,
+    swapSourceId, swapTargetId, swapSource, swapTargets, swapTarget, swapping, startSwap, confirmSwap,
 } = useStudentSelection(props, previewOfferingId)
 </script>
 
 <template>
+  <el-dialog
+    :model-value="Boolean(swapSource)"
+    :title="t('selectionTemplate.swap')"
+    width="min(92vw, 520px)"
+    :before-close="() => { if (!swapping) swapSourceId = '' }"
+  >
+    <el-select
+      v-model="swapTargetId"
+      filterable
+      :disabled="swapping"
+      :placeholder="t('selectionTemplate.swapChoose')"
+      :aria-label="t('selectionTemplate.swapChoose')"
+      :no-data-text="t('selectionTemplate.swapEmpty')"
+    >
+      <el-option
+        v-for="item in swapTargets"
+        :key="item.id"
+        :value="item.id"
+        :label="[item.courseName, item.taskNumber, ...item.teacherNames].join(' · ')"
+      />
+    </el-select>
+    <template v-for="(item, index) in [swapSource, swapTarget]" :key="index">
+      <div v-if="item" class="swap-summary">
+        <strong>{{ index ? t("selectionTemplate.swapIn") : t("selectionTemplate.swapOut") }} · {{ item.courseName }} ({{ item.taskNumber }})</strong>
+        <div>{{ t("selectionTemplate.teachersCreditsCredits", { teachers: item.teacherNames.join(", "), credits: item.credits }) }}</div>
+        <div v-if="item.isFlexible">{{ t("selectionTemplate.flexibleCourseNoFixedTimeOrRoom") }}</div>
+        <div v-for="(schedule, i) in item.schedules" :key="i">{{ formatSchedule(schedule) }}</div>
+      </div>
+    </template>
+    <el-alert type="warning" :closable="false" :title="t('selectionTemplate.swapHint')" />
+    <template #footer>
+      <el-button :disabled="swapping" @click="swapSourceId = ''">{{ t("businessLabels.cancel") }}</el-button>
+      <el-button type="primary" :loading="swapping" :disabled="!swapTarget" @click="confirmSwap">
+        {{ t("selectionTemplate.swapConfirm") }}
+      </el-button>
+    </template>
+  </el-dialog>
   <section
     class="data-card selection-timetable-card"
     v-loading="detailLoading"
@@ -367,6 +405,12 @@ const {
           }}</el-button
         >
         <el-button
+          v-if="offering.enrollmentStatus === 'Enrolled' && selectedRound.isAvailableNow"
+          type="primary"
+          plain
+          @click="startSwap(offering)"
+        >{{ t("selectionTemplate.swap") }}</el-button>
+        <el-button
           v-if="offering.enrollmentStatus === 'Enrolled'"
           type="danger"
           plain
@@ -431,5 +475,13 @@ const {
   display: block;
   margin-top: 5px;
   color: #b7791f;
+}
+</style>
+
+<style scoped>
+.swap-summary {
+  margin-block: 16px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
 }
 </style>

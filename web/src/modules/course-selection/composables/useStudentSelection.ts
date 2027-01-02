@@ -304,6 +304,40 @@ export function useStudentSelection(props: Readonly<StudentSelectionProps>, prev
     });
   }
 
+  const swapSourceId = ref("");
+  const swapTargetId = ref("");
+  const swapping = ref(false);
+  const swapSource = computed(() => selectedOfferings.value.find(item => item.id === swapSourceId.value));
+  const swapTargets = computed(() => offerings.value.filter(item =>
+    item.enrollmentStatus !== "Enrolled" && !item.waitlistedCount && !isOfferingFull(item) &&
+    (item.isFlexible || item.schedules?.length)));
+  const swapTarget = computed(() => swapTargets.value.find(item => item.id === swapTargetId.value));
+
+  function startSwap(source: StudentOffering) {
+    swapTargetId.value = "";
+    swapSourceId.value = source.id;
+  }
+
+  async function confirmSwap() {
+    const original = enrollments.value.find(item =>
+      item.courseSelectionOfferingId === swapSource.value?.id && item.status === "Enrolled");
+    if (swapping.value || !original || !swapTarget.value) return;
+    swapping.value = true;
+    try {
+      await http.post(`/course-selections/student/enrollments/${original.id}/swap`, {
+        offeringId: swapTarget.value.id,
+      });
+      swapSourceId.value = "";
+      previewOfferingId.value = "";
+      ElMessage.success(t("selectionTemplate.swapDone"));
+      await props.refreshRound();
+    } catch (error) {
+      ElMessage.error(apiErrorMessage(error));
+    } finally {
+      swapping.value = false;
+    }
+  }
+
   async function enroll(offering: StudentOffering) {
     try {
       await http.post("/course-selections/student/enrollments", {
@@ -404,5 +438,6 @@ export function useStudentSelection(props: Readonly<StudentSelectionProps>, prev
     filteredOfferings, timetablePeriodCount, timetablePeriods, timetableCells, timetableGroups,
     flexibleTimetableOfferings, previewConflictNames, formatSchedule, enroll, joinWaitlist,
     togglePreview, withdraw, cancelWaitlist,
+    swapSourceId, swapTargetId, swapSource, swapTargets, swapTarget, swapping, startSwap, confirmSwap,
   }
 }

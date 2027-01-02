@@ -99,4 +99,6 @@
   <data name="CourseSelection.Export.AssignedClass" xml:space="preserve"><value>Administrative class assignment</value></data>
   <data name="CourseSelection.Export.MoodleGroup" xml:space="preserve"><value>Teaching class {0}</value></data>
   <data name="CourseSelection.Export.UnsafeMoodleCell" xml:space="preserve"><value>Moodle roster fields cannot start with =, +, - or @ or contain line breaks or tabs. Check user IDs, course short name, role and group name.</value></data>
+  <data name="CourseSelection.Errors.InvalidSwapSource" xml:space="preserve"><value>Choose an enrolled class from the current round to replace.</value></data>
+  <data name="CourseSelection.Errors.SwapQueue" xml:space="preserve"><value>The target class has a waiting list and cannot accept swaps.</value></data>
 </root>

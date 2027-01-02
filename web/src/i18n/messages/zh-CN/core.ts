@@ -17,6 +17,14 @@ export default {
     teacherCopyHint: "请输入本人曾任教且已在教务系统关联的 Moodle 课程数字 ID。复制不包含旧用户及其记录；如复制超时，请先在 Moodle 检查结果。",
   },
   selectionTemplate: {
+    swap: "换课",
+    swapChoose: "选择要换入的教学班",
+    swapEmpty: "本批次暂无有余位且无候补的可换教学班",
+    swapIn: "换入",
+    swapOut: "换出",
+    swapHint: "确认后将重新校验选课资格。换课成功会释放原名额，校验失败则保留原课程。",
+    swapConfirm: "确认换课",
+    swapDone: "换课成功，可在选课通知中查看记录。",
     courseSelection: "学生选课",
     selectCoursesDuringTheOpenWindowCapacityCreditsAndScheduleConflictsAreCheckedInRealTime:
       "在开放时间内安排本学期课程，系统会实时校验容量、学分与上课时间。",
