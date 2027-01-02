@@ -1,5 +1,6 @@
 using Jiaowu.Api.Modules.StudentStatusChanges.Contracts;
 using Jiaowu.Api.Modules.CourseSelection.Contracts;
+using Jiaowu.Api.Modules.CourseSelection.Application;
 using Jiaowu.Api.Modules.CourseSelection.Application.Queries;
 using ClosedXML.Excel;
 using Jiaowu.Api.Infrastructure.Localization;
@@ -24,9 +25,9 @@ public sealed class CourseSelectionsControllerTests
 {
     [Theory]
     [InlineData(null, 1, 1, 4)]
-    [InlineData("2026", 1, 1, 7)]
+    [InlineData("2026", 1, 1, 6)]
     [InlineData("2026001", 1, 0, 4)]
-    [InlineData("2026002", 0, 1, 6)]
+    [InlineData("2026002", 0, 1, 5)]
     [InlineData("missing", 0, 0, 3)]
     public async Task Roster_batches_counts_and_preserves_unfiltered_options(
         string? keyword, int students, int waiters, int maxCommands)
@@ -104,6 +105,65 @@ public sealed class CourseSelectionsControllerTests
         await db.SaveChangesAsync();
         Assert.IsType<OkObjectResult>(await controller.AdminEnroll(data.OfferingId, request, default));
         Assert.Equal(3, await db.CourseEnrollments.CountAsync(x => x.Status == CourseEnrollmentStatus.Enrolled));
+    }
+
+    [Fact]
+    public void MySql_waitlist_ranks_compare_ids_in_the_database_for_exact_ties()
+    {
+        using var db = new AppDbContext(new DbContextOptionsBuilder<AppDbContext>()
+            .UseMySQL("Server=localhost;Database=jiaowu;").Options);
+        var targets = db.CourseEnrollments.Where(x => x.Status == CourseEnrollmentStatus.Waitlisted);
+        var sql = WaitlistOrder.Ranked(db, targets).ToQueryString();
+        Assert.Contains("COUNT(", sql);
+        Assert.Contains("WaitlistedAt", sql);
+        Assert.Contains("CreatedAt", sql);
+        Assert.Contains("`Id` <", sql);
+    }
+
+    [Theory]
+    [InlineData(null, null, 0)]
+    [InlineData(null, 0, -1)]
+    [InlineData(0, 0, -1)]
+    [InlineData(0, 1, 0)]
+    public async Task Waitlist_ranks_match_database_order_in_one_query_per_lookup(
+        int? firstMinute, int? secondMinute, int creationOffset)
+    {
+        await using var connection = new SqliteConnection("Data Source=:memory:");
+        await connection.OpenAsync();
+        var commands = 0;
+        await using var db = new AppDbContext(new DbContextOptionsBuilder<AppDbContext>()
+            .UseSqlite(connection)
+            .LogTo(_ => commands++, [RelationalEventId.CommandExecuted]).Options);
+        await db.Database.EnsureCreatedAsync();
+        var data = await SeedFullOfferingAsync(db);
+        var time = new DateTime(2026, 9, 1, 8, 0, 0, DateTimeKind.Utc);
+        CourseEnrollment Entry(Guid student, int? minute, int offset) => new()
+        {
+            CourseSelectionOfferingId = data.OfferingId,
+            StudentId = student,
+            Status = CourseEnrollmentStatus.Waitlisted,
+            WaitlistedAt = minute.HasValue ? time.AddMinutes(minute.Value) : null,
+            CreatedAt = time.AddMinutes(offset)
+        };
+        var first = Entry(data.FirstWaiterStudentId, firstMinute, 0);
+        var second = Entry(data.SecondWaiterStudentId, secondMinute, creationOffset);
+        db.AddRange(first, second);
+        await db.SaveChangesAsync();
+        var ordered = await WaitlistOrder.Ordered(db.CourseEnrollments
+            .Where(x => x.Status == CourseEnrollmentStatus.Waitlisted)).Select(x => x.Id).ToListAsync();
+
+        commands = 0;
+        var positions = await WaitlistOrder.RosterPositionsAsync(db, data.OfferingId,
+            [second.Id, first.Id, data.EnrollmentId], default);
+        Assert.Equal(2, positions.Count);
+        Assert.Equal(1, positions[ordered[0]]);
+        Assert.Equal(2, positions[ordered[1]]);
+        Assert.Equal(1, commands);
+
+        commands = 0;
+        var studentPositions = await WaitlistOrder.PositionsAsync(db, [data.OfferingId], second.StudentId, default);
+        Assert.Equal(positions[second.Id], studentPositions[data.OfferingId]);
+        Assert.Equal(1, commands);
     }
 
     [Fact]
