@@ -2,6 +2,14 @@ using Jiaowu.Api.Domain.Common;
 
 namespace Jiaowu.Api.Domain.Academic;
 
+public sealed class TeachingIssueNote : EntityBase
+{
+    public Guid TeachingTaskId { get; set; }
+    public required string Kind { get; set; }
+    public Guid OperatorId { get; set; }
+    public required string Content { get; set; }
+}
+
 public sealed class TeachingMonitoringSetting : EntityBase
 {
     public Guid AcademicTermId { get; set; }

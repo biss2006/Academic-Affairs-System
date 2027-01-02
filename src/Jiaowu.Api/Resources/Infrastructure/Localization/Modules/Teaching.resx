@@ -92,4 +92,6 @@
   <data name="TeachingTasks.Publish.PrimaryTeacherRequired" xml:space="preserve"><value>发布前必须指定且只能指定一名主讲教师。</value></data>
   <data name="TeachingTasks.Publish.TeacherCourseApprovalRequired" xml:space="preserve"><value>授课教师尚未完成该课程申报，或学院审核尚未通过。</value></data>
   <data name="CourseDiscussions.Messages.Anonymous" xml:space="preserve"><value>匿名用户</value></data>
+  <data name="TeachingMonitoring.Issues.Invalid" xml:space="preserve"><value>请检查学期、筛选条件和处理说明，说明限 1 至 500 个字符。</value></data>
+  <data name="TeachingMonitoring.Issues.Duplicate" xml:space="preserve"><value>记录标识已使用，请刷新后重试。</value></data>
 </root>

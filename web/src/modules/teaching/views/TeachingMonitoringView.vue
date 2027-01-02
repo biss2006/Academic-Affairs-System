@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import CustomExportDialog from '../../../components/CustomExportDialog.vue'
+import TeachingIssues from '../components/TeachingIssues.vue'
 import MonitoringDeadlines from '../components/MonitoringDeadlines.vue'
 import { getDisplayLocale } from '../../../i18n'
 import { useI18n } from 'vue-i18n'
@@ -197,6 +198,8 @@ onMounted(async () => {
         <p>{{ t('teachingMonitoring.intro') }}</p>
       </div>
       <div class="page-actions">
+        <TeachingIssues :term="filters.academicTermId" :college="filters.collegeId" :keyword="filters.keyword"
+          :term-name="terms.find(item => item.id === filters.academicTermId)?.name" />
         <el-button :icon="Download" @click="openExportDialog">{{ t('businessLabels.export') }}</el-button>
         <el-button v-if="canConfigure && filters.academicTermId" :icon="Setting" :disabled="!setting || loading" @click="deadlines?.open(filters.academicTermId, setting)">{{ t('teachingMonitoring.deadlines') }}</el-button>
         <el-button :icon="Refresh" :loading="loading" @click="load">{{ t('teachingMonitoring.refresh') }}</el-button>

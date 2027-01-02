@@ -19,6 +19,29 @@ internal abstract record MonitoringResult
 
 internal sealed class MonitoringCommands(AppDbContext db, MonitoringAccess access)
 {
+    internal Task<MonitoringResult> RecordIssue(Guid taskId, IssueNoteRequest request, bool exams, CancellationToken ct) =>
+        ExecuteAsync(async () =>
+        {
+            if (!access.CanManage || request.RequestId == Guid.Empty || string.IsNullOrWhiteSpace(request.Content) ||
+                request.Content.Length > 500 || string.IsNullOrWhiteSpace(request.Kind) || request.Kind.Length > 32)
+                return new MonitoringResult.Invalid(SharedResourceText.Get("TeachingMonitoring.Issues.Invalid"));
+            var signals = new Queries.MonitoringQueries(db, access).Signals(null, null, null, exams, taskId);
+            var kinds = await signals.Select(x => x.Kind).ToListAsync(ct);
+            if (!kinds.Contains(request.Kind, StringComparer.Ordinal)) return new MonitoringResult.Missing();
+            var previous = await db.TeachingIssueNotes.SingleOrDefaultAsync(x => x.Id == request.RequestId, ct);
+            if (previous is not null)
+                return previous.OperatorId == access.UserId && previous.TeachingTaskId == taskId &&
+                    previous.Kind == request.Kind && previous.Content == request.Content.Trim()
+                    ? new MonitoringResult.Saved()
+                    : new MonitoringResult.Conflict(SharedResourceText.Get("TeachingMonitoring.Issues.Duplicate"));
+            db.TeachingIssueNotes.Add(new TeachingIssueNote
+            {
+                Id = request.RequestId, TeachingTaskId = taskId, Kind = request.Kind,
+                Content = request.Content.Trim(), OperatorId = access.UserId
+            });
+            return new MonitoringResult.Saved();
+        }, ct);
+
     internal Task<MonitoringResult> SaveSetting(
         Guid academicTermId,
         TeachingMonitoringSettingRequest request,

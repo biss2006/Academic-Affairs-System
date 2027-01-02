@@ -15,7 +15,7 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261222003702_GraduationCalculationSnapshots";
+    public override string LastMigrationId => "20270102041515_TeachingIssueNotes";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -8441,6 +8441,41 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("TeachingImprovementReviews");
             });
 
+        modelBuilder.Entity("Jiaowu.Api.Domain.Academic.TeachingIssueNote", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("char(36)");
+
+                b.Property<string>("Content")
+                    .IsRequired()
+                    .HasMaxLength(500)
+                    .HasColumnType("varchar(500)");
+
+                b.Property<DateTime>("CreatedAt")
+                    .HasColumnType("datetime(6)");
+
+                b.Property<string>("Kind")
+                    .IsRequired()
+                    .HasMaxLength(32)
+                    .HasColumnType("varchar(32)");
+
+                b.Property<Guid>("OperatorId")
+                    .HasColumnType("char(36)");
+
+                b.Property<Guid>("TeachingTaskId")
+                    .HasColumnType("char(36)");
+
+                b.Property<DateTime>("UpdatedAt")
+                    .HasColumnType("datetime(6)");
+
+                b.HasKey("Id");
+
+                b.HasIndex("TeachingTaskId", "Kind", "CreatedAt");
+
+                b.ToTable("TeachingIssueNotes");
+            });
+
         modelBuilder.Entity("Jiaowu.Api.Domain.Academic.TeachingMonitoringReminder", b =>
             {
                 b.Property<Guid>("Id")
@@ -13386,6 +13421,15 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                     .IsRequired();
 
                 b.Navigation("TeachingImprovementPlan");
+            });
+
+        modelBuilder.Entity("Jiaowu.Api.Domain.Academic.TeachingIssueNote", b =>
+            {
+                b.HasOne("Jiaowu.Api.Domain.Academic.TeachingTask", null)
+                    .WithMany()
+                    .HasForeignKey("TeachingTaskId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
             });
 
         modelBuilder.Entity("Jiaowu.Api.Domain.Academic.TeachingMonitoringReminder", b =>

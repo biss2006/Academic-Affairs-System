@@ -2,6 +2,7 @@ using Jiaowu.Api.Infrastructure.Localization;
 using Jiaowu.Api.Domain.Identity;
 using Jiaowu.Api.Infrastructure.Auth;
 using Jiaowu.Api.Infrastructure.Persistence;
+using Jiaowu.Api.Infrastructure.Plugins;
 using Jiaowu.Api.Infrastructure.Excel;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -20,9 +21,13 @@ public sealed class TeachingMonitoringController : ControllerBase
     private readonly MonitoringQueries queries;
     private readonly MonitoringCommands commands;
 
-    public TeachingMonitoringController(AppDbContext db, ICurrentUserDataScope currentUserDataScope)
+    private readonly PluginRuntimeService? plugins;
+    private readonly MonitoringAccess access;
+
+    public TeachingMonitoringController(AppDbContext db, ICurrentUserDataScope currentUserDataScope, PluginRuntimeService? plugins = null)
     {
-        var access = new MonitoringAccess(db, currentUserDataScope);
+        this.plugins = plugins;
+        access = new MonitoringAccess(db, currentUserDataScope);
         queries = new MonitoringQueries(db, access);
         commands = new MonitoringCommands(db, access);
     }
@@ -43,6 +48,26 @@ public sealed class TeachingMonitoringController : ControllerBase
         int pageSize = 20,
         CancellationToken cancellationToken = default) =>
         Ok(await queries.GetOverview(academicTermId, collegeId, keyword, attentionOnly, page, pageSize, cancellationToken));
+
+    private async Task<bool> ExamsEnabled(CancellationToken ct) =>
+        access.SchoolManager && plugins is not null && await plugins.IsEnabledAsync("mingxu.examinations", ct);
+
+    [HttpGet("issues")]
+    public async Task<ActionResult> GetIssues(Guid academicTermId, Guid? collegeId = null, string? keyword = null,
+        string? kind = null, int page = 1, bool history = false, CancellationToken ct = default)
+    {
+        if (academicTermId == Guid.Empty || page is < 1 or > 100000 || keyword?.Length > 100 ||
+            kind is not (null or "Teacher" or "Schedule" or "Room" or "Grade" or "Queue" or "StudentStatus" or "Capacity" or "ExamRoom" or "Invigilator"))
+            return ValidationProblem(detail: SharedResourceText.Get("TeachingMonitoring.Issues.Invalid"));
+        var exams = await ExamsEnabled(ct);
+        if (history) return Ok(await queries.History(academicTermId, collegeId, keyword, kind, page, exams, ct));
+        return Ok(await queries.Issues(academicTermId, collegeId, keyword, kind, page, exams, ct));
+    }
+
+    [HttpPost("issues/{taskId:guid}/notes")]
+    [Authorize(Roles = SystemRoles.SuperAdmin + "," + SystemRoles.AcademicAdmin + "," + SystemRoles.CollegeAdmin)]
+    public async Task<ActionResult> RecordIssue(Guid taskId, IssueNoteRequest request, CancellationToken ct) =>
+        Respond(await commands.RecordIssue(taskId, request, await ExamsEnabled(ct), ct));
 
     [HttpGet("trends")]
     public async Task<ActionResult> GetTrends(

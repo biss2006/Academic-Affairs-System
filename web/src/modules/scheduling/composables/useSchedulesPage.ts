@@ -9,7 +9,10 @@ import { computed, onBeforeUnmount, onMounted, reactive, ref, useTemplateRef } f
 import http, { apiErrorMessage } from "../../../api/http"
 import { defaultAcademicTermId } from "../../../utils/academicTerms"
 
+import { useRoute } from "vue-router"
+
 export function useSchedulesPage() {
+  const route = useRoute();
   const { t } = useI18n();
 
   const plans = ref<any[]>([]);
@@ -362,7 +365,10 @@ export function useSchedulesPage() {
     classrooms.value = classroomRes.data.filter((item: any) => item.isEnabled);
     campuses.value = campusRes.data.filter((item: any) => item.isEnabled);
     buildings.value = buildingRes.data.filter((item: any) => item.isEnabled);
-    termId.value = defaultAcademicTermId(terms.value);
+    const requestedTerm = route.query.academicTermId;
+    termId.value = typeof requestedTerm === "string" && terms.value.some(term => term.id === requestedTerm)
+      ? requestedTerm : defaultAcademicTermId(terms.value);
+    if (typeof route.query.keyword === "string") keyword.value = route.query.keyword.slice(0, 100);
     await Promise.all([loadPlans(false), loadSchedulingSettings()]);
   });
 

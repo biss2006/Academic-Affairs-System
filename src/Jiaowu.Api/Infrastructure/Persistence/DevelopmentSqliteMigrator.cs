@@ -196,6 +196,20 @@ public sealed partial class DevelopmentSqliteMigrator(
         await UpgradeExperimentsAndStatisticsAsync(cancellationToken);
         await UpgradeSchedulingAndCampusServicesAsync(cancellationToken);
         await UpgradeThesesAndPortalAsync(cancellationToken);
+        await ApplyMigrationAsync("20270102_TeachingIssueNotes", [
+            """
+            CREATE TABLE IF NOT EXISTS "TeachingIssueNotes" (
+                "Id" TEXT NOT NULL PRIMARY KEY,
+                "TeachingTaskId" TEXT NOT NULL REFERENCES "TeachingTasks" ("Id") ON DELETE RESTRICT,
+                "Kind" TEXT NOT NULL, "OperatorId" TEXT NOT NULL, "Content" TEXT NOT NULL,
+                "CreatedAt" TEXT NOT NULL, "UpdatedAt" TEXT NOT NULL
+            );
+            """,
+            """
+            CREATE INDEX IF NOT EXISTS "IX_TeachingIssueNotes_TeachingTaskId_Kind_CreatedAt"
+                ON "TeachingIssueNotes" ("TeachingTaskId", "Kind", "CreatedAt");
+            """
+        ], cancellationToken);
     }
 
     private async Task ApplyMigrationAsync(

@@ -92,4 +92,6 @@
   <data name="TeachingTasks.Publish.PrimaryTeacherRequired" xml:space="preserve"><value>Assign exactly one primary teacher before publishing.</value></data>
   <data name="TeachingTasks.Publish.TeacherCourseApprovalRequired" xml:space="preserve"><value>The teacher has not applied to teach the course or the college has not approved the application.</value></data>
   <data name="CourseDiscussions.Messages.Anonymous" xml:space="preserve"><value>Anonymous user</value></data>
+  <data name="TeachingMonitoring.Issues.Invalid" xml:space="preserve"><value>Check the term, filters and follow-up note. Notes must contain 1 to 500 characters.</value></data>
+  <data name="TeachingMonitoring.Issues.Duplicate" xml:space="preserve"><value>This record identifier is already in use. Refresh and try again.</value></data>
 </root>

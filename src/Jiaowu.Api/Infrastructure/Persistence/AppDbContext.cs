@@ -201,6 +201,7 @@ public sealed partial class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<GradeAppeal> GradeAppeals => Set<GradeAppeal>();
     public DbSet<TeachingMonitoringSetting> TeachingMonitoringSettings =>
         Set<TeachingMonitoringSetting>();
+    public DbSet<TeachingIssueNote> TeachingIssueNotes => Set<TeachingIssueNote>();
     public DbSet<TeachingMonitoringReminder> TeachingMonitoringReminders =>
         Set<TeachingMonitoringReminder>();
     public DbSet<CourseEquivalencyRule> CourseEquivalencyRules => Set<CourseEquivalencyRule>();

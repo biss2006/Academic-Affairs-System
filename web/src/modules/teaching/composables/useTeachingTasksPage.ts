@@ -8,7 +8,10 @@ import PublicTaskGenerator from "../components/PublicTaskGenerator.vue"
 import { useAuthStore } from "../../../stores/auth"
 import { defaultAcademicTermId } from "../../../utils/academicTerms"
 
+import { useRoute } from "vue-router"
+
 export function useTeachingTasksPage() {
+  const route = useRoute();
   const { t } = useI18n();
 
   const auth = useAuthStore();
@@ -472,7 +475,10 @@ export function useTeachingTasksPage() {
     courses.value = courseRes.data;
     classes.value = classRes.data;
     majors.value = majorRes.data;
-    query.academicTermId = defaultAcademicTermId(terms.value);
+    const requestedTerm = route.query.academicTermId;
+    query.academicTermId = typeof requestedTerm === "string" && terms.value.some(term => term.id === requestedTerm)
+      ? requestedTerm : defaultAcademicTermId(terms.value);
+    if (typeof route.query.keyword === "string") query.keyword = route.query.keyword.slice(0, 100);
     await load();
   });
 

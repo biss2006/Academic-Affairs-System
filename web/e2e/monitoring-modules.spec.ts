@@ -31,6 +31,68 @@ test('counselor records a follow-up against the opened case', async ({ page }) =
   await expect.poll(() => saves).toEqual([{ type: 1, content: '制定复习计划', occurredAt: null }])
 })
 
+test('teaching checks preserve notes after recheck and render on a phone', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await moduleSession(page, 'SuperAdmin')
+  await page.route('**/api/licenses/status', route => route.fulfill({ json: { isLicensed: true } }))
+  await page.route('**/api/base-data/terms', route => route.fulfill({ json: [{ id: 'spring', name: '春季', isCurrent: true }] }))
+  await page.route('**/api/teaching-monitoring?*', route => route.fulfill({ json: { items: [], total: 0 } }))
+  const writes: unknown[] = []
+  const item = { taskId: 'task', taskNumber: 'MON-001', courseName: '测试课程', collegeName: '学院',
+    kind: 'Schedule', urgent: true, students: 12, capacity: 20 }
+  await page.route('**/api/teaching-monitoring/issues?*', route => {
+    const query = new URL(route.request().url()).searchParams
+    expect(query.get('academicTermId')).toBe('spring')
+    if (query.get('history') === 'true') return route.fulfill({ json: { total: 1, items: [
+      { ...item, id: 'note', content: '正在安排教室', createdAt: '2027-01-01T01:00:00Z' },
+    ] } })
+    return route.fulfill({ json: writes.length ? { total: 0, counts: {}, items: [] }
+      : { total: 1, counts: { Schedule: 1 }, items: [item] } })
+  })
+  await page.route('**/api/teaching-monitoring/issues/task/notes', route => {
+    writes.push(route.request().postDataJSON())
+    return route.fulfill({ status: 204 })
+  })
+  await page.goto('/teaching-monitoring')
+  await page.getByRole('button', { name: '教学运行异常检测' }).click()
+  const dialog = page.getByRole('dialog').first()
+  await expect(dialog.locator('article')).toContainText('缺少已发布课表')
+  expect(await dialog.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBeTruthy()
+  await dialog.getByRole('button', { name: '记录跟进' }).click()
+  await page.locator('.el-dialog textarea:visible').fill('正在安排教室')
+  await page.getByRole('button', { name: '保存记录' }).click()
+  await expect(dialog).toContainText('当前范围未检测到异常')
+  expect(writes).toEqual([expect.objectContaining({ kind: 'Schedule', content: '正在安排教室' })])
+  await dialog.getByText('处理记录', { exact: true }).click()
+  await expect(dialog).toContainText('正在安排教室')
+})
+
+test('teaching issue labels follow the language and open the correct task filter', async ({ page }) => {
+  await moduleSession(page, 'SuperAdmin')
+  await page.route('**/api/licenses/status', route => route.fulfill({ json: { isLicensed: true } }))
+  await page.route('**/api/base-data/terms', route => route.fulfill({ json: [{ id: 'spring', name: '春季', isCurrent: true }] }))
+  await page.route('**/api/teaching-monitoring?*', route => route.fulfill({ json: { items: [], total: 0 } }))
+  await page.route('**/api/teaching-monitoring/issues?*', route => route.fulfill({ json: {
+    total: 1, counts: { Teacher: 1 }, items: [{ taskId: 'task', taskNumber: 'MON-003', courseName: '课程',
+      kind: 'Teacher', urgent: true, students: 10, capacity: 30 }],
+  } }))
+  await page.route('**/api/teaching-tasks?*', route => route.fulfill({ json: { items: [], total: 0 } }))
+  await page.goto('/teaching-monitoring')
+  await switchLanguage(page, true)
+  await page.getByRole('button', { name: 'Teaching operations checks' }).click()
+  await expect(page.getByRole('dialog').locator('article')).toContainText('No teacher assigned')
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await switchLanguage(page, false)
+  await page.getByRole('button', { name: '教学运行异常检测' }).click()
+  await expect(page.getByRole('dialog').locator('article')).toContainText('未安排教师')
+  const request = page.waitForRequest('**/api/teaching-tasks?*')
+  await page.getByRole('button', { name: '前往业务页' }).click()
+  const query = new URL((await request).url()).searchParams
+  expect(query.get('academicTermId')).toBe('spring')
+  expect(query.get('keyword')).toBe('MON-003')
+})
+
 test('monitoring saves the cooldown against the displayed term', async ({ page }) => {
   await moduleSession(page, 'SuperAdmin')
   await page.route('**/api/licenses/status', route => route.fulfill({ json: { isLicensed: true } }))

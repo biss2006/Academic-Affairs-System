@@ -26,6 +26,14 @@ public sealed partial class AppDbContext
                 .HasForeignKey<GradeAppeal>(x => x.GradeModificationId)
                 .OnDelete(DeleteBehavior.SetNull);
         });
+        builder.Entity<TeachingIssueNote>(entity =>
+        {
+            entity.Property(x => x.Kind).HasMaxLength(32);
+            entity.Property(x => x.Content).HasMaxLength(500);
+            entity.HasIndex(x => new { x.TeachingTaskId, x.Kind, x.CreatedAt });
+            entity.HasOne<TeachingTask>().WithMany().HasForeignKey(x => x.TeachingTaskId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
         builder.Entity<TeachingMonitoringSetting>(entity =>
         {
             entity.HasIndex(x => x.AcademicTermId).IsUnique();

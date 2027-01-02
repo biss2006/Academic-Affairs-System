@@ -9,6 +9,10 @@ namespace Jiaowu.Api.Modules.TeachingMonitoring.Application;
 
 internal sealed class MonitoringAccess(AppDbContext db, ICurrentUserDataScope currentUserDataScope)
 {
+    internal bool SchoolManager => currentUserDataScope.Current.IsInRole(SystemRoles.SuperAdmin) ||
+        currentUserDataScope.Current.IsInRole(SystemRoles.AcademicAdmin);
+    internal bool CanManage => SchoolManager || currentUserDataScope.Current.IsInRole(SystemRoles.CollegeAdmin);
+
     internal Guid UserId => currentUserDataScope.Current.UserId;
 
     internal IQueryable<TeachingTask> ScopedTasks()
