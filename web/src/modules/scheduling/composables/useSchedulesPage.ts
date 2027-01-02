@@ -370,6 +370,8 @@ export function useSchedulesPage() {
       ? requestedTerm : defaultAcademicTermId(terms.value);
     if (typeof route.query.keyword === "string") keyword.value = route.query.keyword.slice(0, 100);
     await Promise.all([loadPlans(false), loadSchedulingSettings()]);
+    if (route.query.setup === "time" && requestedTerm && termId.value === requestedTerm)
+      settingsDrawer.value = true;
   });
 
   onBeforeUnmount(() => {

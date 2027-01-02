@@ -6,7 +6,7 @@ import { getDisplayLocale } from '../../../i18n'
 import { useI18n } from 'vue-i18n'
 const { t, locale } = useI18n()
 import { computed, onMounted, reactive, ref, watch } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { Bell, Check, DataAnalysis, Download, Refresh, Search, Setting, Warning } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
 import http, { apiErrorMessage } from '../../../api/http'
@@ -19,6 +19,7 @@ import {
 } from '../../../utils/academicTerms'
 
 const router = useRouter()
+const route = useRoute()
 const auth = useAuthStore()
 const loading = ref(false)
 const terms = ref<any[]>([])
@@ -181,7 +182,9 @@ onMounted(async () => {
     const [termResponse, collegeResponse] = await Promise.all(requests)
     terms.value = termResponse.data ?? []
     colleges.value = collegeResponse?.data ?? []
-    filters.academicTermId = defaultAcademicTermId(terms.value) ?? ''
+    const requested = route.query.academicTermId
+    filters.academicTermId = typeof requested === 'string' && terms.value.some(term => term.id === requested)
+      ? requested : defaultAcademicTermId(terms.value) ?? ''
     await Promise.all([load(), loadTrends()])
   } catch (error) {
     ElMessage.error(apiErrorMessage(error))

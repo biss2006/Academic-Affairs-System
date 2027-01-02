@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useRoute } from "vue-router";
 import { computed, onMounted, ref, watch } from "vue";
 import HolidaySyncDialog from "../components/HolidaySyncDialog.vue";
 import CalendarEventDialog from "../components/CalendarEventDialog.vue";
@@ -12,6 +13,7 @@ import {
   academicTermLabel,
   defaultAcademicTermId,
 } from "../../../utils/academicTerms";
+const setupTerm = useRoute().query.academicTermId;
 const editor = ref<InstanceType<typeof CalendarEventDialog>>();
 const holidays = ref<InstanceType<typeof HolidaySyncDialog>>();
 const auth = useAuthStore(),
@@ -203,7 +205,9 @@ async function remove(item: CalendarEvent) {
 }
 onMounted(async () => {
   terms.value = (await http.get("/base-data/terms")).data;
-  selectedTermId.value = defaultAcademicTermId(terms.value) ?? "";
+  const requested = typeof setupTerm === "string" && terms.value.find(term => term.id === setupTerm);
+  selectedTermId.value = requested?.id ?? defaultAcademicTermId(terms.value) ?? "";
+  if (requested?.startDate) cursor.value = parse(requested.startDate);
   await load();
 });
 watch(locale, load);

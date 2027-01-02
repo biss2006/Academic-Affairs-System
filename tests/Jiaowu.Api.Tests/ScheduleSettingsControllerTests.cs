@@ -15,6 +15,40 @@ namespace Jiaowu.Api.Tests;
 public sealed class ScheduleSettingsControllerTests
 {
     [Fact]
+    public async Task Setup_copies_only_reviewed_slots_once_to_an_active_empty_term()
+    {
+        await using var connection = new SqliteConnection("Data Source=:memory:");
+        await connection.OpenAsync();
+        await using var db = new AppDbContext(new DbContextOptionsBuilder<AppDbContext>().UseSqlite(connection).Options);
+        await db.Database.EnsureCreatedAsync();
+        static AcademicTerm Term(string code) => new()
+        {
+            Code = code, Name = code, AcademicYear = "2026-2027", Season = TermSeason.Autumn,
+            StartDate = new(2026, 9, 7), EndDate = new(2026, 9, 20)
+        };
+        var source = Term("previous");
+        var target = Term("next");
+        db.AcademicTerms.AddRange(source, target);
+        await db.SaveChangesAsync();
+        var api = new ScheduleSettingsController(db, NoOpAppCache.Instance);
+        var slot = new ScheduleTimeSlotRequest(1, "Morning", new(8, 0), new(8, 45), true);
+        Assert.IsType<NoContentResult>(await api.ReplaceTimeSlots(source.Id, [slot], default));
+        Assert.IsType<ConflictObjectResult>(await api.CopySlots(target.Id, source.Id, [slot with { Name = "changed" }], default));
+        Assert.False(await db.ScheduleTimeSlots.AnyAsync(x => x.AcademicTermId == target.Id));
+        Assert.IsType<NoContentResult>(await api.CopySlots(target.Id, source.Id, [slot], default));
+        Assert.IsType<ConflictObjectResult>(await api.CopySlots(target.Id, source.Id, [slot], default));
+        var result = Assert.IsType<OkObjectResult>(await api.GetTermSetup(target.Id, default));
+        var data = JsonSerializer.SerializeToElement(result.Value);
+        Assert.Equal(2, data.GetProperty("CalendarWeeks").GetInt32());
+        Assert.Equal(1, data.GetProperty("EnabledSlots").GetInt32());
+        Assert.Equal(0, data.GetProperty("Published").GetInt32());
+        await db.AcademicTerms.Where(x => x.Id == target.Id).ExecuteUpdateAsync(s => s.SetProperty(x => x.IsArchived, true));
+        Assert.IsType<NotFoundResult>(await api.GetTermSetup(target.Id, default));
+        var rejected = Assert.IsAssignableFrom<ObjectResult>(await api.CopySlots(target.Id, source.Id, [slot], default));
+        Assert.Equal(400, rejected.StatusCode);
+    }
+
+    [Fact]
     public async Task Optimization_settings_return_defaults_then_persist_per_term_weights()
     {
         await using var connection = new SqliteConnection("Data Source=:memory:");

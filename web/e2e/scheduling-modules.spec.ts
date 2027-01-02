@@ -5,6 +5,44 @@ test.use({ serviceWorkers: 'block' })
 
 const term = { id: 'spring', name: '春季学期', isCurrent: true }
 
+test('term setup previews periods, confirms once and resumes after visiting the calendar', async ({ page }) => {
+  await moduleSession(page, 'SuperAdmin')
+  await page.setViewportSize({ width: 390, height: 844 })
+  const terms = [{ ...term, isEnabled: true }, { id: 'next', name: '秋季学期', isEnabled: true }]
+  await page.route('**/api/base-data/terms', route => route.fulfill({ json: terms }))
+  const slots = [{ periodNumber: 1, name: '晨课', startsAt: '08:00', endsAt: '08:45', isEnabled: true }]
+  const writes: unknown[] = []
+  await page.route('**/api/schedules/time-slots?academicTermId=spring', route => route.fulfill({ json: slots }))
+  await page.route('**/api/schedules/term-setup/next', route => route.fulfill({ json: {
+    startDate: '2026-09-07', endDate: '2026-09-20', calendarWeeks: 2, holidays: 0,
+    slots: writes.length, enabledSlots: writes.length, classrooms: 1, cohorts: 2, missingPlans: 1,
+    courses: 0, drafts: 0, published: 0, missingTeachers: 0, unscheduled: 0, rounds: 0, emptyRounds: 0, openRounds: 0,
+  } }))
+  await page.route('**/api/schedules/term-setup/next/copy-slots/spring', route => {
+    writes.push(route.request().postDataJSON())
+    return route.fulfill({ status: 204 })
+  })
+  await page.goto('/base-data/terms')
+  await page.getByRole('button', { name: '学期初始化' }).click()
+  const dialog = page.getByRole('dialog', { name: '学期初始化' })
+  await dialog.locator('.el-select').first().click()
+  await page.getByRole('option', { name: '秋季学期' }).click()
+  await expect(page.getByRole('option', { name: '秋季学期' })).toBeHidden()
+  await dialog.locator('.el-select').last().click()
+  await page.getByRole('option', { name: '春季学期' }).click()
+  await expect(dialog).toContainText('晨课')
+  await dialog.getByRole('button', { name: '复制节次' }).click()
+  expect(writes).toHaveLength(0)
+  await page.locator('.el-message-box .el-button--primary').click()
+  await expect(dialog).toContainText('启用节次 1 / 1')
+  expect(writes).toEqual([slots])
+  await dialog.getByRole('button', { name: '核对校历' }).click()
+  await expect(page).toHaveURL(/academic-calendar.*academicTermId=next/)
+  await page.goBack()
+  await expect(dialog).toContainText('启用节次 1 / 1')
+  await expect(dialog.getByRole('button', { name: '复制节次' })).toHaveCount(0)
+})
+
 test('new schedule version uses the active term and next version', async ({ page }) => {
   await moduleSession(page, 'SuperAdmin')
   await page.route('**/api/base-data/terms', route => route.fulfill({ json: [term] }))

@@ -145,6 +145,8 @@ export function useCourseSelectionPage() {
         !round.termIsArchived && round.status === "Open" && planned.value?.termIds.includes(round.academicTermId)) : [];
       const preferred =
         rounds.value.find((item) => item.id === previousId) ??
+        (canManageRounds.value && route.query.academicTermId
+          ? rounds.value.find(item => item.academicTermId === route.query.academicTermId) : undefined) ??
         matches.find(round => round.isAvailableNow) ?? matches[0] ??
         rounds.value.find((item) => item.isAvailableNow && item.termIsCurrent) ??
         rounds.value.find((item) => item.termIsCurrent) ??
@@ -415,6 +417,12 @@ export function useCourseSelectionPage() {
         gradeOptions.value = optionResponse.data.grades;
       }
       await loadRounds(false);
+      const target = route.query.academicTermId;
+      if (canManageRounds.value && route.query.setup === "round" && typeof target === "string" &&
+          terms.value.some(term => term.id === target && term.isEnabled && !term.isArchived)) {
+        openRound();
+        roundForm.academicTermId = target;
+      }
     } catch (error) {
       ElMessage.error(apiErrorMessage(error));
     }

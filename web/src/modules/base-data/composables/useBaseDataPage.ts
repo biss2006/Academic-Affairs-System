@@ -392,7 +392,7 @@ export function useBaseDataPage() {
   )
 
   return {
-    t, group, tabs, active, loading, importing, dialogVisible, editingId, keyword,
+    t, group, tabs, active, rows, loading, importing, dialogVisible, editingId, keyword,
     archiveDialog, archiveSelection, archiveFilter, references, form, listFilters, title, canManage,
     filteredRows, filteredMajors, filteredBuildings, currentPage, pageSize, total, serverPaged,
     pagedRows, venueNatureOptions, venueNatureLabel, load, changeTab, downloadTemplate,

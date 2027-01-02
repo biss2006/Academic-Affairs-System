@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import TermSetup from '../components/TermSetup.vue'
 import ArchiveDialog from '../../../components/ArchiveDialog.vue'
 import CustomExportDialog from '../../../components/CustomExportDialog.vue'
 import ClassroomFields from '../components/ClassroomFields.vue'
@@ -7,7 +8,7 @@ import { academicTermRowClass } from '../../../utils/academicTerms'
 import { useBaseDataPage } from '../composables/useBaseDataPage'
 
 const {
-  t, group, tabs, active, loading, importing, dialogVisible, editingId, keyword,
+  t, group, tabs, active, rows, loading, importing, dialogVisible, editingId, keyword,
   archiveDialog, archiveSelection, archiveFilter, references, form, listFilters, title, canManage,
   filteredRows, filteredMajors, filteredBuildings, currentPage, pageSize, total, serverPaged,
   pagedRows, venueNatureOptions, venueNatureLabel, load, changeTab, downloadTemplate,
@@ -25,6 +26,7 @@ const {
         <p>{{ group.description }}</p>
       </div>
       <div class="page-actions">
+        <TermSetup v-if="canManage && active === 'terms'" :terms="rows" @create="openCreate" />
         <el-button v-if="canManage" type="primary" :icon="Plus" @click="openCreate">
           {{ t('baseData.addTitle', { title }) }}
         </el-button>

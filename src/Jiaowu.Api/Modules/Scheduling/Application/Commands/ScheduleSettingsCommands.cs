@@ -55,6 +55,31 @@ internal sealed partial class ScheduleSettingsCommands(AppDbContext db, IAppCach
         return ScheduleResult.Updated(ScheduleSettingsResponse.From(settings));
     }
 
+    public async Task<ScheduleResult> CopySlotsAsync(
+        Guid targetId, Guid sourceId, IReadOnlyList<ScheduleTimeSlotRequest> preview, CancellationToken token)
+    {
+        const string conflict = "ScheduleSettings.Messages.CopyChanged";
+        var result = await ScheduleTransaction.ExecuteAsync(db, async () =>
+        {
+            if (targetId == sourceId || !await db.AcademicTerms.AnyAsync(
+                    x => x.Id == targetId && x.IsEnabled && !x.IsArchived, token))
+                return ScheduleResult.Invalid(SharedResourceText.Get("AcademicCalendar.Term.Unavailable"));
+
+            var slots = await db.ScheduleTimeSlots.AsNoTracking()
+                .Where(x => x.AcademicTermId == sourceId)
+                .OrderBy(x => x.PeriodNumber)
+                .Select(x => new ScheduleTimeSlotRequest(x.PeriodNumber, x.Name, x.StartsAt, x.EndsAt, x.IsEnabled))
+                .Take(31).ToListAsync(token);
+            if (slots.Count > 30 || !slots.Any(x => x.IsEnabled) || !slots.SequenceEqual(preview))
+                return ScheduleResult.Conflict(SharedResourceText.Get(conflict));
+
+            return await ReplaceTimeSlotsCoreAsync(targetId, slots, token, initializeOnly: true);
+        }, token, conflict);
+        if (result.Status == ScheduleStatus.Updated)
+            await cache.RemoveByTagAsync(AppCacheTags.Timetables, token);
+        return result;
+    }
+
     public async Task<ScheduleResult> ReplaceTimeSlotsAsync(
         Guid academicTermId,
         IReadOnlyList<ScheduleTimeSlotRequest> requests,
@@ -70,7 +95,8 @@ internal sealed partial class ScheduleSettingsCommands(AppDbContext db, IAppCach
     private async Task<ScheduleResult> ReplaceTimeSlotsCoreAsync(
         Guid academicTermId,
         IReadOnlyList<ScheduleTimeSlotRequest> requests,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        bool initializeOnly = false)
     {
         if (!await db.AcademicTerms.AnyAsync(
                 x => x.Id == academicTermId && x.IsEnabled,
@@ -89,6 +115,8 @@ internal sealed partial class ScheduleSettingsCommands(AppDbContext db, IAppCach
         var existing = await db.ScheduleTimeSlots
             .Where(x => x.AcademicTermId == academicTermId)
             .ToListAsync(cancellationToken);
+        if (initializeOnly && existing.Count != 0)
+            return ScheduleResult.Conflict(SharedResourceText.Get("ScheduleSettings.Messages.CopyChanged"));
         db.ScheduleTimeSlots.RemoveRange(existing);
         db.ScheduleTimeSlots.AddRange(requests.Select(request => new ScheduleTimeSlot
         {

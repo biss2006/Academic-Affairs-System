@@ -32,6 +32,17 @@ public sealed class ScheduleSettingsController(AppDbContext db, IAppCache cache)
         CancellationToken cancellationToken) =>
         Respond(await commands.SaveOptimizationSettingsAsync(academicTermId, request, cancellationToken));
 
+    [HttpGet("term-setup/{academicTermId:guid}")]
+    public async Task<ActionResult> GetTermSetup(Guid academicTermId, CancellationToken cancellationToken) =>
+        await queries.GetTermSetupAsync(academicTermId, cancellationToken) is { } setup
+            ? Ok(setup) : NotFound();
+
+    [HttpPost("term-setup/{academicTermId:guid}/copy-slots/{sourceId:guid}")]
+    public async Task<ActionResult> CopySlots(
+        Guid academicTermId, Guid sourceId, IReadOnlyList<ScheduleTimeSlotRequest> preview,
+        CancellationToken cancellationToken) =>
+        Respond(await commands.CopySlotsAsync(academicTermId, sourceId, preview, cancellationToken));
+
     [HttpGet("time-slots")]
     public async Task<ActionResult> GetTimeSlots(
         Guid academicTermId,
@@ -68,7 +79,7 @@ public sealed class ScheduleSettingsController(AppDbContext db, IAppCache cache)
     {
         ScheduleStatus.Updated when result.Value is null => NoContent(),
         ScheduleStatus.Updated => Ok(result.Value),
-        ScheduleStatus.Invalid => ValidationProblem(result.Detail),
+        ScheduleStatus.Invalid => ValidationProblem(statusCode: StatusCodes.Status400BadRequest, detail: result.Detail),
         ScheduleStatus.Missing => NotFound(),
         ScheduleStatus.Conflict => ConflictProblem(result.Detail!),
         _ => throw new InvalidOperationException()

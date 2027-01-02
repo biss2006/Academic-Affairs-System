@@ -480,6 +480,8 @@ export function useTeachingTasksPage() {
       ? requestedTerm : defaultAcademicTermId(terms.value);
     if (typeof route.query.keyword === "string") query.keyword = route.query.keyword.slice(0, 100);
     await load();
+    if (route.query.setup === "generate" && requestedTerm && query.academicTermId === requestedTerm && canGeneratePublic.value)
+      generator.value?.openGeneration();
   });
 
   return {

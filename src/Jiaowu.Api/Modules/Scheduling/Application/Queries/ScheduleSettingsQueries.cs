@@ -16,6 +16,46 @@ internal sealed class ScheduleSettingsQueries(AppDbContext db)
         return ScheduleSettingsResponse.From(settings);
     }
 
+    public async Task<object?> GetTermSetupAsync(Guid id, CancellationToken token)
+    {
+        var term = await db.AcademicTerms.AsNoTracking()
+            .Where(x => x.Id == id && x.IsEnabled && !x.IsArchived)
+            .Select(x => new { x.StartDate, x.EndDate }).SingleOrDefaultAsync(token);
+        if (term is null) return null;
+
+        var slots = db.ScheduleTimeSlots.Where(x => x.AcademicTermId == id);
+        var tasks = db.TeachingTasks.Where(x => x.AcademicTermId == id && x.Status != TeachingTaskStatus.Closed);
+        var published = tasks.Where(x => x.Status == TeachingTaskStatus.Published);
+        var rounds = db.CourseSelectionRounds.Where(x => x.AcademicTermId == id);
+        var cohorts = db.AdministrativeClasses.Where(x => x.IsEnabled)
+            .Select(x => new { x.MajorId, x.Grade }).Distinct();
+        return new
+        {
+            term.StartDate,
+            term.EndDate,
+            CalendarWeeks = (term.EndDate.DayNumber - term.StartDate.DayNumber) / 7 + 1,
+            Slots = await slots.CountAsync(token),
+            EnabledSlots = await slots.CountAsync(x => x.IsEnabled, token),
+            Holidays = await db.AcademicCalendarEvents.CountAsync(x => x.AcademicTermId == id && x.IsEnabled &&
+                x.Source == AcademicCalendarEventSource.HolidayCn && x.StartsOn <= term.EndDate &&
+                (x.EndsOn ?? x.StartsOn) >= term.StartDate, token),
+            Cohorts = await cohorts.CountAsync(token),
+            MissingPlans = await cohorts.CountAsync(c => !db.CurriculumPlans.Any(p =>
+                p.MajorId == c.MajorId && p.EffectiveGrade == c.Grade && p.Status == CurriculumPlanStatus.Published), token),
+            Classrooms = await db.Classrooms.CountAsync(x => x.IsEnabled && x.Capacity > 0, token),
+            Courses = await tasks.Select(x => x.CourseId).Distinct().CountAsync(token),
+            Drafts = await tasks.CountAsync(x => x.Status == TeachingTaskStatus.Draft, token),
+            Published = await published.CountAsync(token),
+            MissingTeachers = await tasks.CountAsync(x => !x.Teachers.Any(), token),
+            Unscheduled = await published.CountAsync(x => x.SchedulingMode == TeachingTaskSchedulingMode.Standard &&
+                !db.ScheduleEntries.Any(e => e.TeachingTaskId == x.Id && e.SchedulePlan!.AcademicTermId == id &&
+                    e.SchedulePlan.Status == SchedulePlanStatus.Published), token),
+            Rounds = await rounds.CountAsync(token),
+            EmptyRounds = await rounds.CountAsync(x => x.Status == CourseSelectionRoundStatus.Draft && !x.Offerings.Any(), token),
+            OpenRounds = await rounds.CountAsync(x => x.Status == CourseSelectionRoundStatus.Open, token)
+        };
+    }
+
     public async Task<object> GetTimeSlotsAsync(
         Guid academicTermId,
         CancellationToken cancellationToken) =>

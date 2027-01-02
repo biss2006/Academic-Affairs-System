@@ -113,4 +113,5 @@
   <data name="Schedules.Job.AutomaticTitle" xml:space="preserve"><value>Automatic scheduling</value></data>
   <data name="Schedules.Job.PublishTitle" xml:space="preserve"><value>Timetable publication</value></data>
   <data name="Schedules.Job.Plan" xml:space="preserve"><value>Schedule plan</value></data>
+  <data name="ScheduleSettings.Messages.CopyChanged" xml:space="preserve"><value>Review the periods again. The source changed, has no enabled periods, or the target already has settings.</value></data>
 </root>

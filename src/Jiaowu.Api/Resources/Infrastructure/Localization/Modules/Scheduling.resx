@@ -113,4 +113,5 @@
   <data name="Schedules.Job.AutomaticTitle" xml:space="preserve"><value>自动排课</value></data>
   <data name="Schedules.Job.PublishTitle" xml:space="preserve"><value>课表发布</value></data>
   <data name="Schedules.Job.Plan" xml:space="preserve"><value>排课方案</value></data>
+  <data name="ScheduleSettings.Messages.CopyChanged" xml:space="preserve"><value>请重新核对来源节次。来源已变更、没有启用节次或目标学期已有配置。</value></data>
 </root>
